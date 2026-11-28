@@ -8,8 +8,8 @@
 Data da primeira análise: 2026-11-05. Última atualização: 2026-11-27
 (nota: este parágrafo de estado ficou desatualizado em várias rodadas
 recentes - ver `resume.txt`, seção MARCOs, para o estado real mais
-recente; a versão publicada mais recente é a v1.52.0, bloco NEW,
-feature asmsx-highlight).
+recente; a versão publicada mais recente é a v1.53.0, bloco NEW,
+feature asm-bridge-formats).
 Estado: **v1.40.0 publicado** (GitHub Releases) — CLI/TUI/GUI com temas
 persistidos, TUI no visual retrô MS-DOS (ver Bloco 6), editor WibEdit
 integrado (`internal/editor`, menu Editor > Open, base do futuro
@@ -4165,6 +4165,78 @@ ainda não chamam nenhum desses comandos.
   `internal/editor/view_man_test.go` (dois casos novos de `Shift+F1`
   em `.asm`). `go build`/`go vet`/`go test ./...` limpos no repositório
   inteiro.
+
+- [x] **As duas pontes Assembly→BASIC que faltavam: `[INCDATA]` e
+  `incfile`** (2026-11-28, v1.53.0) - Fase 7, continuação direta da
+  Fase 6: o usuário pediu explicitamente pra seguir completando os 2
+  formatos de ponte do MSXIDE que ficaram documentados como fora de
+  escopo desde a Fase 4 (`BLOAD` direto já tinha saído como
+  `[INCBLOAD]` na Fase 5/v1.51.0).
+
+  Desenho de referência lido direto do próprio MSXIDE
+  (`E:\msxide\src\compiler.bas`, `CompilerBuildAsmDataLoader`/
+  `CompilerBuildAsmIncFile`/`ReadBasicBinHeader`) e de
+  `resource/asMSX/src/dura.y` (confirmando que o `.BASIC`'s 7-byte
+  header - `0xFE` + início/fim/execução, little-endian - já é
+  suficiente pra tudo que as duas pontes precisam, sem tocar no `.asm`
+  nem num `.sym`, diferente do `[INCBLOAD]`).
+
+  **`[INCDATA]("arquivo.asm")`** (`internal/platforms/msx/incdata.go`):
+  embute os bytes do `.bin` já compilado direto no `.dmx` via
+  `DATA`/`READ`/`POKE`, sem precisar de `.bin` externo em tempo de
+  execução. Diferente do MSXIDE (que insere um `GOSUB` no topo do
+  documento aberto mais uma sub-rotina rotulada no final - editando o
+  `.dmx` do usuário como efeito colateral de compilar o Assembly, a
+  mesma auto-edição que o usuário já tinha rejeitado explicitamente ao
+  desenhar o `[INCBLOAD]` na Fase 5), a expansão aqui é 100% em linha:
+  `RESTORE {@}` referencia a própria linha, resolvido pelo MESMO
+  mecanismo de qualquer `{@}` em Dignified (`core.KindLabelJump`,
+  `pass4Numbering`) - confirmado lendo a ordem de passes do `core.Parse`
+  (`pass1Dignified` roda a expansão da macro ANTES de `pass2Labels`/
+  `pass4Numbering`, então tokens `{`/`@`/`}` devolvidos pelo `Expand`
+  são processados exatamente como se o usuário tivesse digitado `{@}`
+  à mão) - sem precisar de rótulo/GOSUB/RETURN separado nenhum.
+  Confirmado por rastreamento manual de todo o algoritmo de
+  espaçamento do `Generate` (`ReservedKeywords()`/`CompoundSymbols()`)
+  ANTES de escrever o código, não por tentativa e erro - e o teste de
+  integração bateu exatamente com o previsto na primeira tentativa.
+  Usa `core.KindSynthetic` pros bytes hex em `DATA` (texto literal que
+  o `Generate` não tenta re-interpretar) - e confirmou, lendo
+  `description.go` em vez de assumir, que `RESTORE` é `KindJump` (não
+  `KindInstruction`) no léxico MSX, o que já garante o espaçamento
+  automático certo ao redor dele.
+
+  **`incfile <arquivo.asm>`** (console e `--incfile` na CLI,
+  `internal/platforms/msx/incfile.go`, `BuildIncFile`): o único dos 3
+  formatos sem nada a ver com BASIC, por isso **não é uma macro
+  Dignified** - decisão confirmada com o usuário via pergunta fechada
+  (3 opções: comando novo / automático a cada compile / flag no
+  `compile` existente - "comando novo" escolhido, mesmo espírito do
+  `[INCBLOAD]`: só lê artefato já pronto, nada automático/surpresa).
+  Gera um `.inc` com os bytes do `.bin` no formato `defb` do asmsx,
+  pronto pra outro `.asm` incluir via `.INCLUDE` - remove o cabeçalho
+  MSX-BASIC automaticamente quando presente (`0xFE`), usa o arquivo
+  inteiro quando ausente (mais genérico que o MSXIDE, que sempre exige
+  o cabeçalho). Novo `Mode` no `cli.go` (`ModeIncFile`) espelhando
+  exatamente o padrão já usado por `--man`/`manTopicArg`.
+
+  Refatoração pequena, sem mudança de comportamento: a validação de
+  argumento + resolução de caminho que `[INCBLOAD]` já tinha
+  (`resolveCompiledAsmArg`, novo `asmartifact.go`) foi extraída pra ser
+  reusada por `[INCDATA]` também - mesmas mensagens de erro,
+  parametrizadas pelo nome da macro.
+
+  Testes novos: `internal/platforms/msx/incdata_test.go` (leitura do
+  cabeçalho, erro sem `0xFE`, teste de integração completo confirmando
+  a estrutura inteira via regex com backreferences programáticas, já
+  que os nomes de variável "asmidx"/"asmbytehex$" saem renomeados pelo
+  próprio alocador de alias do core - achado confirmado rodando o
+  teste, não assumido de antemão), `internal/platforms/msx/
+  incfile_test.go`, `internal/cli/cli_test.go`/`console_test.go` (dois
+  comandos novos ponta a ponta). `go build`/`go vet`/`go test ./...`
+  limpos no repositório inteiro.
+
+  Novos tópicos `incdata`/`incfile` em `docs/man/badig.md`.
 
 ### Bloco 7 — GUI (Fyne)
 
