@@ -35,6 +35,22 @@ exata do pacote.
 
 ---
 
+## [1.53.0] — 2026-11-28 — bloco **NEW**, feature **asm-bridge-formats** (build 0)
+
+Completa as 3 pontes históricas Assembly→BASIC que o MSXIDE do próprio
+autor já oferece (a primeira, `BLOAD` direto, chegou como `[INCBLOAD]`
+na v1.51.0): `[INCDATA]("arquivo.asm")`, uma nova macro Dignified que
+embute os bytes da rotina compilada direto no `.dmx` via
+`DATA`/`READ`/`POKE` (sem `.bin` externo em tempo de execução,
+expandida 100% em linha - sem o GOSUB/subroutine que o MSXIDE insere
+no documento, já que essa auto-edição foi rejeitada no desenho do
+`[INCBLOAD]`); e `incfile <arquivo.asm>` (console/`--incfile` na CLI),
+um comando novo - não uma macro, já que não produz BASIC - que gera um
+`.inc` reusável por OUTRO `.asm` via `.INCLUDE`, a partir do `.bin` já
+compilado. Ver `docs/releases/v1.53.0.md`.
+
+---
+
 ## [1.52.0] — 2026-11-27 — bloco **NEW**, feature **asmsx-highlight** (build 0)
 
 Destaque de sintaxe para arquivos `.asm` (Z80/asMSX) no WibEdit, e

@@ -182,7 +182,10 @@ com a macro **`[INCBLOAD]`** (`BLOAD`+`DEFUSR` automáticos, endereço
 descoberto a partir do `.asm`) — ver seção 6 abaixo. **`v1.52.0`**
 traz **destaque de sintaxe para `.asm`** no WibEdit (Z80/asMSX,
 inclusive os endereços predefinidos da BIOS/área de sistema) e liga o
-manual do asMSX direto no `Shift+F1` — ver seções 5 e 9.
+manual do asMSX direto no `Shift+F1` — ver seções 5 e 9. **`v1.53.0`**
+completa as 3 pontes Assembly→BASIC do MSXIDE: **`[INCDATA]`** (bytes
+embutidos via `DATA`/`READ`/`POKE`, sem `.bin` externo) e **`incfile`**
+(gera um `.inc` reusável por outro `.asm`) — ver seção 6 abaixo.
 
 ## 4. Compilar a partir do código-fonte
 
@@ -611,10 +614,11 @@ de comando) está embutido no mesmo sistema de referência da seção 9:
 
 Depois de compilar o `.asm` (seção anterior), a macro Dignified
 `[INCBLOAD]("arquivo.asm")`, escrita no `.dmx`, liga o `.bin` gerado
-de volta ao programa BASIC - o formato "BLOAD direto" entre os três
-que o MSXIDE do próprio autor já oferece (os outros dois,
-`DATA`/`READ`/`POKE` embutido e um `.inc` reusável, continuam fora do
-escopo). Em cada compilação do `.dmx`, a macro expande para:
+de volta ao programa BASIC - o primeiro dos três formatos de ponte
+Assembly→BASIC que o MSXIDE do próprio autor já oferece ("BLOAD
+direto"; os outros dois, `[INCDATA]` e `incfile`, chegaram na
+`v1.53.0` - ver abaixo). Em cada compilação do `.dmx`, a macro expande
+para:
 
 ```basic
 BLOAD"ARQUIVO.BIN":DEFUSR=&Hxxxx
@@ -639,6 +643,46 @@ compilação, então mudar o endereço no `.asm` e recompilar os dois
 (`.asm` primeiro, depois o `.dmx`) já atualiza tudo automaticamente.
 Detalhes completos, incluindo uma limitação conhecida sobre nomes de
 rótulo, em `--man incbload`/console `man incbload`.
+
+### Embutindo a rotina no `.dmx`: `[INCDATA]` (desde a `v1.53.0`)
+
+O segundo formato de ponte: `[INCDATA]("arquivo.asm")`, escrita no
+`.dmx`, embute os próprios bytes da rotina compilada direto no
+programa, via `DATA`/`READ`/`POKE` - diferente do `[INCBLOAD]`, o
+programa gerado não precisa de nenhum `.bin` externo em tempo de
+execução (útil pra distribuição em fita/CAS, ou qualquer caso em que
+levar um segundo arquivo não é prático). Exige que `arquivo.asm` tenha
+sido compilado com a diretiva `.BASIC` (lê só o cabeçalho MSX-BASIC do
+`.bin` - endereços de início/execução - e os bytes que vêm depois
+dele, nunca o `.asm` nem um `.sym`). Em cada compilação do `.dmx`, a
+macro expande para o equivalente a:
+
+```basic
+restore {@}:for i=0 to N-1:read b$:poke endereço+i,val("&h"+b$):next i:defusr=&Hxxxx
+data XX,XX,XX,...
+```
+
+(`{@}` aponta pra própria linha, garantindo que o ponteiro de `DATA`
+sempre comece nestas linhas, mesmo que o resto do programa use `DATA`
+em outro lugar.) Depois disso, a chamada é igual à do `[INCBLOAD]`
+(`x=usr(0)`/`print usr(0)`). Nada é escrito no `.dmx` - a expansão
+acontece só em memória, a cada compilação. Detalhes completos em
+`--man incdata`/console `man incdata`.
+
+### Reaproveitando bytes em outro `.asm`: `incfile` (desde a `v1.53.0`)
+
+O terceiro e último formato de ponte - o único que não tem nada a ver
+com BASIC: o comando `incfile <arquivo.asm>` (console, ou `goBaDig
+--incfile <arquivo.asm>` direto na linha de comando) gera um
+`<arquivo>.inc` com os bytes do `.bin` já compilado, no formato `defb`
+do asMSX, pronto pra **outro** `.asm` incluir com sua própria diretiva
+`.INCLUDE "arquivo.inc"` - reaproveita o código de máquina de uma
+rotina já compilada sem recompilar a fonte. Se o `.bin` tiver o
+cabeçalho do MSX-BASIC (`.BASIC` foi usado), ele é removido
+automaticamente; um `.bin` sem esse cabeçalho (rotina compilada sem
+`.BASIC`, já que nunca precisou ser carregada direto por um `BLOAD`)
+é usado como está. Exige que `arquivo.asm` já tenha sido compilado.
+Detalhes completos em `--man incfile`/console `man incfile`.
 
 ## 7. Rodar em um emulador
 
@@ -709,8 +753,13 @@ Suporte planejado, por ordem de prioridade (ver `OUTLINE.md`, Bloco 8):
   do asMSX (rotinas da BIOS e variáveis de sistema, diretivas
   `.BIOS`/`.BIOSVARS`), e `--man <nome>` resolve diretamente um desses
   nomes (ex. `--man chput`, `--man himem`) quando não é também um
-  comando de BASIC já conhecido (nesse caso o comando de BASIC vence)
-  — ver `docs/RESOURCES.md` e `OUTLINE.md`, seção 10.7.
+  comando de BASIC já conhecido (nesse caso o comando de BASIC vence).
+  Desde a `v1.53.0`, `--man incdata`/console `man incdata` documenta
+  a macro `[INCDATA]` (DATA/READ/POKE embutido) e `--man incfile`/
+  console `man incfile` documenta o comando `incfile` (`.inc`
+  reusável) - os dois formatos de ponte que faltavam depois do
+  `[INCBLOAD]` - ver "6. Converter um programa Dignified" acima — ver
+  `docs/RESOURCES.md` e `OUTLINE.md`, seção 10.7.
 - **Console** (`--cli`): `man [tópico]` é o mesmo índice/referência do
   `--man`, com autocompletar Tab dos tópicos disponíveis.
 - **TUI**: além da ajuda tradicional via menu `Help > About`, o
