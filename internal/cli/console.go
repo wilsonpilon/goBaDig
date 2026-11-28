@@ -169,6 +169,8 @@ func (s *consoleState) execute(line string) bool {
 		s.executeCompile(argument)
 	case "execute":
 		s.executeExecute(argument)
+	case "incfile":
+		s.executeIncFile(argument)
 	default:
 		fmt.Fprintf(s.out, "comando desconhecido: %q (digite \"help\")\n", line)
 	}
@@ -415,6 +417,25 @@ func (s *consoleState) executeCompileAsm(path string) {
 		fmt.Fprintln(s.out, output)
 	}
 	fmt.Fprintf(s.out, "Compilado: %s\n  -> %s\n", path, binPath)
+}
+
+// executeIncFile implements the console's own "incfile <arquivo.asm>"
+// - the interactive-mode counterpart to "goBaDig --incfile
+// <arquivo.asm>" (ver cli.go's own runIncFile), both wrapping
+// msx.BuildIncFile: the third of the asMSX bridge's 3 historical
+// formats (ver OUTLINE.md, Fase 6), writing a reusable .inc from an
+// already-compiled .asm's own .bin.
+func (s *consoleState) executeIncFile(path string) {
+	if path == "" {
+		fmt.Fprintln(s.out, "uso: incfile <arquivo.asm>")
+		return
+	}
+	incPath, err := msx.BuildIncFile(path)
+	if err != nil {
+		fmt.Fprintf(s.out, "erro: %v\n", err)
+		return
+	}
+	fmt.Fprintf(s.out, "Gerado: %s\n  -> %s\n", path, incPath)
 }
 
 // executeExecute implements the console's own "execute

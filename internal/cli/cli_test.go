@@ -20,6 +20,7 @@ func TestParse(t *testing.T) {
 		{"tui", []string{"--tui"}, ModeTUI},
 		{"gui", []string{"--gui"}, ModeGUI},
 		{"cli", []string{"--cli"}, ModeConsole},
+		{"incfile", []string{"--incfile", "rotina.asm"}, ModeIncFile},
 		{"unknown flag falls back to help", []string{"--nope"}, ModeHelp},
 	}
 
@@ -75,6 +76,74 @@ func TestRunManWithAnUnknownTopicFails(t *testing.T) {
 	handled, code := Run([]string{"--man", "nao-existe"})
 	if !handled || code != 1 {
 		t.Fatalf("Run(--man nao-existe): handled=%v code=%d, want true/1", handled, code)
+	}
+}
+
+func TestIncFileArg(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"long flag with file", []string{"--incfile", "rotina.asm"}, "rotina.asm"},
+		{"short flag with file", []string{"-incfile", "rotina.asm"}, "rotina.asm"},
+		{"flag without a following file", []string{"--incfile"}, ""},
+		{"no flag at all", []string{"--help"}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := incFileArg(c.args); got != c.want {
+				t.Fatalf("incFileArg(%v) = %q, want %q", c.args, got, c.want)
+			}
+		})
+	}
+}
+
+// TestRunIncFileGeneratesTheIncFile confirms "--incfile" end-to-end
+// against real fixture files (msx.BuildIncFile's own unit tests,
+// internal/platforms/msx/incfile_test.go, cover the byte-level
+// format; this just confirms the CLI wiring reaches it and reports
+// success).
+func TestRunIncFileGeneratesTheIncFile(t *testing.T) {
+	dir := t.TempDir()
+	asmPath := filepath.Join(dir, "rotina.asm")
+	if err := os.WriteFile(asmPath, []byte(".ORG $8000\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "rotina.bin"), []byte{0xFE, 0, 0x80, 1, 0x80, 0, 0x80, 0xC9}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	handled, code := Run([]string{"--incfile", asmPath})
+	if !handled || code != 0 {
+		t.Fatalf("Run(--incfile %s): handled=%v code=%d, want true/0", asmPath, handled, code)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "rotina.inc")); err != nil {
+		t.Fatalf("rotina.inc was not created: %v", err)
+	}
+}
+
+// TestRunIncFileWithoutAnArgumentFails confirms the bare "--incfile"
+// flag (no filename) fails cleanly instead of panicking.
+func TestRunIncFileWithoutAnArgumentFails(t *testing.T) {
+	handled, code := Run([]string{"--incfile"})
+	if !handled || code != 1 {
+		t.Fatalf("Run(--incfile): handled=%v code=%d, want true/1", handled, code)
+	}
+}
+
+// TestRunIncFileWithAMissingBinFails confirms the "compile the .asm
+// first" requirement is enforced (same rule [INCBLOAD]/[INCDATA]
+// follow) rather than silently doing nothing or panicking.
+func TestRunIncFileWithAMissingBinFails(t *testing.T) {
+	dir := t.TempDir()
+	asmPath := filepath.Join(dir, "rotina.asm")
+	if err := os.WriteFile(asmPath, []byte(".ORG $8000\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	handled, code := Run([]string{"--incfile", asmPath})
+	if !handled || code != 1 {
+		t.Fatalf("Run(--incfile %s) with no .bin: handled=%v code=%d, want true/1", asmPath, handled, code)
 	}
 }
 

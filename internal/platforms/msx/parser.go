@@ -345,6 +345,8 @@ func (*Parser) BuiltinDefines() map[string]core.BuiltinDefine {
 		// regardless of how the user capitalizes "[INCBLOAD](...)" in
 		// their own source.
 		"incbload": {Expand: expandIncbload},
+		// Same lowercase-key requirement as "incbload" just above.
+		"incdata": {Expand: expandIncdata},
 	}
 }
 

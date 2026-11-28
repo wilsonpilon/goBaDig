@@ -29,45 +29,9 @@ import (
 // compilation as two separate, already-existing steps (compile
 // foo.asm, then compile foo.dmx) instead of coupling them.
 func expandIncbload(ctx *core.CompileContext, args []core.Token) ([]core.Token, error) {
-	if len(args) != 1 || args[0].Kind != core.KindString {
-		pos := core.Position{}
-		if len(args) > 0 {
-			pos = args[0].Pos
-		}
-		return nil, core.Diagnostic{
-			Severity: core.SeverityError,
-			Message:  `INCBLOAD espera um único nome de arquivo .asm entre aspas, ex.: [INCBLOAD]("rotina.asm")`,
-			Pos:      &pos,
-		}
-	}
-	nameTok := args[0]
-
-	asmRelPath := strings.TrimSpace(strings.Trim(nameTok.String(), `"`))
-	if asmRelPath == "" || !strings.EqualFold(filepath.Ext(asmRelPath), ".asm") {
-		return nil, core.Diagnostic{
-			Severity: core.SeverityError,
-			Message:  fmt.Sprintf("INCBLOAD espera um arquivo .asm: %s", nameTok.String()),
-			Pos:      &nameTok.Pos,
-		}
-	}
-
-	// Relative paths resolve against the MAIN file's own directory,
-	// same rule INCLUDE itself already follows (ver resolveInclude).
-	asmPath := asmRelPath
-	if !filepath.IsAbs(asmPath) && len(ctx.IncludeStack) > 0 {
-		asmPath = filepath.Join(filepath.Dir(ctx.IncludeStack[0]), asmPath)
-	}
-
-	binPath := strings.TrimSuffix(asmPath, filepath.Ext(asmPath)) + ".bin"
-	if _, err := os.Stat(binPath); err != nil {
-		return nil, core.Diagnostic{
-			Severity: core.SeverityError,
-			Message: fmt.Sprintf(
-				"INCBLOAD: %s não foi encontrado - compile %s com o asmsx antes de compilar este programa",
-				filepath.Base(binPath), filepath.Base(asmPath),
-			),
-			Pos: &nameTok.Pos,
-		}
+	asmPath, binPath, nameTok, err := resolveCompiledAsmArg(ctx, "INCBLOAD", args)
+	if err != nil {
+		return nil, err
 	}
 
 	address, err := resolveEntryAddress(asmPath)

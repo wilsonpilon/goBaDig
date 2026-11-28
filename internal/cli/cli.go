@@ -31,6 +31,7 @@ const (
 	ModeTUI
 	ModeGUI
 	ModeConsole
+	ModeIncFile
 )
 
 // Parse reads args (normally os.Args[1:]) and decides which mode to
@@ -51,6 +52,8 @@ func Parse(args []string) Mode {
 			return ModeGUI
 		case "-cli", "--cli":
 			return ModeConsole
+		case "-incfile", "--incfile":
+			return ModeIncFile
 		}
 	}
 	// Unknown flag: stub behaviour is to show help rather than fail
@@ -90,6 +93,12 @@ OPCOES (stub - o conjunto completo ainda esta em planejamento, ver OUTLINE.md):
                    padrao de cada plataforma: MSX aceita "openmsx"
                    (padrao), "fmsx" ou "bluemsx+"; ZX81 e ZX Spectrum
                    aceitam "eightyone" (padrao) ou "zesarux"
+    --incfile <arquivo.asm>
+                   gera <arquivo.inc> a partir do .bin ja compilado
+                   (bytes crus em "defb", sem o cabecalho MSX-BASIC
+                   se houver) - pronto pra outro .asm incluir via
+                   ".INCLUDE"; exige que arquivo.asm ja tenha sido
+                   compilado com o asmsx antes
 
 Passar um arquivo Dignified (<arquivo.dmx> pro MSX, <arquivo.dzx> pro
 ZX81, <arquivo.dzs> pro ZX Spectrum) direto, sem nenhuma opcao,
@@ -153,6 +162,8 @@ func Run(args []string) (handled bool, exitCode int) {
 		return true, 0
 	case ModeMan:
 		return true, runMan(manTopicArg(args))
+	case ModeIncFile:
+		return true, runIncFile(incFileArg(args))
 	case ModeBanner:
 		fmt.Fprint(os.Stdout, Banner())
 		return true, 0
@@ -267,6 +278,43 @@ func runMan(topic string) int {
 	for _, line := range page.PlainLines() {
 		fmt.Fprintln(os.Stdout, line)
 	}
+	return 0
+}
+
+// incFileArg finds the filename argument right after an
+// "--incfile"/"-incfile" flag, if present - same shape as
+// executeFileArg just below, except incFileArg's flag always sits
+// immediately before its own filename (no "--emulator"-style second
+// flag can land in between, the way it can for --execute).
+func incFileArg(args []string) string {
+	for i, a := range args {
+		if a == "-incfile" || a == "--incfile" {
+			if i+1 < len(args) {
+				return args[i+1]
+			}
+			return ""
+		}
+	}
+	return ""
+}
+
+// runIncFile implements "--incfile <arquivo.asm>": the third of the
+// asMSX bridge's 3 historical formats (ver OUTLINE.md, Fase 6), the
+// one with nothing to do with BASIC at all - it reads the .asm's
+// already-compiled .bin and writes a sibling .inc with its bytes as
+// asMSX "defb" lines, ready for a DIFFERENT .asm to pull in via its
+// own ".INCLUDE "arquivo.inc"".
+func runIncFile(path string) int {
+	if path == "" {
+		fmt.Fprintln(os.Stderr, "goBaDig: uso: --incfile <arquivo.asm>")
+		return 1
+	}
+	incPath, err := msx.BuildIncFile(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(os.Stdout, "Gerado: %s\n  -> %s\n", path, incPath)
 	return 0
 }
 

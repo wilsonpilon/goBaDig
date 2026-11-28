@@ -376,6 +376,57 @@ func TestCompileCommandWithoutAnArgumentShowsUsage(t *testing.T) {
 	}
 }
 
+// TestIncFileCommandGeneratesTheIncFile confirms the console's
+// "incfile <arquivo.asm>" reaches msx.BuildIncFile and reports
+// success - the byte-level .inc format itself is covered separately
+// in internal/platforms/msx/incfile_test.go.
+func TestIncFileCommandGeneratesTheIncFile(t *testing.T) {
+	dir := t.TempDir()
+	asmPath := filepath.Join(dir, "rotina.asm")
+	if err := os.WriteFile(asmPath, []byte(".ORG $8000\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "rotina.bin"), []byte{0xFE, 0, 0x80, 1, 0x80, 0, 0x80, 0xC9}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	state := &consoleState{out: &out}
+	state.executeIncFile(asmPath)
+
+	if !strings.Contains(out.String(), "Gerado") {
+		t.Fatalf("executeIncFile(%s) output missing success confirmation; got: %s", asmPath, out.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "rotina.inc")); err != nil {
+		t.Fatalf("expected rotina.inc to exist: %v", err)
+	}
+}
+
+func TestIncFileCommandWithoutAnArgumentShowsUsage(t *testing.T) {
+	var out bytes.Buffer
+	state := &consoleState{out: &out}
+	state.executeIncFile("")
+	if !strings.Contains(out.String(), "uso:") {
+		t.Fatalf("executeIncFile(\"\") output missing usage hint; got: %s", out.String())
+	}
+}
+
+func TestIncFileCommandReportsErrorForMissingBin(t *testing.T) {
+	dir := t.TempDir()
+	asmPath := filepath.Join(dir, "rotina.asm")
+	if err := os.WriteFile(asmPath, []byte(".ORG $8000\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	state := &consoleState{out: &out}
+	state.executeIncFile(asmPath)
+
+	if !strings.Contains(out.String(), "erro") {
+		t.Fatalf("executeIncFile(%s) with no .bin: output missing error; got: %s", asmPath, out.String())
+	}
+}
+
 // TestCompileCommandDispatchesAsmFilesToAsmsx confirms ".asm" is
 // routed into the ASMSX branch (not dialect.CompileByExtension, which
 // would reject it as an unrecognized dialect) - PATH is pointed at an

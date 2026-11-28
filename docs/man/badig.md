@@ -167,3 +167,79 @@ Limitação conhecida: um rótulo cujo nome parece um número hexadecimal
 válido com sufixo "h" (ex. um rótulo chamado "ABh") pode ser lido como
 literal numérico em vez de rótulo - evite nomes assim numa linha
 ".START"/".ORG" usada com INCBLOAD.
+
+# incdata
+
+## SINOPSE
+
+```
+[INCDATA]("arquivo.asm")
+```
+
+## DESCRIÇÃO
+
+A segunda das 3 pontes Assembly->BASIC do asMSX (a primeira é
+"[INCBLOAD]", ver "man incbload"): em vez de um "BLOAD" de um arquivo
+".bin" separado, embute os próprios bytes da rotina compilada direto
+no ".dmx", via "DATA"/"READ"/"POKE" - o programa gerado não precisa de
+nenhum arquivo externo em tempo de execução (útil pra distribuição em
+fita/CAS, ou qualquer caso em que levar um segundo arquivo não é
+prático).
+
+Só existe em projetos MSX (".dmx") e exige que "arquivo.asm" já tenha
+sido compilado antes (comando "compile"/tecla F2) com a diretiva
+".BASIC" - ela nunca compila o Assembly por conta própria, só lê o
+cabeçalho MSX-BASIC (endereços de início/execução) e os bytes do
+".bin" que o asMSX já gerou.
+
+Em cada compilação do ".dmx", "[INCDATA]("arquivo.asm")" é expandido
+para o equivalente a um laço que lê os bytes de linhas "DATA" e os
+grava na memória com "POKE", terminando com o "DEFUSR" da rotina:
+
+```
+RESTORE {@}:FOR i=0 TO N-1:READ b$:POKE endereço+i,VAL("&H"+b$):NEXT i:DEFUSR=&Hxxxx
+DATA XX,XX,XX,...
+```
+
+Depois disso, o programa BASIC chama a rotina normalmente com
+"x=USR(0)" ou "print USR(0)", onde for preciso. O "RESTORE {@}"
+aponta pra própria linha, garantindo que o ponteiro de DATA sempre
+comece nas linhas desta expansão, mesmo que o resto do programa use
+"DATA" em outro lugar - nada é inserido como rótulo/GOSUB/RETURN
+separado, tudo acontece em linha, no exato ponto onde a macro foi
+escrita.
+
+Como nada é escrito no ".dmx" - a expansão acontece só em memória, a
+cada compilação - recompilar o ".asm" com bytes diferentes e depois o
+".dmx" já atualiza tudo automaticamente.
+
+# incfile
+
+## SINOPSE
+
+```
+incfile <arquivo.asm>
+```
+
+## DESCRIÇÃO
+
+A terceira e última das 3 pontes históricas do asMSX - a única que não
+tem nada a ver com BASIC: gera um "<arquivo>.inc" com os bytes do
+".bin" já compilado, no formato de "defb" do asMSX, pronto pra OUTRO
+arquivo ".asm" incluir com a própria diretiva ".INCLUDE" - reaproveita
+o código de máquina de uma rotina já compilada sem recompilar a fonte,
+e sem precisar saber o truque de ".INCBIN "arquivo.bin" SKIP 7" pra
+pular um cabeçalho MSX-BASIC à mão.
+
+Diferente de "[INCBLOAD]"/"[INCDATA]", "incfile" não é uma macro
+Dignified - é um comando próprio (console "incfile arquivo.asm", ou
+"goBaDig --incfile arquivo.asm" direto na linha de comando), já que
+não produz nenhum código BASIC. Exige que "arquivo.asm" já tenha sido
+compilado antes (seu ".bin" precisa existir) - nunca compila nada por
+conta própria.
+
+Se o ".bin" tiver o cabeçalho padrão do MSX-BASIC (byte "0xFE" no
+início, gerado pela diretiva ".BASIC"), ele é removido automaticamente
+antes de escrever o ".inc" - só os bytes da rotina em si. Um ".bin"
+sem esse cabeçalho (uma rotina compilada sem ".BASIC", já que nunca
+precisou ser carregada direto por um "BLOAD") é usado como está.
