@@ -66,9 +66,16 @@ func DefaultCompileSettings() *core.CompileSettings {
 // translates every "\n" it writes into "\r\n" - confirmed against
 // real output from this project's own reference badig.py runs on
 // this machine.
-func CompileFile(dmxPath string, settings *core.CompileSettings) (amxPath, bmxPath string, err error) {
+// parser, when nil, gets a plain NewParser() - every CONVERT_PRINT/
+// STRIP_THEN_GOTO/TRANSLATE_UNICODE-aware caller (OUTLINE.md, Bloco 5,
+// Fase 1) builds its own via NewParser() plus the 3 exported fields,
+// resolved from internal/config's Store.MSXParserOptions.
+func CompileFile(dmxPath string, settings *core.CompileSettings, parser *Parser) (amxPath, bmxPath string, err error) {
 	if settings == nil {
 		settings = DefaultCompileSettings()
+	}
+	if parser == nil {
+		parser = NewParser()
 	}
 
 	absPath, err := filepath.Abs(dmxPath)
@@ -89,7 +96,7 @@ func CompileFile(dmxPath string, settings *core.CompileSettings) (amxPath, bmxPa
 			return core.LoadLines(p, settings.TabLength)
 		},
 	}
-	platform := core.Platform{Description: Description, Lexer: Lexer{}, Parser: NewParser()}
+	platform := core.Platform{Description: Description, Lexer: Lexer{}, Parser: parser}
 
 	result, err := core.Run(ctx, platform)
 	if err != nil {

@@ -1,0 +1,147 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/wilsonpilon/goBaDig/internal/core"
+	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
+)
+
+func TestParseCompileOverridesReadsEveryFlag(t *testing.T) {
+	args := []string{
+		"programa.dmx",
+		"--initial-line", "100",
+		"--line-increment", "20",
+		"--tab-size", "2",
+		"--no-rem-header",
+		"--translate-unicode",
+		"--convert-print", "print",
+		"--strip-then-goto", "t",
+	}
+	o, err := parseCompileOverrides(args)
+	if err != nil {
+		t.Fatalf("parseCompileOverrides: %v", err)
+	}
+	if o.initialLine == nil || *o.initialLine != 100 {
+		t.Fatalf("initialLine = %v, want 100", o.initialLine)
+	}
+	if o.lineIncrement == nil || *o.lineIncrement != 20 {
+		t.Fatalf("lineIncrement = %v, want 20", o.lineIncrement)
+	}
+	if o.tabSize == nil || *o.tabSize != 2 {
+		t.Fatalf("tabSize = %v, want 2", o.tabSize)
+	}
+	if o.remHeader == nil || *o.remHeader != false {
+		t.Fatalf("remHeader = %v, want false", o.remHeader)
+	}
+	if o.translateUnicode == nil || *o.translateUnicode != true {
+		t.Fatalf("translateUnicode = %v, want true", o.translateUnicode)
+	}
+	if o.convertPrint == nil || *o.convertPrint != "PRINT" {
+		t.Fatalf("convertPrint = %v, want PRINT", o.convertPrint)
+	}
+	if o.stripThenGoto == nil || *o.stripThenGoto != "T" {
+		t.Fatalf("stripThenGoto = %v, want T", o.stripThenGoto)
+	}
+}
+
+func TestParseCompileOverridesLeavesEverythingNilWhenNoFlagIsPresent(t *testing.T) {
+	o, err := parseCompileOverrides([]string{"programa.dmx"})
+	if err != nil {
+		t.Fatalf("parseCompileOverrides: %v", err)
+	}
+	if o.initialLine != nil || o.lineIncrement != nil || o.tabSize != nil ||
+		o.remHeader != nil || o.translateUnicode != nil ||
+		o.convertPrint != nil || o.stripThenGoto != nil {
+		t.Fatalf("parseCompileOverrides(no flags) = %+v, want every field nil", o)
+	}
+}
+
+func TestParseCompileOverridesRejectsANonIntegerValue(t *testing.T) {
+	if _, err := parseCompileOverrides([]string{"--initial-line", "abc"}); err == nil {
+		t.Fatal("parseCompileOverrides(--initial-line abc): want error, got nil")
+	}
+}
+
+func TestParseCompileOverridesRejectsAnUnknownConvertPrintValue(t *testing.T) {
+	if _, err := parseCompileOverrides([]string{"--convert-print", "nope"}); err == nil {
+		t.Fatal("parseCompileOverrides(--convert-print nope): want error, got nil")
+	}
+}
+
+func TestParseCompileOverridesRejectsAnUnknownStripThenGotoValue(t *testing.T) {
+	if _, err := parseCompileOverrides([]string{"--strip-then-goto", "nope"}); err == nil {
+		t.Fatal("parseCompileOverrides(--strip-then-goto nope): want error, got nil")
+	}
+}
+
+func TestStripCompileOverrideFlagsRemovesFlagsAndTheirValuesOnly(t *testing.T) {
+	args := []string{"--initial-line", "100", "programa.dmx", "--no-rem-header"}
+	got := stripCompileOverrideFlags(args)
+	want := []string{"programa.dmx"}
+	if len(got) != len(want) || got[0] != want[0] {
+		t.Fatalf("stripCompileOverrideFlags(%v) = %v, want %v", args, got, want)
+	}
+}
+
+func TestCompileOverridesApplyToOnlyTouchesPresentFields(t *testing.T) {
+	settings := &core.CompileSettings{LineStart: 10, LineStep: 10, TabLength: 4, RemHeader: true}
+	parser := msx.NewParser()
+
+	line := 500
+	remHeader := false
+	o := compileOverrides{initialLine: &line, remHeader: &remHeader}
+	o.applyTo(settings, parser)
+
+	if settings.LineStart != 500 {
+		t.Fatalf("LineStart = %d, want 500", settings.LineStart)
+	}
+	if settings.RemHeader {
+		t.Fatal("RemHeader = true, want false")
+	}
+	// Untouched fields keep their original values.
+	if settings.LineStep != 10 || settings.TabLength != 4 {
+		t.Fatalf("settings = %+v, want LineStep/TabLength unchanged", settings)
+	}
+	if parser.Translate || parser.ConvertPrint != "" || parser.StripThenGoto != "" {
+		t.Fatalf("parser = %+v, want every field left at its zero value", parser)
+	}
+}
+
+// TestRunCompileHonorsAnInitialLineOverride confirms the --initial-
+// line flag reaches the actual generated listing end to end through
+// Run(), without persisting the override - runCompile opens the real
+// default settings store (config.OpenDefault), same accepted,
+// idempotent real-environment touch as TestRunCompileDispatchesAsmFilesToAsmsx
+// above (EnsureOptionDefaults only ever seeds a missing row, never
+// overwrites one the user already set; the override itself is never
+// written back, by design).
+func TestRunCompileHonorsAnInitialLineOverride(t *testing.T) {
+	dir := t.TempDir()
+	dmxPath := filepath.Join(dir, "programa.dmx")
+	if err := os.WriteFile(dmxPath, []byte("print 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	handled, code := Run([]string{"--initial-line", "777", dmxPath})
+	if !handled || code != 0 {
+		t.Fatalf("Run(--initial-line 777 %s): handled=%v code=%d, want true/0", dmxPath, handled, code)
+	}
+	listing, err := os.ReadFile(filepath.Join(dir, "programa.amx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(listing), "777 ") {
+		t.Fatalf("listing = %q, want it to start with line 777", listing)
+	}
+}
+
+func TestRunCompileRejectsAnInvalidOverrideBeforeTouchingAnyFile(t *testing.T) {
+	handled, code := Run([]string{"--initial-line", "not-a-number", "programa.dmx"})
+	if !handled || code != 1 {
+		t.Fatalf("Run(--initial-line not-a-number ...): handled=%v code=%d, want true/1", handled, code)
+	}
+}

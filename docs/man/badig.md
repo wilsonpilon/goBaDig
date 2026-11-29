@@ -16,6 +16,18 @@ dialeto correspondente, no mesmo diretório do arquivo de entrada:
 Spectrum. O dialeto é escolhido pela extensão do arquivo, não por uma
 opção separada.
 
+Desde a "v1.54.0", as opções já configuradas via "set"/painel de
+configuração (INITIAL_LINE/LINE_INCREMENT/TAB_SIZE/REM_HEADER/
+TRANSLATE_UNICODE comuns, mais CONVERT_PRINT/STRIP_THEN_GOTO do MSX -
+ver "man set") são lidas de verdade na hora de compilar, em toda
+interface (CLI/console/TUI/GUI) - antes disso, essas opções podiam ser
+configuradas mas não tinham efeito nenhum na conversão. Só "goBaDig
+<arquivo>" (linha de comando direta, não o console) também aceita
+sobrescrever qualquer uma delas por uma única chamada, sem persistir:
+"--initial-line"/"--line-increment"/"--tab-size"/"--rem-header"/
+"--no-rem-header"/"--translate-unicode"/"--convert-print"/
+"--strip-then-goto" (ver "goBaDig --help").
+
 # execute
 
 ## SINOPSE
@@ -52,6 +64,16 @@ Sem VALOR, mostra o valor atual da opção. Com VALOR, valida e grava o
 novo valor. A opção é procurada primeiro nas opções comuns (Basic
 Dignified), depois nas opções do dialeto atual - troque o dialeto
 atual com "dialect <nome>" se a opção pertencer a outro dialeto.
+
+Desde a "v1.54.0", estas opções já têm efeito real em "compile"/
+"goBaDig <arquivo>" (ver "man compile"): INITIAL_LINE/LINE_INCREMENT/
+TAB_SIZE/REM_HEADER (comuns, as 3 plataformas), TRANSLATE_UNICODE/
+CONVERT_PRINT/STRIP_THEN_GOTO (TRANSLATE_UNICODE é comum no catálogo,
+mas só tem efeito no MSX por enquanto; CONVERT_PRINT/STRIP_THEN_GOTO
+são exclusivas do MSX). Toda outra opção (STRIP_SPACES/
+CAPITALIZE_ALL/VERBOSE_LEVEL/os relatórios, e quase tudo fora de
+"core"/"msx") ainda é só configuração sem efeito na conversão -
+próximos passos documentados no `OUTLINE.md`, Bloco 5.
 
 # settings
 

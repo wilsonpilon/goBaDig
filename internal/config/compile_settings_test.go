@@ -1,0 +1,111 @@
+package config
+
+import (
+	"path/filepath"
+	"testing"
+
+	"github.com/wilsonpilon/goBaDig/internal/options"
+)
+
+func openTestStore(t *testing.T) *Store {
+	t.Helper()
+	store, err := Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	return store
+}
+
+func TestCompileSettingsSeedsAndReadsTheCatalogDefaults(t *testing.T) {
+	store := openTestStore(t)
+
+	settings, err := store.CompileSettings()
+	if err != nil {
+		t.Fatalf("CompileSettings: %v", err)
+	}
+	if settings.LineStart != 10 || settings.LineStep != 10 || settings.TabLength != 4 || !settings.RemHeader {
+		t.Fatalf("CompileSettings() = %+v, want the catalog defaults (10/10/4/true)", settings)
+	}
+}
+
+func TestCompileSettingsReflectsAPersistedChange(t *testing.T) {
+	store := openTestStore(t)
+
+	if err := store.EnsureOptionDefaults(options.CategoryCore, options.Catalog()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "INITIAL_LINE", "100"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "REM_HEADER", "false"); err != nil {
+		t.Fatal(err)
+	}
+
+	settings, err := store.CompileSettings()
+	if err != nil {
+		t.Fatalf("CompileSettings: %v", err)
+	}
+	if settings.LineStart != 100 {
+		t.Fatalf("LineStart = %d, want 100", settings.LineStart)
+	}
+	if settings.RemHeader {
+		t.Fatal("RemHeader = true, want false")
+	}
+}
+
+func TestTranslateUnicodeDefaultsToFalse(t *testing.T) {
+	store := openTestStore(t)
+	translate, err := store.TranslateUnicode()
+	if err != nil {
+		t.Fatalf("TranslateUnicode: %v", err)
+	}
+	if translate {
+		t.Fatal("TranslateUnicode() = true, want the catalog default false")
+	}
+}
+
+func TestMSXParserOptionsTranslatesTheCatalogEnumsToTheParsersOwnCodes(t *testing.T) {
+	store := openTestStore(t)
+
+	if err := store.EnsureOptionDefaults(options.CategoryCore, options.Catalog()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "TRANSLATE_UNICODE", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.EnsureOptionDefaults(options.CategoryMSX, options.Catalog()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryMSX, "CONVERT_PRINT", "TO_QUESTION_MARK"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryMSX, "STRIP_THEN_GOTO", "GOTO"); err != nil {
+		t.Fatal(err)
+	}
+
+	translate, convertPrint, stripThenGoto, err := store.MSXParserOptions()
+	if err != nil {
+		t.Fatalf("MSXParserOptions: %v", err)
+	}
+	if !translate {
+		t.Fatal("translate = false, want true")
+	}
+	if convertPrint != "?" {
+		t.Fatalf("convertPrint = %q, want %q", convertPrint, "?")
+	}
+	if stripThenGoto != "G" {
+		t.Fatalf("stripThenGoto = %q, want %q", stripThenGoto, "G")
+	}
+}
+
+func TestMSXParserOptionsDefaultsToNoneForBothEnums(t *testing.T) {
+	store := openTestStore(t)
+	translate, convertPrint, stripThenGoto, err := store.MSXParserOptions()
+	if err != nil {
+		t.Fatalf("MSXParserOptions: %v", err)
+	}
+	if translate || convertPrint != "" || stripThenGoto != "" {
+		t.Fatalf("MSXParserOptions() = (%v, %q, %q), want (false, \"\", \"\")", translate, convertPrint, stripThenGoto)
+	}
+}

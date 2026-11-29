@@ -56,7 +56,7 @@ func TestCompileFileWritesTheAmxAndBmxNextToTheSourceFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	amxPath, bmxPath, err := CompileFile(dmxPath, nil)
+	amxPath, bmxPath, err := CompileFile(dmxPath, nil, nil)
 	if err != nil {
 		t.Fatalf("CompileFile: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestCompileFileWritesTheAmxAndBmxNextToTheSourceFile(t *testing.T) {
 }
 
 func TestCompileFileReturnsAnErrorForAMissingSourceFile(t *testing.T) {
-	if _, _, err := CompileFile(filepath.Join(t.TempDir(), "nope.dmx"), nil); err == nil {
+	if _, _, err := CompileFile(filepath.Join(t.TempDir(), "nope.dmx"), nil, nil); err == nil {
 		t.Fatalf("CompileFile(missing file): want error, got nil")
 	}
 }

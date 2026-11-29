@@ -100,6 +100,20 @@ OPCOES (stub - o conjunto completo ainda esta em planejamento, ver OUTLINE.md):
                    ".INCLUDE"; exige que arquivo.asm ja tenha sido
                    compilado com o asmsx antes
 
+As opcoes abaixo sobrescrevem, so pra esta chamada (sem persistir),
+os valores ja configurados via "set"/painel de configuracao
+("SETTINGS" lista os valores atuais):
+    --initial-line <n>     primeira linha numerada da listagem gerada
+    --line-increment <n>   passo entre linhas numeradas
+    --tab-size <n>          colunas por TAB ao carregar o .dmx/.dzx/.dzs
+    --rem-header / --no-rem-header
+                            liga/desliga o cabecalho REM de 2 linhas
+    --translate-unicode     traduz Unicode pro equivalente MSX (so MSX)
+    --convert-print <?|print>
+                            converte PRINT<->? na saida (so MSX)
+    --strip-then-goto <t|g> remove um THEN ou GOTO adjacente redundante
+                            (so MSX)
+
 Passar um arquivo Dignified (<arquivo.dmx> pro MSX, <arquivo.dzx> pro
 ZX81, <arquivo.dzs> pro ZX Spectrum) direto, sem nenhuma opcao,
 converte ele: gera a listagem Classic numerada
@@ -137,6 +151,18 @@ func Run(args []string) (handled bool, exitCode int) {
 	emulator := emulatorArg(args)
 	args = stripEmulatorFlag(args)
 
+	// Same shape as --emulator just above: read the one-shot compile
+	// overrides from the ORIGINAL args, then strip their flags+values
+	// out before anything else (compileFileArg, Parse) scans args for
+	// a bare positional file - otherwise "goBaDig --initial-line 100
+	// prog.dmx" would see "100" as a second file candidate.
+	overrides, err := parseCompileOverrides(args)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		return true, 1
+	}
+	args = stripCompileOverrideFlags(args)
+
 	// --execute is checked before Parse even runs: unlike a bare
 	// positional file (compileFileArg, below, matched only once
 	// Parse has found no other flag), --execute needs its own
@@ -156,7 +182,7 @@ func Run(args []string) (handled bool, exitCode int) {
 		// returns that other Mode first, so this is never reached
 		// when one is present.
 		if path, ok := compileFileArg(args); ok {
-			return true, runCompile(path)
+			return true, runCompile(path, overrides)
 		}
 		fmt.Fprint(os.Stdout, HelpText())
 		return true, 0
@@ -203,12 +229,28 @@ func compileFileArg(args []string) (string, bool) {
 // <arquivo.asm>` is the same entry point for ASMSX (Fase 4 of the
 // autocomplete+man/help+ASMSX plan, ver OUTLINE.md) - not part of
 // dialect.CompileByExtension's own switch, since ASMSX is an
-// MSX-specific tool, not a Dignified dialect.
-func runCompile(path string) int {
+// MSX-specific tool, not a Dignified dialect. overrides (OUTLINE.md,
+// Bloco 5, Fase 1) apply on top of whatever the persisted options
+// store already has, for this one call only - never written back.
+func runCompile(path string, overrides compileOverrides) int {
 	if strings.EqualFold(filepath.Ext(path), ".asm") {
 		return runCompileAsm(path)
 	}
-	classicPath, binaryPath, err := dialect.CompileByExtension(path)
+	store, err := config.OpenDefault()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		return 1
+	}
+	defer store.Close()
+
+	settings, msxParser, err := dialect.ResolveCompileInputs(store)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		return 1
+	}
+	overrides.applyTo(settings, msxParser)
+
+	classicPath, binaryPath, err := dialect.CompileByExtension(path, settings, msxParser)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
 		return 1

@@ -21,6 +21,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/wilsonpilon/goBaDig/internal/config"
+	"github.com/wilsonpilon/goBaDig/internal/core"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/zx81"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/zxspectrum"
@@ -68,17 +70,45 @@ func ResolveBackend(ext, backend string) (string, error) {
 	return "", fmt.Errorf("unknown --emulator %q for extension %q (expected one of: %s)", backend, ext, strings.Join(names, ", "))
 }
 
+// ResolveCompileInputs reads store (internal/config's Store.
+// CompileSettings/MSXParserOptions, OUTLINE.md Bloco 5 Fase 1) and
+// builds the (settings, msxParser) pair CompileByExtension expects -
+// the one place every real caller (CLI, console, file manager) shares
+// instead of each repeating the same store→settings→parser steps.
+func ResolveCompileInputs(store *config.Store) (*core.CompileSettings, *msx.Parser, error) {
+	settings, err := store.CompileSettings()
+	if err != nil {
+		return nil, nil, err
+	}
+	translate, convertPrint, stripThenGoto, err := store.MSXParserOptions()
+	if err != nil {
+		return nil, nil, err
+	}
+	parser := msx.NewParser()
+	parser.Translate = translate
+	parser.ConvertPrint = convertPrint
+	parser.StripThenGoto = stripThenGoto
+	return settings, parser, nil
+}
+
 // CompileByExtension dispatches goBaDig's "compile a Dignified source
 // file" entry point to the right dialect by the input file's own
-// extension.
-func CompileByExtension(path string) (classicPath, binaryPath string, err error) {
+// extension. settings/msxParser are nilable (same as each platform's
+// own CompileFile) - every real caller resolves them from the
+// persisted options store first (internal/config's Store.
+// CompileSettings/MSXParserOptions, OUTLINE.md Bloco 5 Fase 1) instead
+// of passing nil, but this package itself stays free of any
+// internal/config dependency: resolving values is the CALLER's job,
+// dispatching by extension is this one's. msxParser is ignored for
+// ".dzx"/".dzs" (ZX81/ZX Spectrum have no Parser-level options yet).
+func CompileByExtension(path string, settings *core.CompileSettings, msxParser *msx.Parser) (classicPath, binaryPath string, err error) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".dmx":
-		return msx.CompileFile(path, nil)
+		return msx.CompileFile(path, settings, msxParser)
 	case ".dzx":
-		return zx81.CompileFile(path, nil)
+		return zx81.CompileFile(path, settings)
 	case ".dzs":
-		return zxspectrum.CompileFile(path, nil)
+		return zxspectrum.CompileFile(path, settings)
 	default:
 		return "", "", fmt.Errorf("unrecognized dialect for extension %q (expected %s)", filepath.Ext(path), Extensions)
 	}

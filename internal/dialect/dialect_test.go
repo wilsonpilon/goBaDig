@@ -5,7 +5,83 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/wilsonpilon/goBaDig/internal/config"
+	"github.com/wilsonpilon/goBaDig/internal/options"
 )
+
+func TestResolveCompileInputsReflectsThePersistedStore(t *testing.T) {
+	store, err := config.Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	if err := store.EnsureOptionDefaults(options.CategoryCore, options.Catalog()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "INITIAL_LINE", "100"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.EnsureOptionDefaults(options.CategoryMSX, options.Catalog()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryMSX, "CONVERT_PRINT", "TO_QUESTION_MARK"); err != nil {
+		t.Fatal(err)
+	}
+
+	settings, msxParser, err := ResolveCompileInputs(store)
+	if err != nil {
+		t.Fatalf("ResolveCompileInputs: %v", err)
+	}
+	if settings.LineStart != 100 {
+		t.Fatalf("LineStart = %d, want 100", settings.LineStart)
+	}
+	if msxParser.ConvertPrint != "?" {
+		t.Fatalf("ConvertPrint = %q, want %q", msxParser.ConvertPrint, "?")
+	}
+}
+
+// TestCompileByExtensionHonorsResolvedSettings confirms a resolved
+// *core.CompileSettings actually reaches the generated listing, not
+// just that ResolveCompileInputs itself returns the right struct -
+// closes OUTLINE.md's Bloco 5/Fase 1 gap ("every caller so far passes
+// nil").
+func TestCompileByExtensionHonorsResolvedSettings(t *testing.T) {
+	dir := t.TempDir()
+	dmxPath := filepath.Join(dir, "hello.dmx")
+	if err := os.WriteFile(dmxPath, []byte("print 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := config.Open(filepath.Join(dir, "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.EnsureOptionDefaults(options.CategoryCore, options.Catalog()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "INITIAL_LINE", "500"); err != nil {
+		t.Fatal(err)
+	}
+
+	settings, msxParser, err := ResolveCompileInputs(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	classicPath, _, err := CompileByExtension(dmxPath, settings, msxParser)
+	if err != nil {
+		t.Fatalf("CompileByExtension: %v", err)
+	}
+	listing, err := os.ReadFile(classicPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(listing), "500 ") {
+		t.Fatalf("listing = %q, want it to start with line 500 (INITIAL_LINE override)", listing)
+	}
+}
 
 func TestCompileByExtensionDispatchesByFileExtension(t *testing.T) {
 	dir := t.TempDir()
@@ -14,7 +90,7 @@ func TestCompileByExtensionDispatchesByFileExtension(t *testing.T) {
 	if err := os.WriteFile(dmxPath, []byte("print 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	classicPath, binaryPath, err := CompileByExtension(dmxPath)
+	classicPath, binaryPath, err := CompileByExtension(dmxPath, nil, nil)
 	if err != nil {
 		t.Fatalf("CompileByExtension(.dmx): %v", err)
 	}
@@ -29,7 +105,7 @@ func TestCompileByExtensionDispatchesByFileExtension(t *testing.T) {
 	if err := os.WriteFile(dzxPath, []byte("print 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	classicPath, binaryPath, err = CompileByExtension(dzxPath)
+	classicPath, binaryPath, err = CompileByExtension(dzxPath, nil, nil)
 	if err != nil {
 		t.Fatalf("CompileByExtension(.dzx): %v", err)
 	}
@@ -44,7 +120,7 @@ func TestCompileByExtensionDispatchesByFileExtension(t *testing.T) {
 	if err := os.WriteFile(dzsPath, []byte("print 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	classicPath, binaryPath, err = CompileByExtension(dzsPath)
+	classicPath, binaryPath, err = CompileByExtension(dzsPath, nil, nil)
 	if err != nil {
 		t.Fatalf("CompileByExtension(.dzs): %v", err)
 	}
@@ -57,7 +133,7 @@ func TestCompileByExtensionDispatchesByFileExtension(t *testing.T) {
 }
 
 func TestCompileByExtensionRejectsAnUnknownExtension(t *testing.T) {
-	_, _, err := CompileByExtension("programa.txt")
+	_, _, err := CompileByExtension("programa.txt", nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "unrecognized dialect") {
 		t.Fatalf("CompileByExtension(.txt): want an 'unrecognized dialect' error, got %v", err)
 	}

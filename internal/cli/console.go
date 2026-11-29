@@ -385,7 +385,16 @@ func (s *consoleState) executeCompile(path string) {
 		s.executeCompileAsm(path)
 		return
 	}
-	classicPath, binaryPath, err := dialect.CompileByExtension(path)
+	if err := s.openStore(); err != nil {
+		fmt.Fprintf(s.out, "erro ao abrir configurações: %v\n", err)
+		return
+	}
+	settings, msxParser, err := dialect.ResolveCompileInputs(s.store)
+	if err != nil {
+		fmt.Fprintf(s.out, "erro ao ler opções: %v\n", err)
+		return
+	}
+	classicPath, binaryPath, err := dialect.CompileByExtension(path, settings, msxParser)
 	if err != nil {
 		fmt.Fprintf(s.out, "erro: %v\n", err)
 		return
