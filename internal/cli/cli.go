@@ -126,6 +126,8 @@ os valores ja configurados via "set"/painel de configuracao
     --parser-report         grava/imprime a saida bruta do parser
     --label-report          anota cada linha gerada com o label ou
                             funcao que ela declara/referencia
+    --verbose-level <n>     nivel de detalhe das mensagens de
+                            conversao, 0 (silencioso) a 5 (detalhado)
 
 Passar um arquivo Dignified (<arquivo.dmx> pro MSX, <arquivo.dzx> pro
 ZX81, <arquivo.dzs> pro ZX Spectrum) direto, sem nenhuma opcao,

@@ -288,12 +288,14 @@ convertido (ou imprimem no console). Desde a `v1.58.0`,
 `LEXER_REPORT`/`PARSER_REPORT` também — gravam `<base>_lexer.txt`/
 `<base>_parser.txt` (dump bruto de cada token, pra depuração). Desde
 a `v1.59.0`, `LABEL_REPORT` também — fecha os "5 relatórios" do
-BADIG original (Bloco 5 completo): anota cada linha gerada com o
-label/função que ela declara ou referencia, direto na própria linha
-(não um arquivo separado). A única opção do catálogo sem efeito real
-num comando de conversão ainda é `VERBOSE_LEVEL` (e quase tudo fora
-de Basic Dignified/MSX) — próximos passos documentados no Bloco 5 do
-`OUTLINE.md`.
+BADIG original: anota cada linha gerada com o label/função que ela
+declara ou referencia, direto na própria linha (não um arquivo
+separado). Desde a `v1.60.0`, `VERBOSE_LEVEL` também — **fecha o
+Bloco 5 por completo**: controla o nível de detalhe das mensagens de
+conversão (0 silencioso a 5 detalhado, default 3), tanto a cascata de
+progresso quanto os 5 avisos não-fatais do `DECLARE` (nível 2, nunca
+impressos antes). Com o default de fábrica, toda compilação passa a
+mostrar 2 linhas de progresso que antes não apareciam.
 
 Na TUI, o menu **`Editor > Open`** abre o editor de texto/código
 **WibEdit** (estilo WordStar/Norton Editor 2, portado do projeto
@@ -518,12 +520,11 @@ enquanto). Desde a `v1.56.0` (Bloco 5, Fase 2), `STRIP_SPACES`/
 (Bloco 5, Fase 3a), `VARIABLE_REPORT`/`LINE_REPORT`/
 `PRINT_REPORTS_TO_CONSOLE` também. Desde a `v1.58.0` (Bloco 5, Fase
 3b), `LEXER_REPORT`/`PARSER_REPORT` também. Desde a `v1.59.0` (Bloco
-5, Fase 3c), `LABEL_REPORT` também - fecha o Bloco 5 completo. Só
+5, Fase 3c), `LABEL_REPORT` também. Desde a `v1.60.0` (Bloco 5, Fase
+4), `VERBOSE_LEVEL` também - **fecha o Bloco 5 por completo**. Só
 `goBaDig <arquivo>` (não o console) também aceita sobrescrever
 qualquer uma delas por uma única chamada, sem persistir (ver
-"Sobrescrevendo opções por uma chamada" abaixo). A única opção do
-catálogo sem efeito real ainda é `VERBOSE_LEVEL` - próximos passos
-documentados no Bloco 5 do `OUTLINE.md`.
+"Sobrescrevendo opções por uma chamada" abaixo).
 
 ```console
 goBaDig --execute programa.dmx
@@ -636,7 +637,7 @@ TUI e GUI ainda não chamam nenhum desses comandos, em nenhuma das
 três plataformas — próxima etapa natural depois do motor de
 conversão das três estar completo.
 
-### Sobrescrevendo opções por uma chamada (desde a `v1.54.0`, `v1.56.0`, `v1.57.0`, `v1.58.0`, `v1.59.0`)
+### Sobrescrevendo opções por uma chamada (desde a `v1.54.0`, `v1.56.0`, `v1.57.0`, `v1.58.0`, `v1.59.0`, `v1.60.0`)
 
 Só `goBaDig <arquivo>` (a linha de comando direta, não o console) -
 nunca altera o que está persistido, nem precisa abrir o console pra
@@ -665,6 +666,7 @@ goBaDig --translate-unicode --convert-print print programa.dmx
 | `--lexer-report` | `LEXER_REPORT` | grava/imprime a saída bruta do lexer |
 | `--parser-report` | `PARSER_REPORT` | grava/imprime a saída bruta do parser |
 | `--label-report` | `LABEL_REPORT` | anota cada linha gerada com o label/função que ela declara ou referencia |
+| `--verbose-level <n>` | `VERBOSE_LEVEL` | nível de detalhe das mensagens de conversão, 0 (silencioso) a 5 (detalhado) |
 
 Cada flag presente sobrescreve só aquele valor, só pra esta chamada -
 rodar `settings` depois confirma que o persistido continua o mesmo.

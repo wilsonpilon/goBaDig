@@ -62,8 +62,11 @@ func TestValidateIntRespectsMinAndMax(t *testing.T) {
 	if err := Validate(CategoryCore, "VERBOSE_LEVEL", "-1"); err == nil {
 		t.Errorf("Validate(VERBOSE_LEVEL, -1): want error (below Min 0), got nil")
 	}
-	if err := Validate(CategoryCore, "VERBOSE_LEVEL", "5"); err == nil {
-		t.Errorf("Validate(VERBOSE_LEVEL, 5): want error (above Max 4), got nil")
+	if err := Validate(CategoryCore, "VERBOSE_LEVEL", "5"); err != nil {
+		t.Errorf("Validate(VERBOSE_LEVEL, 5): %v, want nil (Max is 5, Bloco 5 Fase 4)", err)
+	}
+	if err := Validate(CategoryCore, "VERBOSE_LEVEL", "6"); err == nil {
+		t.Errorf("Validate(VERBOSE_LEVEL, 6): want error (above Max 5), got nil")
 	}
 	if err := Validate(CategoryCore, "VERBOSE_LEVEL", "not-a-number"); err == nil {
 		t.Errorf("Validate(VERBOSE_LEVEL, not-a-number): want error, got nil")

@@ -49,6 +49,18 @@ func CompileFile(dzxPath string, settings *core.CompileSettings, reports *core.R
 		settings = DefaultCompileSettings()
 	}
 
+	// VERBOSE_LEVEL's own level 3/4 progress messages - ver
+	// msx.CompileFile's own doc comment for the full reasoning (same
+	// pattern, ZX81's own Description/dzxPath swapped in).
+	logLevel := 0
+	if reports != nil {
+		logLevel = reports.VerboseLevel
+	}
+	logger := core.NewLogger(logLevel)
+	logger.Log(3, "Basic Dignified: %s", Description.SysInfo().Name)
+	logger.Log(3, "Converting: %s", filepath.Base(dzxPath))
+	logger.Log(4, "Loading file: %s", dzxPath)
+
 	absPath, err := filepath.Abs(dzxPath)
 	if err != nil {
 		return "", "", fmt.Errorf("resolve path %s: %w", dzxPath, err)
@@ -82,6 +94,7 @@ func CompileFile(dzxPath string, settings *core.CompileSettings, reports *core.R
 		return "", "", fmt.Errorf("tokenize %s: %w", dzxPath, err)
 	}
 
+	logger.Log(4, "Saving file: %s", azxPath)
 	azxContent := strings.Join(result.Code, "\r\n") + "\r\n"
 	if err := os.WriteFile(azxPath, []byte(azxContent), 0o644); err != nil {
 		return "", "", fmt.Errorf("write %s: %w", azxPath, err)

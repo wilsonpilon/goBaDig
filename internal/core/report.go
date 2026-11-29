@@ -5,6 +5,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"time"
 )
 
 // ReportSettings controls the diagnostic reports that run ALONGSIDE a
@@ -28,6 +29,27 @@ type ReportSettings struct {
 	// print_report) - when set, every report this struct asks for
 	// prints to stdout instead of writing "<basePath>_<kind>.txt".
 	PrintToConsole bool
+
+	// VerboseLevel mirrors VERBOSE_LEVEL (support/badig_settings.py:59,
+	// `Infolog.level`, Bloco 5 Fase 4) - 0-5, gates both the progress
+	// messages RunWithReports itself logs (Lexing./Parsing./timing/
+	// "saved.") and, via the Logger RunWithReports installs as
+	// ctx.Diagnostics, DECLARE's own 5 non-fatal warnings (level 2).
+	// Lives here, not CompileSettings, same reasoning as
+	// PrintToConsole above: purely about HOW progress is reported, not
+	// about the Classic text Generate produces.
+	VerboseLevel int
+}
+
+// verboseLevel reads reports.VerboseLevel, treating a nil reports (ver
+// RunWithReports' own "behaves exactly like plain Run" contract) as
+// level 0 - silent, matching every other ReportSettings field's own
+// nil-means-off behavior.
+func verboseLevel(reports *ReportSettings) int {
+	if reports == nil {
+		return 0
+	}
+	return reports.VerboseLevel
 }
 
 // RunWithReports is Run (Lex -> Parse -> Generate), plus writing or
@@ -46,39 +68,58 @@ type ReportSettings struct {
 // Lex/Parse/Generate directly instead of plain Run, same as
 // OUTLINE.md's own roadmap note anticipated.
 func RunWithReports(ctx *CompileContext, platform Platform, basePath string, reports *ReportSettings) (GenerateResult, error) {
+	logger := NewLogger(verboseLevel(reports))
+	if ctx.Diagnostics == nil {
+		ctx.Diagnostics = logger
+	}
+	total := time.Now()
+
+	logger.Log(5, "Lexing.")
+	t0 := time.Now()
 	lexed, err := Lex(ctx, platform)
 	if err != nil {
 		return GenerateResult{}, err
 	}
+	logger.Log(5, "%d tokens created in %.4fs.", len(lexed), time.Since(t0).Seconds())
 	if reports != nil && reports.Lexer {
-		if err := writeReport(basePath, "lexer", formatTokenReport(lexed), reports.PrintToConsole); err != nil {
+		if err := writeReport(basePath, "lexer", formatTokenReport(lexed), reports.PrintToConsole, logger); err != nil {
 			return GenerateResult{}, err
 		}
 	}
+
+	logger.Log(5, "Parsing.")
+	t0 = time.Now()
 	parsed, err := Parse(ctx, lexed, platform)
 	if err != nil {
 		return GenerateResult{}, err
 	}
+	logger.Log(5, "%d tokens created in %.4fs.", len(parsed), time.Since(t0).Seconds())
 	if reports != nil && reports.Parser {
-		if err := writeReport(basePath, "parser", formatTokenReport(parsed), reports.PrintToConsole); err != nil {
+		if err := writeReport(basePath, "parser", formatTokenReport(parsed), reports.PrintToConsole, logger); err != nil {
 			return GenerateResult{}, err
 		}
 	}
+
+	logger.Log(5, "Generating Classic code.")
+	t0 = time.Now()
 	result, err := Generate(ctx, parsed, platform)
 	if err != nil {
 		return GenerateResult{}, err
 	}
+	logger.Log(5, "%d lines created in %.4fs.", len(result.Code), time.Since(t0).Seconds())
+	logger.Log(5, "Total: %.4fs.", time.Since(total).Seconds())
+
 	if reports == nil {
 		return result, nil
 	}
 
 	if reports.Variable {
-		if err := writeReport(basePath, "variables", formatVariableReport(result.VariableMap), reports.PrintToConsole); err != nil {
+		if err := writeReport(basePath, "variables", formatVariableReport(result.VariableMap), reports.PrintToConsole, logger); err != nil {
 			return GenerateResult{}, err
 		}
 	}
 	if reports.Line {
-		if err := writeReport(basePath, "lines", formatLineReport(result.LineReport), reports.PrintToConsole); err != nil {
+		if err := writeReport(basePath, "lines", formatLineReport(result.LineReport), reports.PrintToConsole, logger); err != nil {
 			return GenerateResult{}, err
 		}
 	}
@@ -159,8 +200,11 @@ func formatLineReport(lineReport []LineCorrespondence) []string {
 // report_output's own Python formatting (header text, "\r"-only
 // newlines) - nothing consumes these files programmatically, they're
 // human debug dumps, so a clear Go-idiomatic shape is enough; the
-// DATA each one reports (badig.py:1881-1894) is what's replicated.
-func writeReport(basePath, kind string, lines []string, printToConsole bool) error {
+// DATA each one reports (badig.py:1881-1894) is what's replicated,
+// including its own level-4 "{file} saved." log - but ONLY on the
+// file-writing branch, same as the original (`report_output` never
+// logs that when printing to console instead, badig.py:1889-1894).
+func writeReport(basePath, kind string, lines []string, printToConsole bool, logger *Logger) error {
 	if printToConsole {
 		for _, l := range lines {
 			fmt.Println(l)
@@ -175,5 +219,6 @@ func writeReport(basePath, kind string, lines []string, printToConsole bool) err
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
+	logger.Log(4, "%s saved.", path)
 	return nil
 }

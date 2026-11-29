@@ -83,6 +83,23 @@ func CompileFile(dmxPath string, settings *core.CompileSettings, parser *Parser,
 		parser = NewParser()
 	}
 
+	// VERBOSE_LEVEL's own level 3/4 progress messages (badig.py:1942-
+	// 1947/2038, dignified()'s own start/load/save - the 3 level-5
+	// Lexing/Parsing/Generating messages live inside RunWithReports
+	// itself, since they're about the Lex/Parse/Generate pipeline, not
+	// about this file's own load/save). A fresh *core.Logger here
+	// behaves identically to the one RunWithReports builds internally
+	// from the same reports - Logger carries no state beyond Level/
+	// Writer, so 2 instances at the same level are interchangeable.
+	logLevel := 0
+	if reports != nil {
+		logLevel = reports.VerboseLevel
+	}
+	logger := core.NewLogger(logLevel)
+	logger.Log(3, "Basic Dignified: %s", Description.SysInfo().Name)
+	logger.Log(3, "Converting: %s", filepath.Base(dmxPath))
+	logger.Log(4, "Loading file: %s", dmxPath)
+
 	absPath, err := filepath.Abs(dmxPath)
 	if err != nil {
 		return "", "", fmt.Errorf("resolve path %s: %w", dmxPath, err)
@@ -116,6 +133,7 @@ func CompileFile(dmxPath string, settings *core.CompileSettings, parser *Parser,
 		return "", "", fmt.Errorf("tokenize %s: %w", dmxPath, err)
 	}
 
+	logger.Log(4, "Saving file: %s", amxPath)
 	amxContent := strings.Join(result.Code, "\r\n") + "\r\n"
 	if err := os.WriteFile(amxPath, []byte(amxContent), 0o644); err != nil {
 		return "", "", fmt.Errorf("write %s: %w", amxPath, err)

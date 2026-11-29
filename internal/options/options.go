@@ -166,8 +166,8 @@ func Catalog() []Field {
 		{Category: CategoryCore, Key: "TRANSLATE_UNICODE", Type: TypeBool, Default: "false",
 			Description: "Traduz caracteres Unicode gráficos pro equivalente ASCII/nativo."}, // translate
 		{Category: CategoryCore, Key: "VERBOSE_LEVEL", Type: TypeInt, Default: "3",
-			Description: "Nível de detalhe das mensagens de conversão (0 silencioso - 4 detalhado).",
-			Min:         new(0), Max: new(4)}, // verbose_level
+			Description: "Nível de detalhe das mensagens de conversão (0 silencioso - 5 detalhado).",
+			Min:         new(0), Max: new(5)}, // verbose_level
 		{Category: CategoryCore, Key: "PRINT_REPORTS_TO_CONSOLE", Type: TypeBool, Default: "false",
 			Description: "Imprime os relatórios no console em vez de salvar em arquivo."}, // print_report
 		{Category: CategoryCore, Key: "LABEL_REPORT", Type: TypeBool, Default: "false",

@@ -55,6 +55,18 @@ func CompileFile(dzsPath string, settings *core.CompileSettings, reports *core.R
 		settings = DefaultCompileSettings()
 	}
 
+	// VERBOSE_LEVEL's own level 3/4 progress messages - ver
+	// msx.CompileFile's own doc comment for the full reasoning (same
+	// pattern, ZX Spectrum's own Description/dzsPath swapped in).
+	logLevel := 0
+	if reports != nil {
+		logLevel = reports.VerboseLevel
+	}
+	logger := core.NewLogger(logLevel)
+	logger.Log(3, "Basic Dignified: %s", Description.SysInfo().Name)
+	logger.Log(3, "Converting: %s", filepath.Base(dzsPath))
+	logger.Log(4, "Loading file: %s", dzsPath)
+
 	absPath, err := filepath.Abs(dzsPath)
 	if err != nil {
 		return "", "", fmt.Errorf("resolve path %s: %w", dzsPath, err)
@@ -93,6 +105,7 @@ func CompileFile(dzsPath string, settings *core.CompileSettings, reports *core.R
 		return "", "", fmt.Errorf("package %s: %w", dzsPath, err)
 	}
 
+	logger.Log(4, "Saving file: %s", azsPath)
 	azsContent := strings.Join(result.Code, "\r\n") + "\r\n"
 	if err := os.WriteFile(azsPath, []byte(azsContent), 0o644); err != nil {
 		return "", "", fmt.Errorf("write %s: %w", azsPath, err)

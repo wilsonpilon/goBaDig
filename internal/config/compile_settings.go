@@ -92,10 +92,9 @@ func (s *Store) CompileSettings() (*core.CompileSettings, error) {
 // ReportSettings resolves the persisted options.CategoryCore values
 // core.ReportSettings models - LEXER_REPORT/PARSER_REPORT/
 // VARIABLE_REPORT/LINE_REPORT plus the shared
-// PRINT_REPORTS_TO_CONSOLE toggle (Bloco 5, Fases 3a/3b). LABEL_REPORT
-// is NOT here - it's a core.CompileSettings field instead (ver
-// CompileSettings' own doc comment on why), resolved by
-// CompileSettings above once Fase 3c lands.
+// PRINT_REPORTS_TO_CONSOLE/VERBOSE_LEVEL toggles (Bloco 5, Fases
+// 3a/3b/4). LABEL_REPORT is NOT here - it's a core.CompileSettings
+// field instead (ver CompileSettings' own doc comment on why).
 func (s *Store) ReportSettings() (*core.ReportSettings, error) {
 	if err := s.EnsureOptionDefaults(options.CategoryCore, options.Catalog()); err != nil {
 		return nil, err
@@ -120,12 +119,17 @@ func (s *Store) ReportSettings() (*core.ReportSettings, error) {
 	if err != nil {
 		return nil, err
 	}
+	verboseLevel, err := s.getIntOption(options.CategoryCore, "VERBOSE_LEVEL")
+	if err != nil {
+		return nil, err
+	}
 	return &core.ReportSettings{
 		Lexer:          lexer,
 		Parser:         parser,
 		Variable:       variable,
 		Line:           line,
 		PrintToConsole: printToConsole,
+		VerboseLevel:   verboseLevel,
 	}, nil
 }
 

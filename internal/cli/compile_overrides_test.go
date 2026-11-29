@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,6 +29,7 @@ func TestParseCompileOverridesReadsEveryFlag(t *testing.T) {
 		"--lexer-report",
 		"--parser-report",
 		"--label-report",
+		"--verbose-level", "5",
 	}
 	o, err := parseCompileOverrides(args)
 	if err != nil {
@@ -78,6 +80,9 @@ func TestParseCompileOverridesReadsEveryFlag(t *testing.T) {
 	if o.labelReport == nil || *o.labelReport != true {
 		t.Fatalf("labelReport = %v, want true", o.labelReport)
 	}
+	if o.verboseLevel == nil || *o.verboseLevel != 5 {
+		t.Fatalf("verboseLevel = %v, want 5", o.verboseLevel)
+	}
 }
 
 func TestParseCompileOverridesLeavesEverythingNilWhenNoFlagIsPresent(t *testing.T) {
@@ -90,7 +95,8 @@ func TestParseCompileOverridesLeavesEverythingNilWhenNoFlagIsPresent(t *testing.
 		o.convertPrint != nil || o.stripThenGoto != nil ||
 		o.stripSpaces != nil || o.capitalizeAll != nil ||
 		o.variableReport != nil || o.lineReport != nil || o.printReportsToConsole != nil ||
-		o.lexerReport != nil || o.parserReport != nil || o.labelReport != nil {
+		o.lexerReport != nil || o.parserReport != nil || o.labelReport != nil ||
+		o.verboseLevel != nil {
 		t.Fatalf("parseCompileOverrides(no flags) = %+v, want every field nil", o)
 	}
 }
@@ -206,6 +212,20 @@ func TestCompileOverridesApplyToSetsLabelReport(t *testing.T) {
 
 	if !settings.LabelReport {
 		t.Fatalf("settings = %+v, want LabelReport true", settings)
+	}
+}
+
+func TestCompileOverridesApplyToSetsVerboseLevel(t *testing.T) {
+	settings := &core.CompileSettings{LineStart: 10, LineStep: 10}
+	parser := msx.NewParser()
+	reports := &core.ReportSettings{}
+
+	level := 5
+	o := compileOverrides{verboseLevel: &level}
+	o.applyTo(settings, parser, reports)
+
+	if reports.VerboseLevel != 5 {
+		t.Fatalf("reports.VerboseLevel = %d, want 5", reports.VerboseLevel)
 	}
 }
 
@@ -344,6 +364,50 @@ func TestRunCompileHonorsLabelReportOverride(t *testing.T) {
 	if !strings.Contains(string(listing), "'>dest") || !strings.Contains(string(listing), "'<dest") {
 		t.Fatalf("listing = %q, want it to contain both \"'>dest\" and \"'<dest\"", listing)
 	}
+}
+
+// TestRunCompileHonorsVerboseLevelOverride mirrors
+// TestRunCompileHonorsLabelReportOverride above, for the
+// --verbose-level flag Bloco 5, Fase 4 added.
+func TestRunCompileHonorsVerboseLevelOverride(t *testing.T) {
+	dir := t.TempDir()
+	dmxPath := filepath.Join(dir, "programa.dmx")
+	if err := os.WriteFile(dmxPath, []byte("print 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout := captureStdout(t, func() {
+		handled, code := Run([]string{"--no-rem-header", "--verbose-level", "4", dmxPath})
+		if !handled || code != 0 {
+			t.Fatalf("Run(--no-rem-header --verbose-level 4 %s): handled=%v code=%d, want true/0", dmxPath, handled, code)
+		}
+	})
+	if !strings.Contains(stdout, "Basic Dignified: MSX") || !strings.Contains(stdout, "Loading file:") {
+		t.Fatalf("stdout = %q, want it to contain the level 3/4 progress messages", stdout)
+	}
+}
+
+// captureStdout redirects os.Stdout for the duration of fn, returning
+// everything written to it - needed here since runCompile's own
+// "Convertido: ..." success message (and, since Bloco 5 Fase 4, the
+// VERBOSE_LEVEL progress cascade) writes to os.Stdout directly.
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+	fn()
+	w.Close()
+	os.Stdout = old
+
+	out, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
 }
 
 func TestRunCompileRejectsAnInvalidOverrideBeforeTouchingAnyFile(t *testing.T) {

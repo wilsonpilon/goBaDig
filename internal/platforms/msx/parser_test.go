@@ -1,6 +1,7 @@
 package msx
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -652,6 +653,56 @@ func TestEndToEndLabelReportAnnotatesLoopLabelLines(t *testing.T) {
 			t.Fatalf("line %d = %q, want %q (full: %v)", i, result.Code[i], want[i], result.Code)
 		}
 	}
+}
+
+// TestEndToEndCompileFileLogsProgressWhenVerboseLevelIsHighEnough
+// covers Bloco 5, Fase 4 (OUTLINE.md): mirrors dignified()'s own
+// level 3/4 progress messages (badig.py:1942-1947/2038) - "Basic
+// Dignified: MSX"/"Converting: ..."/"Loading file: ..."/"Saving
+// file: ...", logged by CompileFile itself (ver its own doc comment -
+// the level-5 Lex/Parse/Generate timing lives inside
+// core.RunWithReports instead, already covered in
+// internal/core/report_test.go).
+func TestEndToEndCompileFileLogsProgressWhenVerboseLevelIsHighEnough(t *testing.T) {
+	dir := t.TempDir()
+	dmxPath := filepath.Join(dir, "programa.dmx")
+	if err := os.WriteFile(dmxPath, []byte("print 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout := captureStdout(t, func() {
+		if _, _, err := CompileFile(dmxPath, nil, nil, &core.ReportSettings{VerboseLevel: 4}); err != nil {
+			t.Fatalf("CompileFile: %v", err)
+		}
+	})
+	for _, want := range []string{"Basic Dignified: MSX", "Converting: programa.dmx", "Loading file:", "Saving file:"} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("stdout = %q, want it to contain %q", stdout, want)
+		}
+	}
+}
+
+// captureStdout redirects os.Stdout for the duration of fn, returning
+// everything written to it - same helper internal/core/report_test.go
+// already has, needed here too since this package's own end-to-end
+// test exercises CompileFile's real stdout logging directly.
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+	fn()
+	w.Close()
+	os.Stdout = old
+
+	out, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
 }
 
 func TestParseFailsUsingTildeOnAnAlreadyShortName(t *testing.T) {

@@ -170,6 +170,131 @@ func TestRunWithReportsNilBehavesExactlyLikeRun(t *testing.T) {
 	}
 }
 
+// TestRunWithReportsLogsProgressWhenVerboseLevelIsHighEnough covers
+// Bloco 5, Fase 4 (OUTLINE.md): mirrors dignified()'s own level-5
+// progress cascade (badig.py:1955-2005) - "Lexing."/"Parsing."/
+// "Generating Classic code." plus each stage's own timing line.
+func TestRunWithReportsLogsProgressWhenVerboseLevelIsHighEnough(t *testing.T) {
+	ctx := newFakeMultilineContext([]string{"PRINT 1"}, []string{"fake.dmx"})
+	platform := Platform{
+		Description: fakeDescription{},
+		Lexer:       fakeLexer{},
+		Parser:      fakeParser{},
+		Settings:    fakeSettings{},
+	}
+	reports := &ReportSettings{VerboseLevel: 5}
+
+	stdout := captureStdout(t, func() {
+		if _, err := RunWithReports(ctx, platform, filepath.Join(t.TempDir(), "programa"), reports); err != nil {
+			t.Fatalf("RunWithReports: %v", err)
+		}
+	})
+	for _, want := range []string{"Lexing.", "Parsing.", "Generating Classic code.", "tokens created in", "lines created in", "Total:"} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("stdout = %q, want it to contain %q", stdout, want)
+		}
+	}
+}
+
+// TestRunWithReportsStaysSilentAtTheDefaultVerboseLevel confirms the
+// Go zero-value (VerboseLevel 0) - unlike Python's own default of 3 -
+// never logs anything: existing callers that never set VerboseLevel
+// (every CompileFile call before this Fase) must see no new output.
+func TestRunWithReportsStaysSilentAtTheDefaultVerboseLevel(t *testing.T) {
+	ctx := newFakeMultilineContext([]string{"PRINT 1"}, []string{"fake.dmx"})
+	platform := Platform{
+		Description: fakeDescription{},
+		Lexer:       fakeLexer{},
+		Parser:      fakeParser{},
+		Settings:    fakeSettings{},
+	}
+	stdout := captureStdout(t, func() {
+		if _, err := RunWithReports(ctx, platform, filepath.Join(t.TempDir(), "programa"), &ReportSettings{Variable: true}); err != nil {
+			t.Fatalf("RunWithReports: %v", err)
+		}
+	})
+	if stdout != "" {
+		t.Fatalf("stdout = %q, want empty (VerboseLevel defaults to 0)", stdout)
+	}
+}
+
+// TestRunWithReportsInstallsLoggerAsDiagnosticsSink confirms DECLARE's
+// own non-fatal warnings (ver pipeline.go's readDeclares) finally
+// reach the console once VerboseLevel>=2 - ctx.Diagnostics had never
+// been wired to anything real before this Fase (ver OUTLINE.md's own
+// "audit-gaps-closed" note).
+func TestRunWithReportsInstallsLoggerAsDiagnosticsSink(t *testing.T) {
+	ctx := newFakeMultilineContext([]string{"declare ab", "declare abcdef"}, []string{"fake.dmx"})
+	platform := Platform{
+		Description: fakeDescription{},
+		Lexer:       fakeLexer{},
+		Parser:      fakeParser{},
+		Settings:    fakeSettings{},
+	}
+	reports := &ReportSettings{VerboseLevel: 2}
+
+	stdout := captureStdout(t, func() {
+		if _, err := RunWithReports(ctx, platform, filepath.Join(t.TempDir(), "programa"), reports); err != nil {
+			t.Fatalf("RunWithReports: %v", err)
+		}
+	})
+	if !strings.Contains(stdout, "reserved short variable conflict") {
+		t.Fatalf("stdout = %q, want it to contain the DECLARE warning", stdout)
+	}
+}
+
+// TestRunWithReportsNeverOverwritesAnAlreadyConfiguredDiagnosticsSink
+// confirms a caller/test that already set ctx.Diagnostics (a sink of
+// its own choosing) keeps it - RunWithReports only installs its own
+// Logger when nothing is there yet.
+func TestRunWithReportsNeverOverwritesAnAlreadyConfiguredDiagnosticsSink(t *testing.T) {
+	ctx := newFakeMultilineContext([]string{"PRINT 1"}, []string{"fake.dmx"})
+	sink := &recordingSink{}
+	ctx.Diagnostics = sink
+	platform := Platform{
+		Description: fakeDescription{},
+		Lexer:       fakeLexer{},
+		Parser:      fakeParser{},
+		Settings:    fakeSettings{},
+	}
+	captureStdout(t, func() {
+		if _, err := RunWithReports(ctx, platform, filepath.Join(t.TempDir(), "programa"), &ReportSettings{VerboseLevel: 5}); err != nil {
+			t.Fatalf("RunWithReports: %v", err)
+		}
+	})
+	if ctx.Diagnostics != sink {
+		t.Fatal("ctx.Diagnostics was replaced, want the caller's own sink left untouched")
+	}
+}
+
+// TestWriteReportLogsSavedOnlyWhenWritingAFile mirrors report_output's
+// own level-4 "{file} saved." (badig.py:1894) - never logged on the
+// PrintToConsole branch (badig.py never reaches that line there
+// either).
+func TestWriteReportLogsSavedOnlyWhenWritingAFile(t *testing.T) {
+	dir := t.TempDir()
+	base := filepath.Join(dir, "programa")
+	logger := NewLogger(4)
+
+	stdout := captureStdout(t, func() {
+		if err := writeReport(base, "variables", []string{"aa:bb"}, false, logger); err != nil {
+			t.Fatalf("writeReport: %v", err)
+		}
+	})
+	if !strings.Contains(stdout, "saved.") {
+		t.Fatalf("stdout = %q, want it to contain %q", stdout, "saved.")
+	}
+
+	stdout = captureStdout(t, func() {
+		if err := writeReport(base, "variables", []string{"aa:bb"}, true, logger); err != nil {
+			t.Fatalf("writeReport: %v", err)
+		}
+	})
+	if strings.Contains(stdout, "saved.") {
+		t.Fatalf("stdout = %q, want no \"saved.\" when printing to console instead", stdout)
+	}
+}
+
 // captureStdout redirects os.Stdout for the duration of fn, returning
 // everything written to it - used to test ReportSettings.PrintToConsole
 // without actually polluting the test runner's own console.

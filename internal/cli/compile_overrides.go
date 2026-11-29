@@ -16,7 +16,7 @@ import (
 // already has", so applyTo only ever touches the fields the user
 // actually passed a flag for.
 type compileOverrides struct {
-	initialLine, lineIncrement, tabSize                     *int
+	initialLine, lineIncrement, tabSize, verboseLevel       *int
 	remHeader, translateUnicode, stripSpaces, capitalizeAll *bool
 	variableReport, lineReport, printReportsToConsole       *bool
 	lexerReport, parserReport, labelReport                  *bool
@@ -74,6 +74,9 @@ func (o compileOverrides) applyTo(settings *core.CompileSettings, parser *msx.Pa
 	if o.labelReport != nil {
 		settings.LabelReport = *o.labelReport
 	}
+	if o.verboseLevel != nil {
+		reports.VerboseLevel = *o.verboseLevel
+	}
 }
 
 // compileOverrideValueFlags are every override flag that takes its
@@ -84,7 +87,7 @@ func (o compileOverrides) applyTo(settings *core.CompileSettings, parser *msx.Pa
 // comment).
 var compileOverrideValueFlags = []string{
 	"--initial-line", "--line-increment", "--tab-size",
-	"--convert-print", "--strip-then-goto",
+	"--convert-print", "--strip-then-goto", "--verbose-level",
 }
 
 // compileOverrideBoolFlags are every override flag that takes no
@@ -132,6 +135,9 @@ func parseCompileOverrides(args []string) (compileOverrides, error) {
 		return o, err
 	}
 	if o.tabSize, err = intFlagArg(args, "--tab-size"); err != nil {
+		return o, err
+	}
+	if o.verboseLevel, err = intFlagArg(args, "--verbose-level"); err != nil {
 		return o, err
 	}
 

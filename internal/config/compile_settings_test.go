@@ -118,6 +118,9 @@ func TestReportSettingsDefaultsToAllFalse(t *testing.T) {
 	if reports.Variable || reports.Line || reports.PrintToConsole || reports.Lexer || reports.Parser {
 		t.Fatalf("ReportSettings() = %+v, want the catalog defaults (all false)", reports)
 	}
+	if reports.VerboseLevel != 3 {
+		t.Fatalf("ReportSettings().VerboseLevel = %d, want the catalog default 3", reports.VerboseLevel)
+	}
 }
 
 func TestReportSettingsReflectsAPersistedChange(t *testing.T) {
@@ -141,13 +144,19 @@ func TestReportSettingsReflectsAPersistedChange(t *testing.T) {
 	if err := store.SetOption(options.CategoryCore, "PARSER_REPORT", "true"); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.SetOption(options.CategoryCore, "VERBOSE_LEVEL", "5"); err != nil {
+		t.Fatal(err)
+	}
 
 	reports, err := store.ReportSettings()
 	if err != nil {
 		t.Fatalf("ReportSettings: %v", err)
 	}
 	if !reports.Variable || !reports.Line || !reports.PrintToConsole || !reports.Lexer || !reports.Parser {
-		t.Fatalf("ReportSettings() = %+v, want all 5 true", reports)
+		t.Fatalf("ReportSettings() = %+v, want all 5 bools true", reports)
+	}
+	if reports.VerboseLevel != 5 {
+		t.Fatalf("ReportSettings().VerboseLevel = %d, want 5", reports.VerboseLevel)
 	}
 }
 
