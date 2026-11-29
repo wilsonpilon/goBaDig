@@ -35,6 +35,25 @@ exata do pacote.
 
 ---
 
+## [1.57.0] — 2026-11-29 — bloco **NEW**, feature **variable-line-reports** (build 0)
+
+Bloco 5, Fase 3a (`OUTLINE.md`) - primeira de 3 sub-rodadas dos "5
+relatórios" do BADIG original: `VARIABLE_REPORT` (lista
+`alias:nomeLongo` de toda variável renomeada) e `LINE_REPORT` (lista
+`linhaClassic - linhaDignified`) agora chegam de verdade numa
+compilação, nas 3 plataformas, gravando `<base>_variables.txt`/
+`<base>_lines.txt` junto do arquivo convertido (ou imprimindo no
+console, com o novo `PRINT_REPORTS_TO_CONSOLE`). `GenerateResult`
+já tinha os campos certos desde o Bloco 1, nunca populados - "quase
+de graça", como o roteiro já previa. `goBaDig <arquivo>` (CLI
+direto) ganha `--variable-report`/`--line-report`/
+`--print-reports-to-console`. Faltam ainda `LEXER_REPORT`/
+`PARSER_REPORT` (Fase 3b) e `LABEL_REPORT` (Fase 3c, uma anotação
+inline na própria linha gerada, não um arquivo). Ver
+`docs/releases/v1.57.0.md`.
+
+---
+
 ## [1.56.0] — 2026-11-29 — bloco **NEW**, feature **strip-spaces-capitalize-all** (build 0)
 
 Bloco 5, Fase 2 (`OUTLINE.md`): os 2 toggles cosméticos de `Generate`
