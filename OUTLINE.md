@@ -776,10 +776,12 @@ conjuntos que não afetam uma compilação normal:
    plataformas) já ligados desde a `v1.56.0` (Bloco 5, Fase 2,
    2026-11-29 - ver nota abaixo, posterior a esta auditoria de
    2026-11-28).
-2. **Depuração/relatórios**: os 5 tipos (`LABEL_REPORT`/`LINE_REPORT`/
-   `VARIABLE_REPORT`/`LEXER_REPORT`/`PARSER_REPORT` +
-   `PRINT_REPORTS_TO_CONSOLE`) - zero implementados ainda - ver Bloco
-   5, Fase 3 (roteiro).
+2. **Depuração/relatórios**: `VARIABLE_REPORT`/`LINE_REPORT` +
+   `PRINT_REPORTS_TO_CONSOLE` já ligados desde a `v1.57.0` (Bloco 5,
+   Fase 3a, 2026-11-29 - ver nota abaixo). Faltam `LABEL_REPORT`
+   (anotação inline na própria linha Classic, não um arquivo - Fase
+   3c) e `LEXER_REPORT`/`PARSER_REPORT` (dump bruto de token - Fase
+   3b) - ver Bloco 5, Fase 3 (roteiro).
 3. **Sistema de remtags + `Expose`/`Tools.Interface`**: o mecanismo
    Python que deixa um ARQUIVO-FONTE declarar `##BB:tag=value` pra
    sobrescrever configuração (`ARGUMENTS`/`EXPORT_FILE`/`HELP` e
@@ -3527,6 +3529,91 @@ ainda não chamam nenhum desses comandos.
     compile_settings_test.go`, `internal/cli/compile_overrides_test.go`
     (parsing + 2 testes de ponta a ponta via `Run()`). `go build`/
     `go vet`/`go test ./...` limpos no repositório inteiro.
+
+  - [x] **Fase 3a - `VARIABLE_REPORT`/`LINE_REPORT`** (2026-11-29,
+    v1.57.0), primeira de 3 sub-rodadas da Fase 3 ("os 5 relatórios"
+    - as outras 2, `LEXER_REPORT`/`PARSER_REPORT` (3b) e
+    `LABEL_REPORT` (3c), ficam pro roteiro; plano aprovado via
+    `EnterPlanMode` antes de codar, dado o tamanho do item completo).
+    Lidos `badig.py:1615-1894`
+    (`pass_4`/`pass_5`/`generate()`/`report_output`) e `1940-2040`
+    (`dignified()`, onde os relatórios de fato disparam) linha a
+    linha.
+
+    **Achado - `GenerateResult.VariableMap`/`LineReport` já existiam
+    desde o Bloco 1, nunca populados**: `internal/core/contract.go`
+    já tinha os 2 campos (e `LineCorrespondence`) comentados
+    explicitamente como "a tabela -var" e "a correspondência -lnr" -
+    só faltava escrever neles. `VariableMap` é literalmente
+    `ctx.Symbols.Declares` (nenhuma transformação). `LineReport`
+    precisou de 2 pontos novos de coleta em `pass4Numbering`: o
+    `case KindNewline` (mesma guarda que já existe pra numeração,
+    "não a última newline") e, por achado separado, o bloco do
+    cabeçalho REM.
+
+    **Achado - o cabeçalho REM também gera 2 entradas no
+    `LINE_REPORT` original, mas pelo mecanismo ERRADO pra replicar
+    aqui**: o `pass_4` do Python RE-VISITA os tokens que
+    `insert_rem_header` acabou de inserir (um `list.insert` no meio
+    do próprio `tok_list_in` que o loop percorre), batendo no `case`
+    genérico de `NEWLINE` de novo - este port nunca revisita um
+    token que o próprio `Replace` devolveu (`pass3Includes` já
+    documentava isso). Em vez de mudar esse mecanismo (arriscado,
+    testado e estável), replicado só o EFEITO: 2 `LineCorrespondence`
+    manuais dentro do mesmo loop que já insere o cabeçalho, com
+    `DignifiedLine: 0` (mesma posição copiada do `PROGRAM`, igual o
+    Python, que também aponta pra lá). Um bug real de off-by-one
+    pego pelo teste na primeira tentativa: a linha Classic de cada
+    cabeçalho é o valor de `lineNumber` ANTES do incremento daquela
+    iteração (o token `LineNumber` já emitido ANTES do loop, ou pela
+    iteração anterior), não depois - corrigido capturando
+    `headerLine := lineNumber` logo no topo da iteração.
+
+    Novo `core.ReportSettings` (`internal/core/report.go`) -
+    `Variable`/`Line`/`PrintToConsole` por enquanto (Fase 3b
+    acrescenta `Lexer`/`Parser`) - e `core.RunWithReports(ctx,
+    platform, basePath, reports)`, que roda `Lex`/`Parse`/`Generate`
+    direto (em vez de `core.Run`) e grava/imprime
+    `<basePath>_variables.txt`/`<basePath>_lines.txt` quando pedido.
+    `reports == nil` se comporta EXATAMENTE como `core.Run` - nenhum
+    caller existente quebrou. Formato dos relatórios DELIBERADAMENTE
+    não é byte-a-byte do `repr()`/`report_output` originais (debug
+    humano, nada consome programaticamente) - só os DADOS são
+    replicados: `VARIABLE_REPORT` em `"{alias}:{nomeLongo}"` ordenado
+    por `(alias, nomeLongo)` DECRESCENTE (confirmado lendo
+    `badig.py:2016-2019`, inclusive a ordem invertida
+    alias-primeiro); `LINE_REPORT` em `"{linhaClassic} -
+    {linhaDignified}"` ou `"... - Auto generated"` quando a linha
+    Dignified é `0`. O `report_list.pop(0)` do Python (remove a
+    primeira entrada) não tem equivalente aqui: é um artefato do
+    `NEWLINE` sintético que o `lex()` original insere logo depois de
+    `PROGRAM` (`badig.py:418-419`, já confirmado numa rodada
+    anterior - achado do `INCLUDE`) que o `core.Lex` deste port nunca
+    insere.
+
+    `internal/platforms/msx|zx81|zxspectrum/compile.go`: `CompileFile`
+    ganha um parâmetro novo, `reports *core.ReportSettings` (nilable,
+    mesmo padrão de `settings`/`parser`), trocando `core.Run` por
+    `core.RunWithReports`. `internal/dialect`:
+    `ResolveCompileInputs` ganha um 3º retorno (lendo novo
+    `Store.ReportSettings()`); `CompileByExtension` ganha o parâmetro
+    e repassa. CLI ganha `--variable-report`/`--line-report`/
+    `--print-reports-to-console` (bare, mesmo padrão de
+    `--strip-spaces`). Console/TUI (`internal/filemanager`) só
+    passam a resolver/repassar `reports` da store persistida, sem
+    flag de override (mesma regra das Fases 1/2).
+
+    Testes novos: `internal/core/pipeline_test.go` (3, incluindo o
+    teste do cabeçalho que pegou o off-by-one), novo
+    `internal/core/report_test.go` (formatadores puros +
+    `RunWithReports` gravando arquivo e imprimindo no console, com
+    um `captureStdout` novo redirecionando `os.Stdout` via
+    `os.Pipe`), `internal/platforms/msx/parser_test.go` (1, ponta a
+    ponta real confirmando a renomeação `counter`→`zz` aparecendo no
+    relatório), `internal/config/compile_settings_test.go` (2),
+    `internal/cli/compile_overrides_test.go` (parsing + `applyTo` +
+    1 teste de ponta a ponta via `Run()`). `go build`/`go vet`/
+    `go test ./...` limpos no repositório inteiro.
 - [x] **Motor de "man" + comandos do BaDig + dicionário MSX completo +
   manual do ASMSX** (parcial, 2026-11-27, v1.48.0/v1.49.0/v1.50.0 -
   Fases 2, 3 e 4 do plano de 4 fases, ver Bloco 6): `goBaDig --man
