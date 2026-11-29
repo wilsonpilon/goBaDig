@@ -30,7 +30,7 @@ func TestResolveCompileInputsReflectsThePersistedStore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	settings, msxParser, err := ResolveCompileInputs(store)
+	settings, msxParser, _, err := ResolveCompileInputs(store)
 	if err != nil {
 		t.Fatalf("ResolveCompileInputs: %v", err)
 	}
@@ -66,11 +66,11 @@ func TestCompileByExtensionHonorsResolvedSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	settings, msxParser, err := ResolveCompileInputs(store)
+	settings, msxParser, _, err := ResolveCompileInputs(store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	classicPath, _, err := CompileByExtension(dmxPath, settings, msxParser)
+	classicPath, _, err := CompileByExtension(dmxPath, settings, msxParser, nil)
 	if err != nil {
 		t.Fatalf("CompileByExtension: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestCompileByExtensionDispatchesByFileExtension(t *testing.T) {
 	if err := os.WriteFile(dmxPath, []byte("print 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	classicPath, binaryPath, err := CompileByExtension(dmxPath, nil, nil)
+	classicPath, binaryPath, err := CompileByExtension(dmxPath, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("CompileByExtension(.dmx): %v", err)
 	}
@@ -105,7 +105,7 @@ func TestCompileByExtensionDispatchesByFileExtension(t *testing.T) {
 	if err := os.WriteFile(dzxPath, []byte("print 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	classicPath, binaryPath, err = CompileByExtension(dzxPath, nil, nil)
+	classicPath, binaryPath, err = CompileByExtension(dzxPath, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("CompileByExtension(.dzx): %v", err)
 	}
@@ -120,7 +120,7 @@ func TestCompileByExtensionDispatchesByFileExtension(t *testing.T) {
 	if err := os.WriteFile(dzsPath, []byte("print 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	classicPath, binaryPath, err = CompileByExtension(dzsPath, nil, nil)
+	classicPath, binaryPath, err = CompileByExtension(dzsPath, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("CompileByExtension(.dzs): %v", err)
 	}
@@ -133,7 +133,7 @@ func TestCompileByExtensionDispatchesByFileExtension(t *testing.T) {
 }
 
 func TestCompileByExtensionRejectsAnUnknownExtension(t *testing.T) {
-	_, _, err := CompileByExtension("programa.txt", nil, nil)
+	_, _, err := CompileByExtension("programa.txt", nil, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "unrecognized dialect") {
 		t.Fatalf("CompileByExtension(.txt): want an 'unrecognized dialect' error, got %v", err)
 	}

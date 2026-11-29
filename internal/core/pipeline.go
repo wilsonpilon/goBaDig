@@ -2012,6 +2012,13 @@ func pass4Numbering(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 				// without `--no-rem-header` on a real compile.
 				com := platform.Description.CommentChar()
 				for _, text := range []string{remHeaderLine1, remHeaderLine2} {
+					// This header line's OWN classic number is lineNumber
+					// as it stands BEFORE this iteration's increment (the
+					// LineNumber token already emitted right before this
+					// loop started, or by the PREVIOUS iteration) - the
+					// value AFTER incrementing numbers whatever comes
+					// NEXT (the other header line, or the real content).
+					headerLine := lineNumber
 					lineNumber += ctx.Settings.LineStep
 					out = append(out,
 						Token{Kind: KindSynthetic, Value: com, Pos: tok.Pos},
@@ -2019,6 +2026,22 @@ func pass4Numbering(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 						Token{Kind: KindNewline, Value: "\n", Pos: tok.Pos},
 						Token{Kind: KindLineNumber, Value: lineNumber, Pos: tok.Pos},
 					)
+					// LINE_REPORT entry for this header line too -
+					// badig.py's own pass_4 loop re-walks the tokens
+					// insert_rem_header just spliced into tok_list_in
+					// (a Python list insert, re-visited by the SAME
+					// loop), hitting the generic NEWLINE branch and
+					// recording one; this Replace never gets
+					// individually re-visited the same way here (ver
+					// pass3Includes' own doc comment on that), so the
+					// effect is replicated by hand instead. tok.Pos is
+					// the PROGRAM sentinel's own position (Line 0),
+					// same "Auto generated" position Python's own copied
+					// pos ends up at.
+					ctx.LineReport = append(ctx.LineReport, LineCorrespondence{
+						ClassicLine:   headerLine,
+						DignifiedLine: tok.Pos.Line,
+					})
 				}
 			}
 			return Replace, out, nil
@@ -2062,6 +2085,16 @@ func pass4Numbering(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 
 		case KindNewline:
 			if index+1 < len(tokens) && tokens[index+1].Kind != KindEOF {
+				// LINE_REPORT entry for the line THIS newline closes -
+				// mirrors self.line_report.append((line_number, self.
+				// tk.pos.lin, ...), badig.py:1705-1708, same guard,
+				// same pre-increment lineNumber. Always collected
+				// (unconditional, cheap) - ver GenerateResult.LineReport's
+				// own doc comment on why there's no settings gate here.
+				ctx.LineReport = append(ctx.LineReport, LineCorrespondence{
+					ClassicLine:   lineNumber,
+					DignifiedLine: tok.Pos.Line,
+				})
 				lineNumber += ctx.Settings.LineStep
 				return Replace, []Token{tok, {Kind: KindLineNumber, Value: lineNumber, Pos: tok.Pos}}, nil
 			}
@@ -2325,7 +2358,19 @@ func Generate(ctx *CompileContext, tokens []Token, platform Platform) (GenerateR
 		return GenerateResult{}, err
 	}
 
-	return GenerateResult{Code: code}, nil
+	// VARIABLE_REPORT/LINE_REPORT - always populated (unconditional,
+	// cheap: VariableMap is just ctx.Symbols.Declares itself, LineReport
+	// was already collected by pass4Numbering) - mirrors generate()'s
+	// own 3-tuple return (badig.py:1878: `return self.c_code, self.des.
+	// d_declares, self.line_report`), ALWAYS returned there too, not
+	// gated by var_report/line_report (those only decide whether
+	// dignified() formats+writes a report FILE from them - ver
+	// RunWithReports, report.go).
+	return GenerateResult{
+		Code:        code,
+		VariableMap: ctx.Symbols.Declares,
+		LineReport:  ctx.LineReport,
+	}, nil
 }
 
 // Run drives one compilation from source through to the final classic

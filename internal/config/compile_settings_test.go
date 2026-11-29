@@ -90,6 +90,42 @@ func TestTranslateUnicodeDefaultsToFalse(t *testing.T) {
 	}
 }
 
+func TestReportSettingsDefaultsToAllFalse(t *testing.T) {
+	store := openTestStore(t)
+	reports, err := store.ReportSettings()
+	if err != nil {
+		t.Fatalf("ReportSettings: %v", err)
+	}
+	if reports.Variable || reports.Line || reports.PrintToConsole {
+		t.Fatalf("ReportSettings() = %+v, want the catalog defaults (all false)", reports)
+	}
+}
+
+func TestReportSettingsReflectsAPersistedChange(t *testing.T) {
+	store := openTestStore(t)
+
+	if err := store.EnsureOptionDefaults(options.CategoryCore, options.Catalog()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "VARIABLE_REPORT", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "LINE_REPORT", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "PRINT_REPORTS_TO_CONSOLE", "true"); err != nil {
+		t.Fatal(err)
+	}
+
+	reports, err := store.ReportSettings()
+	if err != nil {
+		t.Fatalf("ReportSettings: %v", err)
+	}
+	if !reports.Variable || !reports.Line || !reports.PrintToConsole {
+		t.Fatalf("ReportSettings() = %+v, want all 3 true", reports)
+	}
+}
+
 func TestMSXParserOptionsTranslatesTheCatalogEnumsToTheParsersOwnCodes(t *testing.T) {
 	store := openTestStore(t)
 

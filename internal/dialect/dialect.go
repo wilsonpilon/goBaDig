@@ -71,44 +71,50 @@ func ResolveBackend(ext, backend string) (string, error) {
 }
 
 // ResolveCompileInputs reads store (internal/config's Store.
-// CompileSettings/MSXParserOptions, OUTLINE.md Bloco 5 Fase 1) and
-// builds the (settings, msxParser) pair CompileByExtension expects -
-// the one place every real caller (CLI, console, file manager) shares
-// instead of each repeating the same store→settings→parser steps.
-func ResolveCompileInputs(store *config.Store) (*core.CompileSettings, *msx.Parser, error) {
+// CompileSettings/MSXParserOptions/ReportSettings, OUTLINE.md Bloco 5
+// Fases 1/3) and builds the (settings, msxParser, reports) triple
+// CompileByExtension expects - the one place every real caller (CLI,
+// console, file manager) shares instead of each repeating the same
+// store→settings→parser→reports steps.
+func ResolveCompileInputs(store *config.Store) (*core.CompileSettings, *msx.Parser, *core.ReportSettings, error) {
 	settings, err := store.CompileSettings()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	translate, convertPrint, stripThenGoto, err := store.MSXParserOptions()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	parser := msx.NewParser()
 	parser.Translate = translate
 	parser.ConvertPrint = convertPrint
 	parser.StripThenGoto = stripThenGoto
-	return settings, parser, nil
+	reports, err := store.ReportSettings()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return settings, parser, reports, nil
 }
 
 // CompileByExtension dispatches goBaDig's "compile a Dignified source
 // file" entry point to the right dialect by the input file's own
-// extension. settings/msxParser are nilable (same as each platform's
-// own CompileFile) - every real caller resolves them from the
-// persisted options store first (internal/config's Store.
-// CompileSettings/MSXParserOptions, OUTLINE.md Bloco 5 Fase 1) instead
-// of passing nil, but this package itself stays free of any
-// internal/config dependency: resolving values is the CALLER's job,
-// dispatching by extension is this one's. msxParser is ignored for
-// ".dzx"/".dzs" (ZX81/ZX Spectrum have no Parser-level options yet).
-func CompileByExtension(path string, settings *core.CompileSettings, msxParser *msx.Parser) (classicPath, binaryPath string, err error) {
+// extension. settings/msxParser/reports are nilable (same as each
+// platform's own CompileFile) - every real caller resolves them from
+// the persisted options store first (internal/config's Store.
+// CompileSettings/MSXParserOptions/ReportSettings, OUTLINE.md Bloco 5
+// Fases 1/3) instead of passing nil, but this package itself stays
+// free of any internal/config dependency: resolving values is the
+// CALLER's job, dispatching by extension is this one's. msxParser is
+// ignored for ".dzx"/".dzs" (ZX81/ZX Spectrum have no Parser-level
+// options yet).
+func CompileByExtension(path string, settings *core.CompileSettings, msxParser *msx.Parser, reports *core.ReportSettings) (classicPath, binaryPath string, err error) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".dmx":
-		return msx.CompileFile(path, settings, msxParser)
+		return msx.CompileFile(path, settings, msxParser, reports)
 	case ".dzx":
-		return zx81.CompileFile(path, settings)
+		return zx81.CompileFile(path, settings, reports)
 	case ".dzs":
-		return zxspectrum.CompileFile(path, settings)
+		return zxspectrum.CompileFile(path, settings, reports)
 	default:
 		return "", "", fmt.Errorf("unrecognized dialect for extension %q (expected %s)", filepath.Ext(path), Extensions)
 	}
@@ -150,7 +156,7 @@ func RunInEmulatorByExtension(path, backend string) (artifactPath string, err er
 		}
 		return diskPath, nil
 	case ".dzx":
-		_, pPath, err := zx81.CompileFile(path, nil)
+		_, pPath, err := zx81.CompileFile(path, nil, nil)
 		if err != nil {
 			return "", err
 		}
@@ -164,7 +170,7 @@ func RunInEmulatorByExtension(path, backend string) (artifactPath string, err er
 		}
 		return pPath, nil
 	default: // ".dzs"
-		_, tapPath, err := zxspectrum.CompileFile(path, nil)
+		_, tapPath, err := zxspectrum.CompileFile(path, nil, nil)
 		if err != nil {
 			return "", err
 		}

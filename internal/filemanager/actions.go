@@ -27,12 +27,12 @@ func (fm *FileManager) compileSelected() {
 		fm.compileAsmSelected(path)
 		return
 	}
-	settings, msxParser, err := dialect.ResolveCompileInputs(fm.store)
+	settings, msxParser, reports, err := dialect.ResolveCompileInputs(fm.store)
 	if err != nil {
 		fm.setStatus(fmt.Sprintf(" erro ao ler opções: %v", err))
 		return
 	}
-	classicPath, binaryPath, err := dialect.CompileByExtension(path, settings, msxParser)
+	classicPath, binaryPath, err := dialect.CompileByExtension(path, settings, msxParser, reports)
 	if err != nil {
 		fm.setStatus(fmt.Sprintf(" erro ao compilar: %v", err))
 		return

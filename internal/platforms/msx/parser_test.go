@@ -571,6 +571,39 @@ func TestEndToEndStripSpacesRemovesGeneratesOwnPadding(t *testing.T) {
 	}
 }
 
+// TestEndToEndRunWithReportsWritesVariableAndLineReports covers Bloco
+// 5, Fase 3a (OUTLINE.md): a real MSX compile with VARIABLE_REPORT/
+// LINE_REPORT on writes both files, with the REAL allocator's own
+// renaming ("counter" -> "zz") showing up in the variables report.
+func TestEndToEndRunWithReportsWritesVariableAndLineReports(t *testing.T) {
+	ctx, platform := contextPlatform(t, "counter=0", "print counter")
+	base := filepath.Join(t.TempDir(), "programa")
+
+	result, err := core.RunWithReports(ctx, platform, base, &core.ReportSettings{Variable: true, Line: true})
+	if err != nil {
+		t.Fatalf("core.RunWithReports: %v", err)
+	}
+	if got := result.VariableMap["counter@test.dmx"]; got != "zz" {
+		t.Fatalf("VariableMap[counter@test.dmx] = %q, want %q", got, "zz")
+	}
+
+	varContent, err := os.ReadFile(base + "_variables.txt")
+	if err != nil {
+		t.Fatalf("read variables report: %v", err)
+	}
+	if !strings.Contains(string(varContent), "zz:counter") {
+		t.Fatalf("variables report = %q, want it to contain %q", varContent, "zz:counter")
+	}
+
+	lineContent, err := os.ReadFile(base + "_lines.txt")
+	if err != nil {
+		t.Fatalf("read lines report: %v", err)
+	}
+	if !strings.Contains(string(lineContent), "10 - 1") {
+		t.Fatalf("lines report = %q, want it to contain %q", lineContent, "10 - 1")
+	}
+}
+
 func TestParseFailsUsingTildeOnAnAlreadyShortName(t *testing.T) {
 	_, err := core.Run(contextPlatform(t, "print ~ab"))
 	if err == nil {

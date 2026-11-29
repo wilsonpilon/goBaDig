@@ -18,15 +18,16 @@ import (
 type compileOverrides struct {
 	initialLine, lineIncrement, tabSize                     *int
 	remHeader, translateUnicode, stripSpaces, capitalizeAll *bool
+	variableReport, lineReport, printReportsToConsole       *bool
 	convertPrint, stripThenGoto                             *string
 }
 
-// applyTo overwrites settings/parser's own fields with whichever
-// overrides are present, for this one compile only - callers resolve
-// settings/parser from the persisted store FIRST (dialect.
-// ResolveCompileInputs), then call this, then compile; nothing here
-// ever writes back to the store.
-func (o compileOverrides) applyTo(settings *core.CompileSettings, parser *msx.Parser) {
+// applyTo overwrites settings/parser/reports' own fields with
+// whichever overrides are present, for this one compile only -
+// callers resolve settings/parser/reports from the persisted store
+// FIRST (dialect.ResolveCompileInputs), then call this, then compile;
+// nothing here ever writes back to the store.
+func (o compileOverrides) applyTo(settings *core.CompileSettings, parser *msx.Parser, reports *core.ReportSettings) {
 	if o.initialLine != nil {
 		settings.LineStart = *o.initialLine
 	}
@@ -54,6 +55,15 @@ func (o compileOverrides) applyTo(settings *core.CompileSettings, parser *msx.Pa
 	if o.stripThenGoto != nil {
 		parser.StripThenGoto = *o.stripThenGoto
 	}
+	if o.variableReport != nil {
+		reports.Variable = *o.variableReport
+	}
+	if o.lineReport != nil {
+		reports.Line = *o.lineReport
+	}
+	if o.printReportsToConsole != nil {
+		reports.PrintToConsole = *o.printReportsToConsole
+	}
 }
 
 // compileOverrideValueFlags are every override flag that takes its
@@ -74,6 +84,7 @@ var compileOverrideValueFlags = []string{
 var compileOverrideBoolFlags = []string{
 	"--rem-header", "--no-rem-header", "--translate-unicode",
 	"--strip-spaces", "--capitalize-all",
+	"--variable-report", "--line-report", "--print-reports-to-console",
 }
 
 // stripCompileOverrideFlags removes every compileOverrideValueFlags
@@ -132,6 +143,18 @@ func parseCompileOverrides(args []string) (compileOverrides, error) {
 	if slices.Contains(args, "--capitalize-all") {
 		v := true
 		o.capitalizeAll = &v
+	}
+	if slices.Contains(args, "--variable-report") {
+		v := true
+		o.variableReport = &v
+	}
+	if slices.Contains(args, "--line-report") {
+		v := true
+		o.lineReport = &v
+	}
+	if slices.Contains(args, "--print-reports-to-console") {
+		v := true
+		o.printReportsToConsole = &v
 	}
 
 	if raw, ok := stringFlagArg(args, "--convert-print"); ok {

@@ -281,10 +281,14 @@ plataformas) e `TRANSLATE_UNICODE`/`CONVERT_PRINT`/`STRIP_THEN_GOTO`
 MSX por enquanto) já são lidos de verdade por `compile`/`goBaDig
 <arquivo>`, em toda interface — ver "6. Converter um programa
 Dignified" abaixo. Desde a `v1.56.0`, `STRIP_SPACES`/`CAPITALIZE_ALL`
-(comuns, as 3 plataformas) também. As demais opções do catálogo
-(`VERBOSE_LEVEL`/os relatórios, e quase tudo fora de Basic
-Dignified/MSX) ainda não têm efeito num comando de conversão real —
-próximos passos documentados no Bloco 5 do `OUTLINE.md`.
+(comuns, as 3 plataformas) também. Desde a `v1.57.0`,
+`VARIABLE_REPORT`/`LINE_REPORT` e `PRINT_REPORTS_TO_CONSOLE` também —
+gravam `<base>_variables.txt`/`<base>_lines.txt` junto do arquivo
+convertido (ou imprimem no console). As demais opções do catálogo
+(`LABEL_REPORT`/`LEXER_REPORT`/`PARSER_REPORT`/`VERBOSE_LEVEL`, e
+quase tudo fora de Basic Dignified/MSX) ainda não têm efeito num
+comando de conversão real — próximos passos documentados no Bloco 5
+do `OUTLINE.md`.
 
 Na TUI, o menu **`Editor > Open`** abre o editor de texto/código
 **WibEdit** (estilo WordStar/Norton Editor 2, portado do projeto
@@ -505,11 +509,13 @@ seção 5 — já são lidas de verdade por este comando: `INITIAL_LINE`/
 `TRANSLATE_UNICODE`/`CONVERT_PRINT`/`STRIP_THEN_GOTO` (MSX -
 `TRANSLATE_UNICODE` é comum no catálogo, mas só tem efeito no MSX por
 enquanto). Desde a `v1.56.0` (Bloco 5, Fase 2), `STRIP_SPACES`/
-`CAPITALIZE_ALL` (comuns, as 3 plataformas) também. Só `goBaDig
-<arquivo>` (não o console) também aceita sobrescrever qualquer uma
-delas por uma única chamada, sem persistir (ver "Sobrescrevendo opções
-por uma chamada" abaixo). As demais opções do catálogo
-(`VERBOSE_LEVEL`/os relatórios) ainda não têm efeito real - próximos
+`CAPITALIZE_ALL` (comuns, as 3 plataformas) também. Desde a `v1.57.0`
+(Bloco 5, Fase 3a), `VARIABLE_REPORT`/`LINE_REPORT`/
+`PRINT_REPORTS_TO_CONSOLE` também. Só `goBaDig <arquivo>` (não o
+console) também aceita sobrescrever qualquer uma delas por uma única
+chamada, sem persistir (ver "Sobrescrevendo opções por uma chamada"
+abaixo). As demais opções do catálogo (`LABEL_REPORT`/`LEXER_REPORT`/
+`PARSER_REPORT`/`VERBOSE_LEVEL`) ainda não têm efeito real - próximos
 passos documentados no Bloco 5 do `OUTLINE.md`.
 
 ```console
@@ -623,7 +629,7 @@ TUI e GUI ainda não chamam nenhum desses comandos, em nenhuma das
 três plataformas — próxima etapa natural depois do motor de
 conversão das três estar completo.
 
-### Sobrescrevendo opções por uma chamada (desde a `v1.54.0`, `v1.56.0`)
+### Sobrescrevendo opções por uma chamada (desde a `v1.54.0`, `v1.56.0`, `v1.57.0`)
 
 Só `goBaDig <arquivo>` (a linha de comando direta, não o console) -
 nunca altera o que está persistido, nem precisa abrir o console pra
@@ -646,6 +652,9 @@ goBaDig --translate-unicode --convert-print print programa.dmx
 | `--strip-then-goto <t\|g>` | `STRIP_THEN_GOTO` | remove um `THEN` ou `GOTO` adjacente redundante (só MSX) |
 | `--strip-spaces` | `STRIP_SPACES` | remove todo espaço opcional da listagem gerada |
 | `--capitalize-all` | `CAPITALIZE_ALL` | capitaliza toda palavra reservada na saída |
+| `--variable-report` | `VARIABLE_REPORT` | grava/imprime o relatório de substituição de nome de variável |
+| `--line-report` | `LINE_REPORT` | grava/imprime o relatório de correspondência entre linha Dignified e linha Classic |
+| `--print-reports-to-console` | `PRINT_REPORTS_TO_CONSOLE` | imprime os relatórios no console em vez de gravar em arquivo |
 
 Cada flag presente sobrescreve só aquele valor, só pra esta chamada -
 rodar `settings` depois confirma que o persistido continua o mesmo.

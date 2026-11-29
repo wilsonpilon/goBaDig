@@ -59,6 +59,24 @@ type CompileContext struct {
 	// uses INCLUDE; attempting to use INCLUDE with it nil is a fatal
 	// Diagnostic, not a panic.
 	LoadFile func(path string) ([]Line, error)
+
+	// LineReport is the Dignified<->Classic line correspondence
+	// (badig.py's self.line_report, LINE_REPORT) - populated only by
+	// pass4Numbering (main file only, same gate as Pass4/Pass5
+	// themselves), never by a caller. It has to live here, not as a
+	// pass4Numbering-local, because Generate (a separate call from
+	// Parse) is what finally copies it into GenerateResult.LineReport -
+	// ver pipeline.go's own Generate doc comment.
+	LineReport []LineCorrespondence
+
+	// LabelReport is badig.py's self.label_report (LABEL_REPORT): one
+	// entry per classic line number with a label/function reference on
+	// it (`<name` declared here, `>name` jumped/called from here,
+	// `*name` a loop exit here) - populated only by pass4Numbering, and
+	// only when Settings.LabelReport is set (ver recordLabelReport,
+	// pipeline.go), then consumed by Generate to append the trailing
+	// comment badig.py's own generate() builds.
+	LabelReport map[int][]string
 }
 
 // IsMainFile reports whether this context is compiling the top-level

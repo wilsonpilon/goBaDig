@@ -23,12 +23,17 @@ ver "man set") são lidas de verdade na hora de compilar, em toda
 interface (CLI/console/TUI/GUI) - antes disso, essas opções podiam ser
 configuradas mas não tinham efeito nenhum na conversão. Desde a
 "v1.56.0", STRIP_SPACES/CAPITALIZE_ALL (comuns às 3 plataformas) também
-chegam de verdade na compilação. Só "goBaDig <arquivo>" (linha de
-comando direta, não o console) também aceita sobrescrever qualquer uma
-delas por uma única chamada, sem persistir: "--initial-line"/
-"--line-increment"/"--tab-size"/"--rem-header"/"--no-rem-header"/
-"--translate-unicode"/"--convert-print"/"--strip-then-goto"/
-"--strip-spaces"/"--capitalize-all" (ver "goBaDig --help").
+chegam de verdade na compilação. Desde a "v1.57.0", VARIABLE_REPORT/
+LINE_REPORT e o toggle PRINT_REPORTS_TO_CONSOLE também - gravam
+"<base>_variables.txt"/"<base>_lines.txt" junto do arquivo convertido
+(ou imprimem no console, com PRINT_REPORTS_TO_CONSOLE) - ver "man
+set". Só "goBaDig <arquivo>" (linha de comando direta, não o console)
+também aceita sobrescrever qualquer uma delas por uma única chamada,
+sem persistir: "--initial-line"/"--line-increment"/"--tab-size"/
+"--rem-header"/"--no-rem-header"/"--translate-unicode"/
+"--convert-print"/"--strip-then-goto"/"--strip-spaces"/
+"--capitalize-all"/"--variable-report"/"--line-report"/
+"--print-reports-to-console" (ver "goBaDig --help").
 
 # execute
 

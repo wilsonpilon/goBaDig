@@ -338,6 +338,68 @@ func TestPass4InsertsRemHeaderWhenEnabled(t *testing.T) {
 	}
 }
 
+// TestGeneratePopulatesLineReport covers Bloco 5, Fase 3a (OUTLINE.md):
+// GenerateResult.LineReport (badig.py's line_report, LINE_REPORT) is
+// now always populated - mirrors self.line_report.append(...) at
+// every NEWLINE except the very last one (badig.py:1704-1708, same
+// guard already used for numbering itself). 2 physical lines means
+// exactly 1 entry: the newline between them: the final NEWLINE (right
+// before EOF) never gets one, same as the original.
+func TestGeneratePopulatesLineReport(t *testing.T) {
+	result, err := runFake(t, "PRINT 1", "PRINT 2")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []LineCorrespondence{{ClassicLine: 10, DignifiedLine: 1}}
+	if len(result.LineReport) != 1 || result.LineReport[0] != want[0] {
+		t.Fatalf("LineReport = %v, want %v", result.LineReport, want)
+	}
+}
+
+// TestGenerateLineReportIncludesTheRemHeaderLines covers the achado
+// documented in pass4Numbering's own doc comment: badig.py's pass_4
+// loop re-walks the tokens insert_rem_header splices in, so the
+// header's own 2 lines get LINE_REPORT entries too (dignified line 0,
+// "Auto generated") - replicated here by hand, since this port's
+// Replace-based header insertion is never re-visited the same way.
+func TestGenerateLineReportIncludesTheRemHeaderLines(t *testing.T) {
+	ctx := newFakeMultilineContext([]string{"PRINT 1"}, []string{"fake.dmx"})
+	ctx.Settings.RemHeader = true
+	platform := Platform{
+		Description: fakeDescription{},
+		Lexer:       fakeLexer{},
+		Parser:      fakeParser{},
+		Settings:    fakeSettings{},
+	}
+	result, err := Run(ctx, platform)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []LineCorrespondence{
+		{ClassicLine: 10, DignifiedLine: 0},
+		{ClassicLine: 20, DignifiedLine: 0},
+	}
+	if len(result.LineReport) != len(want) || result.LineReport[0] != want[0] || result.LineReport[1] != want[1] {
+		t.Fatalf("LineReport = %v, want %v (the single-line program's own trailing NEWLINE, right before EOF, never gets an entry either)", result.LineReport, want)
+	}
+}
+
+// TestGeneratePopulatesVariableMapFromSymbolsDeclares covers Bloco 5,
+// Fase 3a (OUTLINE.md): GenerateResult.VariableMap (badig.py's
+// d_declares, VARIABLE_REPORT) is just ctx.Symbols.Declares itself -
+// "quase de graça", confirmed here end to end through Run(), not just
+// inspecting ctx directly the way TestPass1DeclareAssignsAnExplicitAlias
+// already does.
+func TestGeneratePopulatesVariableMapFromSymbolsDeclares(t *testing.T) {
+	result, err := runFake(t, "declare longname:lo", "PRINT 1")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := result.VariableMap["longname@fake.dmx"]; got != "lo" {
+		t.Fatalf("VariableMap[longname@fake.dmx] = %q, want %q (full map: %v)", got, "lo", result.VariableMap)
+	}
+}
+
 func TestPass4OmitsRemHeaderByDefault(t *testing.T) {
 	result, err := runFake(t, "PRINT 1")
 	if err != nil {

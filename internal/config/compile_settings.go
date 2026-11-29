@@ -84,6 +84,36 @@ func (s *Store) CompileSettings() (*core.CompileSettings, error) {
 	}, nil
 }
 
+// ReportSettings resolves the persisted options.CategoryCore values
+// core.ReportSettings models - VARIABLE_REPORT/LINE_REPORT (Fase 3a of
+// Bloco 5; LEXER_REPORT/PARSER_REPORT follow in Fase 3b) plus the
+// shared PRINT_REPORTS_TO_CONSOLE toggle. LABEL_REPORT is NOT here -
+// it's a core.CompileSettings field instead (ver CompileSettings'
+// own doc comment on why), resolved by CompileSettings above once
+// Fase 3c lands.
+func (s *Store) ReportSettings() (*core.ReportSettings, error) {
+	if err := s.EnsureOptionDefaults(options.CategoryCore, options.Catalog()); err != nil {
+		return nil, err
+	}
+	variable, err := s.getBoolOption(options.CategoryCore, "VARIABLE_REPORT")
+	if err != nil {
+		return nil, err
+	}
+	line, err := s.getBoolOption(options.CategoryCore, "LINE_REPORT")
+	if err != nil {
+		return nil, err
+	}
+	printToConsole, err := s.getBoolOption(options.CategoryCore, "PRINT_REPORTS_TO_CONSOLE")
+	if err != nil {
+		return nil, err
+	}
+	return &core.ReportSettings{
+		Variable:       variable,
+		Line:           line,
+		PrintToConsole: printToConsole,
+	}, nil
+}
+
 // TranslateUnicode resolves options.CategoryCore's TRANSLATE_UNICODE -
 // shared across all 3 platforms in the catalog, but, today, only
 // msx.Parser.Translate actually acts on it (ver ResolveMSXParser

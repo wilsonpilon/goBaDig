@@ -389,12 +389,12 @@ func (s *consoleState) executeCompile(path string) {
 		fmt.Fprintf(s.out, "erro ao abrir configurações: %v\n", err)
 		return
 	}
-	settings, msxParser, err := dialect.ResolveCompileInputs(s.store)
+	settings, msxParser, reports, err := dialect.ResolveCompileInputs(s.store)
 	if err != nil {
 		fmt.Fprintf(s.out, "erro ao ler opções: %v\n", err)
 		return
 	}
-	classicPath, binaryPath, err := dialect.CompileByExtension(path, settings, msxParser)
+	classicPath, binaryPath, err := dialect.CompileByExtension(path, settings, msxParser, reports)
 	if err != nil {
 		fmt.Fprintf(s.out, "erro: %v\n", err)
 		return

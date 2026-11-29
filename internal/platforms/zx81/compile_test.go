@@ -19,7 +19,7 @@ func TestCompileFileWritesTheAzxAndPNextToTheSourceFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	azxPath, pPath, err := CompileFile(dzxPath, nil)
+	azxPath, pPath, err := CompileFile(dzxPath, nil, nil)
 	if err != nil {
 		t.Fatalf("CompileFile: %v", err)
 	}
@@ -61,7 +61,7 @@ func TestCompileFileWritesTheAzxAndPNextToTheSourceFile(t *testing.T) {
 }
 
 func TestCompileFileReturnsAnErrorForAMissingSourceFile(t *testing.T) {
-	if _, _, err := CompileFile(filepath.Join(t.TempDir(), "nope.dzx"), nil); err == nil {
+	if _, _, err := CompileFile(filepath.Join(t.TempDir(), "nope.dzx"), nil, nil); err == nil {
 		t.Fatalf("CompileFile(missing file): want error, got nil")
 	}
 }

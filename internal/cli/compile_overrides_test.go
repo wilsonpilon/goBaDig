@@ -22,6 +22,9 @@ func TestParseCompileOverridesReadsEveryFlag(t *testing.T) {
 		"--strip-then-goto", "t",
 		"--strip-spaces",
 		"--capitalize-all",
+		"--variable-report",
+		"--line-report",
+		"--print-reports-to-console",
 	}
 	o, err := parseCompileOverrides(args)
 	if err != nil {
@@ -54,6 +57,15 @@ func TestParseCompileOverridesReadsEveryFlag(t *testing.T) {
 	if o.capitalizeAll == nil || *o.capitalizeAll != true {
 		t.Fatalf("capitalizeAll = %v, want true", o.capitalizeAll)
 	}
+	if o.variableReport == nil || *o.variableReport != true {
+		t.Fatalf("variableReport = %v, want true", o.variableReport)
+	}
+	if o.lineReport == nil || *o.lineReport != true {
+		t.Fatalf("lineReport = %v, want true", o.lineReport)
+	}
+	if o.printReportsToConsole == nil || *o.printReportsToConsole != true {
+		t.Fatalf("printReportsToConsole = %v, want true", o.printReportsToConsole)
+	}
 }
 
 func TestParseCompileOverridesLeavesEverythingNilWhenNoFlagIsPresent(t *testing.T) {
@@ -64,7 +76,8 @@ func TestParseCompileOverridesLeavesEverythingNilWhenNoFlagIsPresent(t *testing.
 	if o.initialLine != nil || o.lineIncrement != nil || o.tabSize != nil ||
 		o.remHeader != nil || o.translateUnicode != nil ||
 		o.convertPrint != nil || o.stripThenGoto != nil ||
-		o.stripSpaces != nil || o.capitalizeAll != nil {
+		o.stripSpaces != nil || o.capitalizeAll != nil ||
+		o.variableReport != nil || o.lineReport != nil || o.printReportsToConsole != nil {
 		t.Fatalf("parseCompileOverrides(no flags) = %+v, want every field nil", o)
 	}
 }
@@ -99,11 +112,12 @@ func TestStripCompileOverrideFlagsRemovesFlagsAndTheirValuesOnly(t *testing.T) {
 func TestCompileOverridesApplyToOnlyTouchesPresentFields(t *testing.T) {
 	settings := &core.CompileSettings{LineStart: 10, LineStep: 10, TabLength: 4, RemHeader: true}
 	parser := msx.NewParser()
+	reports := &core.ReportSettings{}
 
 	line := 500
 	remHeader := false
 	o := compileOverrides{initialLine: &line, remHeader: &remHeader}
-	o.applyTo(settings, parser)
+	o.applyTo(settings, parser, reports)
 
 	if settings.LineStart != 500 {
 		t.Fatalf("LineStart = %d, want 500", settings.LineStart)
@@ -121,18 +135,36 @@ func TestCompileOverridesApplyToOnlyTouchesPresentFields(t *testing.T) {
 	if settings.StripSpaces || settings.CapitalizeAll {
 		t.Fatalf("settings = %+v, want StripSpaces/CapitalizeAll left at their zero value", settings)
 	}
+	if reports.Variable || reports.Line || reports.PrintToConsole {
+		t.Fatalf("reports = %+v, want every field left at its zero value", reports)
+	}
 }
 
 func TestCompileOverridesApplyToSetsStripSpacesAndCapitalizeAll(t *testing.T) {
 	settings := &core.CompileSettings{LineStart: 10, LineStep: 10}
 	parser := msx.NewParser()
+	reports := &core.ReportSettings{}
 
 	stripSpaces, capitalizeAll := true, true
 	o := compileOverrides{stripSpaces: &stripSpaces, capitalizeAll: &capitalizeAll}
-	o.applyTo(settings, parser)
+	o.applyTo(settings, parser, reports)
 
 	if !settings.StripSpaces || !settings.CapitalizeAll {
 		t.Fatalf("settings = %+v, want both StripSpaces and CapitalizeAll true", settings)
+	}
+}
+
+func TestCompileOverridesApplyToSetsVariableLineAndPrintReports(t *testing.T) {
+	settings := &core.CompileSettings{LineStart: 10, LineStep: 10}
+	parser := msx.NewParser()
+	reports := &core.ReportSettings{}
+
+	variableReport, lineReport, printToConsole := true, true, true
+	o := compileOverrides{variableReport: &variableReport, lineReport: &lineReport, printReportsToConsole: &printToConsole}
+	o.applyTo(settings, parser, reports)
+
+	if !reports.Variable || !reports.Line || !reports.PrintToConsole {
+		t.Fatalf("reports = %+v, want all 3 true", reports)
 	}
 }
 
@@ -185,6 +217,36 @@ func TestRunCompileHonorsStripSpacesAndCapitalizeAllOverrides(t *testing.T) {
 	want := "10PRINT1"
 	if strings.TrimRight(string(listing), "\r\n") != want {
 		t.Fatalf("listing = %q, want %q", listing, want)
+	}
+}
+
+// TestRunCompileHonorsVariableAndLineReportOverrides mirrors
+// TestRunCompileHonorsStripSpacesAndCapitalizeAllOverrides above, for
+// the 2 reports Bloco 5, Fase 3a added.
+func TestRunCompileHonorsVariableAndLineReportOverrides(t *testing.T) {
+	dir := t.TempDir()
+	dmxPath := filepath.Join(dir, "programa.dmx")
+	if err := os.WriteFile(dmxPath, []byte("counter=0\nprint counter\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	handled, code := Run([]string{"--no-rem-header", "--variable-report", "--line-report", dmxPath})
+	if !handled || code != 0 {
+		t.Fatalf("Run(--no-rem-header --variable-report --line-report %s): handled=%v code=%d, want true/0", dmxPath, handled, code)
+	}
+	varContent, err := os.ReadFile(filepath.Join(dir, "programa_variables.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(varContent), ":counter") {
+		t.Fatalf("variables report = %q, want it to contain %q", varContent, ":counter")
+	}
+	lineContent, err := os.ReadFile(filepath.Join(dir, "programa_lines.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(lineContent), "10 - 1") {
+		t.Fatalf("lines report = %q, want it to contain %q", lineContent, "10 - 1")
 	}
 }
 

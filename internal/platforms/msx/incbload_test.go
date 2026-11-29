@@ -174,7 +174,7 @@ func TestCompileFileExpandsIncbloadToBloadAndDefusr(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	amxPath, _, err := CompileFile(dmxPath, nil, nil)
+	amxPath, _, err := CompileFile(dmxPath, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("CompileFile: %v", err)
 	}
@@ -203,7 +203,7 @@ func TestCompileFileFailsWhenTheAsmHasNotBeenCompiledYet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, err := CompileFile(dmxPath, nil, nil)
+	_, _, err := CompileFile(dmxPath, nil, nil, nil)
 	if err == nil {
 		t.Fatal("CompileFile with no rotina.bin yet: want error, got nil")
 	}

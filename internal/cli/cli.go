@@ -115,6 +115,13 @@ os valores ja configurados via "set"/painel de configuracao
                             (so MSX)
     --strip-spaces          remove todo espaco opcional da listagem gerada
     --capitalize-all        capitaliza toda palavra reservada na saida
+    --variable-report       grava/imprime o relatorio de substituicao
+                            de nome de variavel
+    --line-report           grava/imprime o relatorio de correspondencia
+                            entre linha Dignified e linha Classic
+    --print-reports-to-console
+                            imprime os relatorios no console em vez
+                            de gravar em arquivo
 
 Passar um arquivo Dignified (<arquivo.dmx> pro MSX, <arquivo.dzx> pro
 ZX81, <arquivo.dzs> pro ZX Spectrum) direto, sem nenhuma opcao,
@@ -245,14 +252,14 @@ func runCompile(path string, overrides compileOverrides) int {
 	}
 	defer store.Close()
 
-	settings, msxParser, err := dialect.ResolveCompileInputs(store)
+	settings, msxParser, reports, err := dialect.ResolveCompileInputs(store)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
 		return 1
 	}
-	overrides.applyTo(settings, msxParser)
+	overrides.applyTo(settings, msxParser, reports)
 
-	classicPath, binaryPath, err := dialect.CompileByExtension(path, settings, msxParser)
+	classicPath, binaryPath, err := dialect.CompileByExtension(path, settings, msxParser, reports)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
 		return 1

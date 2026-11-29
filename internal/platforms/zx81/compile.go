@@ -34,12 +34,17 @@ func DefaultCompileSettings() *core.CompileSettings {
 //
 // settings may be nil, in which case DefaultCompileSettings is used.
 //
+// reports, when non-nil (OUTLINE.md, Bloco 5, Fase 3), asks
+// core.RunWithReports to also write/print VARIABLE_REPORT/LINE_REPORT
+// (and, Fase 3b onward, the rest) next to azxPath/pPath - nil keeps
+// today's behavior (core.Run, no reports) exactly.
+//
 // The Classic listing is written with CRLF line endings - same
 // reasoning as msx.CompileFile's own doc comment (badig.py's
 // generate() always appends a bare "\n", and IO.save_file's Python
 // text-mode write translates that to "\r\n" on Windows, confirmed
 // against real badig.py output on this machine).
-func CompileFile(dzxPath string, settings *core.CompileSettings) (azxPath, pPath string, err error) {
+func CompileFile(dzxPath string, settings *core.CompileSettings, reports *core.ReportSettings) (azxPath, pPath string, err error) {
 	if settings == nil {
 		settings = DefaultCompileSettings()
 	}
@@ -64,7 +69,11 @@ func CompileFile(dzxPath string, settings *core.CompileSettings) (azxPath, pPath
 	}
 	platform := core.Platform{Description: Description, Lexer: Lexer{}, Parser: NewParser()}
 
-	result, err := core.Run(ctx, platform)
+	base := strings.TrimSuffix(dzxPath, filepath.Ext(dzxPath))
+	azxPath = base + ".azx"
+	pPath = base + ".p"
+
+	result, err := core.RunWithReports(ctx, platform, base, reports)
 	if err != nil {
 		return "", "", fmt.Errorf("compile %s: %w", dzxPath, err)
 	}
@@ -72,10 +81,6 @@ func CompileFile(dzxPath string, settings *core.CompileSettings) (azxPath, pPath
 	if err != nil {
 		return "", "", fmt.Errorf("tokenize %s: %w", dzxPath, err)
 	}
-
-	base := strings.TrimSuffix(dzxPath, filepath.Ext(dzxPath))
-	azxPath = base + ".azx"
-	pPath = base + ".p"
 
 	azxContent := strings.Join(result.Code, "\r\n") + "\r\n"
 	if err := os.WriteFile(azxPath, []byte(azxContent), 0o644); err != nil {

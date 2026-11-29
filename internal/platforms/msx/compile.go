@@ -70,7 +70,12 @@ func DefaultCompileSettings() *core.CompileSettings {
 // STRIP_THEN_GOTO/TRANSLATE_UNICODE-aware caller (OUTLINE.md, Bloco 5,
 // Fase 1) builds its own via NewParser() plus the 3 exported fields,
 // resolved from internal/config's Store.MSXParserOptions.
-func CompileFile(dmxPath string, settings *core.CompileSettings, parser *Parser) (amxPath, bmxPath string, err error) {
+//
+// reports, when non-nil (OUTLINE.md, Bloco 5, Fase 3), asks
+// core.RunWithReports to also write/print VARIABLE_REPORT/LINE_REPORT
+// (and, Fase 3b onward, the rest) next to amxPath/bmxPath - nil keeps
+// today's behavior (core.Run, no reports) exactly.
+func CompileFile(dmxPath string, settings *core.CompileSettings, parser *Parser, reports *core.ReportSettings) (amxPath, bmxPath string, err error) {
 	if settings == nil {
 		settings = DefaultCompileSettings()
 	}
@@ -98,7 +103,11 @@ func CompileFile(dmxPath string, settings *core.CompileSettings, parser *Parser)
 	}
 	platform := core.Platform{Description: Description, Lexer: Lexer{}, Parser: parser}
 
-	result, err := core.Run(ctx, platform)
+	base := strings.TrimSuffix(dmxPath, filepath.Ext(dmxPath))
+	amxPath = base + ".amx"
+	bmxPath = base + ".bmx"
+
+	result, err := core.RunWithReports(ctx, platform, base, reports)
 	if err != nil {
 		return "", "", fmt.Errorf("compile %s: %w", dmxPath, err)
 	}
@@ -106,10 +115,6 @@ func CompileFile(dmxPath string, settings *core.CompileSettings, parser *Parser)
 	if err != nil {
 		return "", "", fmt.Errorf("tokenize %s: %w", dmxPath, err)
 	}
-
-	base := strings.TrimSuffix(dmxPath, filepath.Ext(dmxPath))
-	amxPath = base + ".amx"
-	bmxPath = base + ".bmx"
 
 	amxContent := strings.Join(result.Code, "\r\n") + "\r\n"
 	if err := os.WriteFile(amxPath, []byte(amxContent), 0o644); err != nil {

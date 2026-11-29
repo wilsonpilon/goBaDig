@@ -40,12 +40,17 @@ func DefaultCompileSettings() *core.CompileSettings {
 //
 // settings may be nil, in which case DefaultCompileSettings is used.
 //
+// reports, when non-nil (OUTLINE.md, Bloco 5, Fase 3), asks
+// core.RunWithReports to also write/print VARIABLE_REPORT/LINE_REPORT
+// (and, Fase 3b onward, the rest) next to azsPath/tapPath - nil keeps
+// today's behavior (core.Run, no reports) exactly.
+//
 // The Classic listing is written with CRLF line endings - same
 // reasoning as msx.CompileFile's own doc comment (badig.py's
 // generate() always appends a bare "\n", and IO.save_file's Python
 // text-mode write translates that to "\r\n" on Windows, confirmed
 // against real badig.py output on this machine).
-func CompileFile(dzsPath string, settings *core.CompileSettings) (azsPath, tapPath string, err error) {
+func CompileFile(dzsPath string, settings *core.CompileSettings, reports *core.ReportSettings) (azsPath, tapPath string, err error) {
 	if settings == nil {
 		settings = DefaultCompileSettings()
 	}
@@ -70,7 +75,11 @@ func CompileFile(dzsPath string, settings *core.CompileSettings) (azsPath, tapPa
 	}
 	platform := core.Platform{Description: Description, Lexer: Lexer{}, Parser: NewParser()}
 
-	result, err := core.Run(ctx, platform)
+	base := strings.TrimSuffix(dzsPath, filepath.Ext(dzsPath))
+	azsPath = base + ".azs"
+	tapPath = base + ".tap"
+
+	result, err := core.RunWithReports(ctx, platform, base, reports)
 	if err != nil {
 		return "", "", fmt.Errorf("compile %s: %w", dzsPath, err)
 	}
@@ -78,10 +87,6 @@ func CompileFile(dzsPath string, settings *core.CompileSettings) (azsPath, tapPa
 	if err != nil {
 		return "", "", fmt.Errorf("tokenize %s: %w", dzsPath, err)
 	}
-
-	base := strings.TrimSuffix(dzsPath, filepath.Ext(dzsPath))
-	azsPath = base + ".azs"
-	tapPath = base + ".tap"
 
 	tap, err := MakeTap(program, tapeName(base), nil)
 	if err != nil {

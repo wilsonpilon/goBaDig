@@ -31,7 +31,7 @@ import (
 // one keypress past that is the only practical cost, not a
 // correctness bug.
 func BuildTestDisk(dmxPath string) (diskPath string, err error) {
-	_, bmxPath, err := CompileFile(dmxPath, nil, nil)
+	_, bmxPath, err := CompileFile(dmxPath, nil, nil, nil)
 	if err != nil {
 		return "", err
 	}
