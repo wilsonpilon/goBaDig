@@ -27,6 +27,7 @@ func TestParseCompileOverridesReadsEveryFlag(t *testing.T) {
 		"--print-reports-to-console",
 		"--lexer-report",
 		"--parser-report",
+		"--label-report",
 	}
 	o, err := parseCompileOverrides(args)
 	if err != nil {
@@ -74,6 +75,9 @@ func TestParseCompileOverridesReadsEveryFlag(t *testing.T) {
 	if o.parserReport == nil || *o.parserReport != true {
 		t.Fatalf("parserReport = %v, want true", o.parserReport)
 	}
+	if o.labelReport == nil || *o.labelReport != true {
+		t.Fatalf("labelReport = %v, want true", o.labelReport)
+	}
 }
 
 func TestParseCompileOverridesLeavesEverythingNilWhenNoFlagIsPresent(t *testing.T) {
@@ -86,7 +90,7 @@ func TestParseCompileOverridesLeavesEverythingNilWhenNoFlagIsPresent(t *testing.
 		o.convertPrint != nil || o.stripThenGoto != nil ||
 		o.stripSpaces != nil || o.capitalizeAll != nil ||
 		o.variableReport != nil || o.lineReport != nil || o.printReportsToConsole != nil ||
-		o.lexerReport != nil || o.parserReport != nil {
+		o.lexerReport != nil || o.parserReport != nil || o.labelReport != nil {
 		t.Fatalf("parseCompileOverrides(no flags) = %+v, want every field nil", o)
 	}
 }
@@ -188,6 +192,20 @@ func TestCompileOverridesApplyToSetsLexerAndParserReports(t *testing.T) {
 
 	if !reports.Lexer || !reports.Parser {
 		t.Fatalf("reports = %+v, want both Lexer and Parser true", reports)
+	}
+}
+
+func TestCompileOverridesApplyToSetsLabelReport(t *testing.T) {
+	settings := &core.CompileSettings{LineStart: 10, LineStep: 10}
+	parser := msx.NewParser()
+	reports := &core.ReportSettings{}
+
+	labelReport := true
+	o := compileOverrides{labelReport: &labelReport}
+	o.applyTo(settings, parser, reports)
+
+	if !settings.LabelReport {
+		t.Fatalf("settings = %+v, want LabelReport true", settings)
 	}
 }
 
@@ -300,6 +318,31 @@ func TestRunCompileHonorsLexerAndParserReportOverrides(t *testing.T) {
 	}
 	if !strings.Contains(strings.ToUpper(string(parserContent)), "PRINT") {
 		t.Fatalf("parser report = %q, want it to contain %q", parserContent, "PRINT")
+	}
+}
+
+// TestRunCompileHonorsLabelReportOverride mirrors
+// TestRunCompileHonorsLexerAndParserReportOverrides above, for the
+// LABEL_REPORT flag Bloco 5, Fase 3c added - unlike every other
+// report, this one is NOT a separate file: it shows up inline in the
+// generated listing itself.
+func TestRunCompileHonorsLabelReportOverride(t *testing.T) {
+	dir := t.TempDir()
+	dmxPath := filepath.Join(dir, "programa.dmx")
+	if err := os.WriteFile(dmxPath, []byte("goto {dest}\n{dest}\nprint 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	handled, code := Run([]string{"--no-rem-header", "--label-report", dmxPath})
+	if !handled || code != 0 {
+		t.Fatalf("Run(--no-rem-header --label-report %s): handled=%v code=%d, want true/0", dmxPath, handled, code)
+	}
+	listing, err := os.ReadFile(filepath.Join(dir, "programa.amx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(listing), "'>dest") || !strings.Contains(string(listing), "'<dest") {
+		t.Fatalf("listing = %q, want it to contain both \"'>dest\" and \"'<dest\"", listing)
 	}
 }
 

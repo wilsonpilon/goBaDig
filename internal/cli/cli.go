@@ -124,6 +124,8 @@ os valores ja configurados via "set"/painel de configuracao
                             de gravar em arquivo
     --lexer-report          grava/imprime a saida bruta do lexer
     --parser-report         grava/imprime a saida bruta do parser
+    --label-report          anota cada linha gerada com o label ou
+                            funcao que ela declara/referencia
 
 Passar um arquivo Dignified (<arquivo.dmx> pro MSX, <arquivo.dzx> pro
 ZX81, <arquivo.dzs> pro ZX Spectrum) direto, sem nenhuma opcao,

@@ -29,15 +29,21 @@ LINE_REPORT e o toggle PRINT_REPORTS_TO_CONSOLE também - gravam
 (ou imprimem no console, com PRINT_REPORTS_TO_CONSOLE) - ver "man
 set". Desde a "v1.58.0", LEXER_REPORT/PARSER_REPORT também - gravam
 "<base>_lexer.txt"/"<base>_parser.txt" (dump bruto de cada token,
-pra depuração; também respeitam PRINT_REPORTS_TO_CONSOLE). Só
-"goBaDig <arquivo>" (linha de comando direta, não o console) também
-aceita sobrescrever qualquer uma delas por uma única chamada, sem
-persistir: "--initial-line"/"--line-increment"/"--tab-size"/
-"--rem-header"/"--no-rem-header"/"--translate-unicode"/
+pra depuração; também respeitam PRINT_REPORTS_TO_CONSOLE). Desde a
+"v1.59.0", LABEL_REPORT também - fecha os "5 relatórios" do BADIG
+original (Bloco 5 completo): anota cada linha gerada com o label/
+função que ela declara (`<nome`) ou referencia (`>nome` pra jump/
+chamada, `*nome` pra saída de loop) - diferente dos outros, NÃO é um
+arquivo separado, é um comentário à direita na própria linha gerada
+(separador por plataforma: `'` no MSX, `REM` no ZX81, `: REM ` no ZX
+Spectrum). Só "goBaDig <arquivo>" (linha de comando direta, não o
+console) também aceita sobrescrever qualquer uma delas por uma única
+chamada, sem persistir: "--initial-line"/"--line-increment"/
+"--tab-size"/"--rem-header"/"--no-rem-header"/"--translate-unicode"/
 "--convert-print"/"--strip-then-goto"/"--strip-spaces"/
 "--capitalize-all"/"--variable-report"/"--line-report"/
-"--print-reports-to-console"/"--lexer-report"/"--parser-report"
-(ver "goBaDig --help").
+"--print-reports-to-console"/"--lexer-report"/"--parser-report"/
+"--label-report" (ver "goBaDig --help").
 
 # execute
 

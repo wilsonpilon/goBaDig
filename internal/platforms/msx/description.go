@@ -122,6 +122,9 @@ func (description) LoopBackInstruction() string { return "goto" }
 // CommentChar mirrors c_altrem (badig_msx.py:118).
 func (description) CommentChar() string { return "'" }
 
+// LabelReportSeparator mirrors c_lab_rep_rem (badig_msx.py:121).
+func (description) LabelReportSeparator() string { return " '" }
+
 // AssignmentOperator mirrors c_equal (badig_msx.py:159).
 func (description) AssignmentOperator() string { return "=" }
 

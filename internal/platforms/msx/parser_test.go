@@ -632,6 +632,28 @@ func TestEndToEndRunWithReportsWritesLexerAndParserReports(t *testing.T) {
 	}
 }
 
+// TestEndToEndLabelReportAnnotatesLoopLabelLines covers Bloco 5, Fase
+// 3c (OUTLINE.md): a real MSX compile with LABEL_REPORT on appends
+// MSX's own separator (" '") to each line referencing a label - same
+// source as TestEndToEndLoopLabelAndVariableRenamingCoexist above.
+func TestEndToEndLabelReportAnnotatesLoopLabelLines(t *testing.T) {
+	ctx, platform := contextPlatform(t, "keys{", "print longvar", "}")
+	ctx.Settings.LabelReport = true
+	result, err := core.Run(ctx, platform)
+	if err != nil {
+		t.Fatalf("core.Run: %v", err)
+	}
+	want := []string{"10 print zz '<keys", "20 goto 10 '>keys"}
+	if len(result.Code) != len(want) {
+		t.Fatalf("got %d lines %v, want %d lines %v", len(result.Code), result.Code, len(want), want)
+	}
+	for i := range want {
+		if result.Code[i] != want[i] {
+			t.Fatalf("line %d = %q, want %q (full: %v)", i, result.Code[i], want[i], result.Code)
+		}
+	}
+}
+
 func TestParseFailsUsingTildeOnAnAlreadyShortName(t *testing.T) {
 	_, err := core.Run(contextPlatform(t, "print ~ab"))
 	if err == nil {

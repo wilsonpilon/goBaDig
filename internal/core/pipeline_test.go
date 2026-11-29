@@ -62,6 +62,8 @@ func (fakeDescription) CompoundSymbols() []string { return []string{"(", ")", ",
 // and harmless to list) stands in here.
 func (fakeDescription) LiteralTokenKinds() []TokenKind { return []TokenKind{KindString} }
 
+func (fakeDescription) LabelReportSeparator() string { return " #" }
+
 type fakeLexer struct{}
 
 func (fakeLexer) Init(*CompileContext) {}
@@ -181,6 +183,50 @@ func TestPass4ResolvesLabelToTheLineItAttachesTo(t *testing.T) {
 	want := []string{"10 goto 20", "20 PRINT 1"}
 	if strings.Join(result.Code, "|") != strings.Join(want, "|") {
 		t.Fatalf("Code = %v, want %v (label attaches to the line that follows it, wasting none)", result.Code, want)
+	}
+}
+
+// TestGenerateLabelReportAnnotatesJumpAndDeclarationLines covers Bloco
+// 5, Fase 3c (OUTLINE.md): mirrors badig.py's own label_report
+// collection (badig.py:1659-1701) plus generate()'s own trailing
+// annotation (badig.py:1855-1858). Same source as
+// TestPass4ResolvesLabelToTheLineItAttachesTo above ("10 goto 20",
+// "20 PRINT 1") - with LabelReport on, each line also carries its own
+// ">name"/"<name" entry, using fakeDescription's own
+// LabelReportSeparator (" #", deliberately different from any real
+// platform's own value, to keep this test visibly about the
+// mechanism, not any one platform's separator).
+func TestGenerateLabelReportAnnotatesJumpAndDeclarationLines(t *testing.T) {
+	ctx := newFakeMultilineContext([]string{"goto {dest}", "{dest}", "PRINT 1"}, []string{"fake.dmx"})
+	ctx.Settings.LabelReport = true
+	platform := Platform{
+		Description: fakeDescription{},
+		Lexer:       fakeLexer{},
+		Parser:      fakeParser{},
+		Settings:    fakeSettings{},
+	}
+	result, err := Run(ctx, platform)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []string{"10 goto 20 #>dest", "20 PRINT 1 #<dest"}
+	if strings.Join(result.Code, "|") != strings.Join(want, "|") {
+		t.Fatalf("Code = %v, want %v (the jump line gets '>dest', the line the label attaches to gets '<dest')", result.Code, want)
+	}
+}
+
+// TestGenerateOmitsLabelReportAnnotationByDefault confirms the same
+// source produces NO annotation when LabelReport is left at its Go
+// zero-value (false) - same convention as RemHeader/StripSpaces/
+// CapitalizeAll before it.
+func TestGenerateOmitsLabelReportAnnotationByDefault(t *testing.T) {
+	result, err := runFake(t, "goto {dest}", "{dest}", "PRINT 1")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []string{"10 goto 20", "20 PRINT 1"}
+	if strings.Join(result.Code, "|") != strings.Join(want, "|") {
+		t.Fatalf("Code = %v, want %v (no annotation without LabelReport)", result.Code, want)
 	}
 }
 

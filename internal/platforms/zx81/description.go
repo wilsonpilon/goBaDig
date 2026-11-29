@@ -105,6 +105,11 @@ func (description) LoopBackInstruction() string { return "goto" }
 // never fires for this platform; no extra code needed here for that).
 func (description) CommentChar() string { return "REM" }
 
+// LabelReportSeparator mirrors c_lab_rep_rem (badig_zx81.py:169:
+// `' REM'`) - no `"'"` shortcut on this platform, so the annotation
+// needs the full "REM" keyword, unlike MSX's own `" '"`.
+func (description) LabelReportSeparator() string { return " REM" }
+
 // AssignmentOperator mirrors c_equal, inherited unchanged from
 // MSXDescription (badig_zx81.py's Description never overrides it) -
 // same value as MSX.

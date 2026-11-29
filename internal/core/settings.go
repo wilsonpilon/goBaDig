@@ -50,4 +50,16 @@ type CompileSettings struct {
 	// after the platform's own Pass 5 hook runs. Also defaults to
 	// False in Python, same as StripSpaces above.
 	CapitalizeAll bool
+
+	// LabelReport mirrors self.stg.label_report (support/
+	// badig_settings.py, default False) - whether Generate appends a
+	// trailing comment to a generated line naming every label/
+	// function it declares or references (recordLabelReport/
+	// Description.LabelReportSeparator, pipeline.go/contract.go).
+	// Unlike LINE_REPORT/VARIABLE_REPORT (Bloco 5, Fase 3a - diagnostic
+	// FILES, core.ReportSettings), this changes Generate's own
+	// rendered text, same category as StripSpaces/CapitalizeAll above -
+	// hence living here, not in ReportSettings. Also defaults to False
+	// in Python, same reasoning as StripSpaces/CapitalizeAll.
+	LabelReport bool
 }

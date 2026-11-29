@@ -84,6 +84,18 @@ type Description interface {
 	// pipeline.go) that mirrors pass_5's own `self.tk.tok not in
 	// self.des.c_lit_toks` check (badig.py:1784-1786).
 	LiteralTokenKinds() []TokenKind
+	// LabelReportSeparator is the text LABEL_REPORT's trailing
+	// annotation is glued onto a generated Classic line with
+	// (c_lab_rep_rem in each platform's own Description) - CONFIRMED
+	// DIFFERENT per platform, not a shared constant: MSX `" '"`
+	// (badig_msx.py:121, its own alt-REM shortcut), ZX81 `" REM"`
+	// (badig_zx81.py:169 - no "'" shortcut there, needs the full
+	// keyword), ZX Spectrum `" : REM "` (badig_zxspectrum.py:75 - needs
+	// an explicit `:` to open a new statement first, plus a trailing
+	// space before the annotation itself). Consulted by Generate's own
+	// label-report step (pipeline.go) - ver CompileSettings.LabelReport
+	// for what the annotation itself contains.
+	LabelReportSeparator() string
 }
 
 // SystemInfo is a dialect's name and on-disk file extensions -

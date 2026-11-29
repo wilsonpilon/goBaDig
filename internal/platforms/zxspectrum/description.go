@@ -106,6 +106,13 @@ func (description) LoopBackInstruction() string { return "goto" }
 // marker).
 func (description) CommentChar() string { return "REM" }
 
+// LabelReportSeparator mirrors c_lab_rep_rem (badig_zxspectrum.py:75:
+// `' : REM '`) - needs an explicit `:` to open a new statement before
+// "REM" (no bare mid-line comment shortcut here either), plus a
+// trailing space before the annotation itself that MSX/ZX81 don't
+// have.
+func (description) LabelReportSeparator() string { return " : REM " }
+
 // AssignmentOperator mirrors c_equal, inherited unchanged from
 // MSXDescription (badig_zxspectrum.py's Description never overrides
 // it) - same value as MSX/ZX81.

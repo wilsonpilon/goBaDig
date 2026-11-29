@@ -74,6 +74,10 @@ func (s *Store) CompileSettings() (*core.CompileSettings, error) {
 	if err != nil {
 		return nil, err
 	}
+	labelReport, err := s.getBoolOption(options.CategoryCore, "LABEL_REPORT")
+	if err != nil {
+		return nil, err
+	}
 	return &core.CompileSettings{
 		LineStart:     lineStart,
 		LineStep:      lineStep,
@@ -81,6 +85,7 @@ func (s *Store) CompileSettings() (*core.CompileSettings, error) {
 		RemHeader:     remHeader,
 		StripSpaces:   stripSpaces,
 		CapitalizeAll: capitalizeAll,
+		LabelReport:   labelReport,
 	}, nil
 }
 

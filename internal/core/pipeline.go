@@ -1945,6 +1945,41 @@ const (
 	remHeaderLine2 = "https://github.com/wilsonpilon/goBaDig"
 )
 
+// recordLabelReport appends this token's own LABEL_REPORT entry to
+// ctx.LabelReport[lineNumber] (when ctx.Settings.LabelReport is set),
+// mirroring the 5 collection points inside badig.py's own pass_4
+// (badig.py:1659-1701): a label/function DECLARATION gets `<name`, a
+// JUMP/loop-return/function CALL gets `>name`, a loop EXIT gets
+// `*name`. Called once at the TOP of pass4Numbering's own forward
+// scan, before its switch - not from inside any of that switch's
+// cases - so it observes exactly the same pre-increment lineNumber
+// the switch itself would use, without touching that switch's own
+// control flow: KindLoopExit specifically has no case of its own
+// there today (it falls through to the platform's own Pass4 hook,
+// resolved later in pass4Numbering's second, backward pass instead),
+// and adding one here just to record a report would risk changing
+// that fallthrough.
+func recordLabelReport(ctx *CompileContext, tok Token, lineNumber int) {
+	if !ctx.Settings.LabelReport {
+		return
+	}
+	var prefix string
+	switch tok.Kind {
+	case KindLabelDeclaration, KindFunctionDefinition:
+		prefix = "<"
+	case KindLabelJump, KindLoopReturn, KindFunctionCall:
+		prefix = ">"
+	case KindLoopExit:
+		prefix = "*"
+	default:
+		return
+	}
+	if ctx.LabelReport == nil {
+		ctx.LabelReport = map[int][]string{}
+	}
+	ctx.LabelReport[lineNumber] = append(ctx.LabelReport[lineNumber], prefix+tok.String())
+}
+
 // pass4Numbering replaces the generic runPass(platform.Parser.Pass4)
 // call in Parse with the core-level label-resolution + line-numbering
 // pass_4 does (badig.py:1615-1757) before ever falling through to
@@ -1973,6 +2008,7 @@ func pass4Numbering(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 
 	forward := func(ctx *CompileContext, tokens []Token, index int) (HookAction, []Token, error) {
 		tok := tokens[index]
+		recordLabelReport(ctx, tok, lineNumber)
 
 		switch tok.Kind {
 		case KindProgram:
@@ -2333,6 +2369,20 @@ func Generate(ctx *CompileContext, tokens []Token, platform Platform) (GenerateR
 		}
 
 		rendered := strings.TrimRight(b.String(), " ")
+
+		// LABEL_REPORT's own trailing annotation (badig.py:1855-1858:
+		// `self.c_line = f'{self.c_line.rstrip()}{lr}{labels}'`) - added
+		// AFTER the rstrip-equivalent above but BEFORE the length check
+		// below, same order as the original (its own line_len is
+		// measured on the line INCLUDING this annotation).
+		if ctx.Settings.LabelReport {
+			if lineNumber, ok := line[0].Value.(int); ok {
+				if entries := ctx.LabelReport[lineNumber]; len(entries) > 0 {
+					rendered += platform.Description.LabelReportSeparator() + strings.Join(entries, " ")
+				}
+			}
+		}
+
 		if len(rendered) > maxLineLength {
 			pos := line[0].Pos
 			return Diagnostic{Severity: SeverityError, Message: fmt.Sprintf("line too long: %d characters", len(rendered)), Pos: &pos}
