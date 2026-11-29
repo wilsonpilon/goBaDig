@@ -776,12 +776,10 @@ conjuntos que não afetam uma compilação normal:
    plataformas) já ligados desde a `v1.56.0` (Bloco 5, Fase 2,
    2026-11-29 - ver nota abaixo, posterior a esta auditoria de
    2026-11-28).
-2. **Depuração/relatórios**: `VARIABLE_REPORT`/`LINE_REPORT`/
-   `LEXER_REPORT`/`PARSER_REPORT` + `PRINT_REPORTS_TO_CONSOLE` já
-   ligados desde a `v1.58.0` (Bloco 5, Fases 3a/3b, 2026-11-29 - ver
-   nota abaixo). Falta só `LABEL_REPORT` (anotação inline na própria
-   linha Classic, não um arquivo - Fase 3c) - ver Bloco 5, Fase 3
-   (roteiro).
+2. **Depuração/relatórios**: os 5 tipos (`LABEL_REPORT`/`LINE_REPORT`/
+   `VARIABLE_REPORT`/`LEXER_REPORT`/`PARSER_REPORT`) + o toggle
+   `PRINT_REPORTS_TO_CONSOLE` já ligados desde a `v1.59.0` (Bloco 5,
+   Fases 3a/3b/3c, 2026-11-29 - ver nota abaixo) - item **fechado**.
 3. **Sistema de remtags + `Expose`/`Tools.Interface`**: o mecanismo
    Python que deixa um ARQUIVO-FONTE declarar `##BB:tag=value` pra
    sobrescrever configuração (`ARGUMENTS`/`EXPORT_FILE`/`HELP` e
@@ -3643,6 +3641,69 @@ ainda não chamam nenhum desses comandos.
     campos novos), `internal/cli/compile_overrides_test.go` (parsing
     + `applyTo` + 1 teste de ponta a ponta via `Run()`). `go build`/
     `go vet`/`go test ./...` limpos no repositório inteiro.
+
+  - [x] **Fase 3c - `LABEL_REPORT`** (2026-11-29, v1.59.0), terceira
+    e última sub-rodada da Fase 3 - fecha o Bloco 5 por completo
+    (todas as 6 opções do catálogo relacionadas a relatório agora
+    ligadas). Diferente dos outros 4, não é um arquivo: é uma
+    anotação à direita na PRÓPRIA linha Classic gerada
+    (`generate()`'s próprio `self.c_line = f'{self.c_line.rstrip()}
+    {lr}{labels}'`, `badig.py:1855-1858`) - por isso vira um 7º campo
+    de `core.CompileSettings` (mesma categoria de `StripSpaces`/
+    `CapitalizeAll` da Fase 2: muda o TEXTO gerado), não um campo de
+    `core.ReportSettings`.
+
+    **Achado - o separador (`c_lab_rep_rem`) é DIFERENTE por
+    plataforma, não uma constante compartilhada**: confirmado lendo
+    os 3 módulos Python lado a lado - MSX `" '"` (`badig_msx.py:121`,
+    o próprio atalho alt-REM de um caractere), ZX81 `" REM"`
+    (`badig_zx81.py:169` - sem atalho de `'`, precisa da palavra
+    inteira), ZX Spectrum `" : REM "`
+    (`badig_zxspectrum.py:75` - precisa de um `:` explícito pra abrir
+    um novo statement antes do `REM`, mais um espaço à direita que os
+    outros dois não têm). Novo método na interface `Description`,
+    `LabelReportSeparator() string` (contract.go), implementado nos
+    3 pacotes + na `fakeDescription` de teste (valor deliberadamente
+    diferente dos 3 reais, `" #"`, pra manter os testes do core
+    focados no MECANISMO, não no valor de uma plataforma específica).
+
+    Os 5 pontos de coleta (`badig.py:1659-1701`) usam `Kind`s que já
+    existiam no core - `KindLabelDeclaration`/`KindFunctionDefinition`
+    (prefixo `<`), `KindLabelJump`/`KindLoopReturn`/`KindFunctionCall`
+    (prefixo `>`), `KindLoopExit` (prefixo `*`) - novo
+    `recordLabelReport(ctx, tok, lineNumber)` (pipeline.go), chamado
+    uma vez no TOPO do `forward` de `pass4Numbering`, ANTES do seu
+    próprio switch (não dentro de nenhum `case`) - `KindLoopExit`
+    especificamente não tem `case` próprio nesse switch hoje (cai no
+    `default`, que delega pro `Pass4` da plataforma, resolvido de
+    verdade só na segunda passada, backward, de `pass4Numbering`); um
+    `case` novo só pra gravar o relatório arriscaria mudar esse
+    fallthrough sem necessidade. Escreve em `ctx.LabelReport
+    map[int][]string` (novo campo em `CompileContext`, só populado
+    quando `ctx.Settings.LabelReport` está ligado).
+
+    `Generate`/`flush()`: depois do `rendered := strings.TrimRight(...)`
+    mas ANTES do check de 256 caracteres (mesma ordem do original -
+    seu `line_len` é medido JÁ incluindo a anotação), se
+    `ctx.Settings.LabelReport` e existem entradas pra linha (lida de
+    `line[0].Value.(int)`, sempre o token `KindLineNumber`), concatena
+    `platform.Description.LabelReportSeparator() +
+    strings.Join(entries, " ")`.
+
+    `internal/config`: `Store.CompileSettings()` ganha a resolução do
+    7º campo. CLI ganha `--label-report` (bare, mesmo padrão dos
+    outros overrides booleanos).
+
+    Testes novos: `internal/core/pipeline_test.go` (2, na plataforma
+    fake - com e sem a anotação, mesmo source do
+    `TestPass4ResolvesLabelToTheLineItAttachesTo` já existente),
+    `internal/platforms/msx/parser_test.go` (1, ponta a ponta real
+    com loop label, confirmando o separador `" '"` de verdade),
+    `internal/config/compile_settings_test.go` (1),
+    `internal/cli/compile_overrides_test.go` (parsing + `applyTo` +
+    1 teste de ponta a ponta via `Run()`, usando `goto`/label real).
+    `go build`/`go vet`/`go test ./...` limpos no repositório
+    inteiro.
 - [x] **Motor de "man" + comandos do BaDig + dicionário MSX completo +
   manual do ASMSX** (parcial, 2026-11-27, v1.48.0/v1.49.0/v1.50.0 -
   Fases 2, 3 e 4 do plano de 4 fases, ver Bloco 6): `goBaDig --man
