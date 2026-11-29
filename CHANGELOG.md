@@ -35,6 +35,25 @@ exata do pacote.
 
 ---
 
+## [1.56.0] — 2026-11-29 — bloco **NEW**, feature **strip-spaces-capitalize-all** (build 0)
+
+Bloco 5, Fase 2 (`OUTLINE.md`): os 2 toggles cosméticos de `Generate`
+que a Fase 1 (`v1.54.0`) tinha deixado fora de escopo - `STRIP_SPACES`
+(remove todo espaço opcional que a listagem gerada insere) e
+`CAPITALIZE_ALL` (capitaliza toda palavra reservada na saída, exceto
+dentro de uma string ou comentário) - agora chegam de verdade numa
+compilação, nas 3 plataformas. Ambos já existiam no catálogo
+(`internal/options`) desde o Bloco 1, só faltava ligar, mesmo padrão
+da Fase 1. `goBaDig <arquivo>` (CLI direto) ganha `--strip-spaces`/
+`--capitalize-all` pra sobrescrever qualquer um dos dois numa única
+chamada, sem persistir. Achado confirmado nesta rodada: o cabeçalho
+REM de 2 linhas (`REM_HEADER`) NÃO é exemptado de `CAPITALIZE_ALL` no
+Python original (`insert_rem_header` usa um `tok` diferente do que
+está na lista de exceções) - replicado de propósito, não corrigido.
+Ver `docs/releases/v1.56.0.md`.
+
+---
+
 ## [1.55.0] — 2026-11-29 — bloco **NEW**, feature **audit-gaps-closed** (build 0)
 
 Fecha 2 itens pequenos deixados em aberto pela auditoria de
