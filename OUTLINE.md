@@ -769,11 +769,13 @@ real do `badig.py` (vetores de ouro em `docs/golden-vectors/`, além de
 testes end-to-end próprios). O que falta concentra-se em três
 conjuntos que não afetam uma compilação normal:
 
-1. **Cosmético/configuração de saída**: `STRIP_SPACES`/
+1. **Cosmético/configuração de saída**: `VERBOSE_LEVEL`/log por nível
+   (o motor Go usa `error`/`core.Diagnostic` direto, sem níveis de
+   verbosidade) - ver Bloco 5, Fase 4 (roteiro, abaixo). `STRIP_SPACES`/
    `CAPITALIZE_ALL` (toggles do `Generate`, compartilhados entre as 3
-   plataformas), `VERBOSE_LEVEL`/log por nível (o motor Go usa
-   `error`/`core.Diagnostic` direto, sem níveis de verbosidade) - ver
-   Bloco 5, Fase 2 (roteiro, abaixo).
+   plataformas) já ligados desde a `v1.56.0` (Bloco 5, Fase 2,
+   2026-11-29 - ver nota abaixo, posterior a esta auditoria de
+   2026-11-28).
 2. **Depuração/relatórios**: os 5 tipos (`LABEL_REPORT`/`LINE_REPORT`/
    `VARIABLE_REPORT`/`LEXER_REPORT`/`PARSER_REPORT` +
    `PRINT_REPORTS_TO_CONSOLE`) - zero implementados ainda - ver Bloco
@@ -3451,6 +3453,80 @@ ainda não chamam nenhum desses comandos.
     nenhuma flag não altera nada, valores inválidos, e um teste de
     ponta a ponta via `Run()`). `go build`/`go vet`/`go test ./...`
     limpos no repositório inteiro.
+
+  - [x] **Fase 2 - `STRIP_SPACES`/`CAPITALIZE_ALL`** (2026-11-29,
+    v1.56.0), pedida pelo usuário em sequência direta à Fase 1
+    ("Fase 2 entao e na sequencia fase 3"): os 2 toggles cosméticos de
+    `Generate` que a Fase 1 tinha deixado fora de escopo, já existiam
+    no catálogo (`internal/options`) desde o Bloco 1, só faltava
+    ligar.
+
+    `STRIP_SPACES` mirrors `self.stg.general_spaces` (support/
+    badig_settings.py:524: `'' if args.ss else ' '`) - a mesma
+    constante de padding que `Generate` (pipeline.go) já usava nos 2
+    lugares (antes de/depois de uma palavra reservada, e depois do
+    número de linha) virou uma função, `generalSpaces(ctx)`, lendo
+    `ctx.Settings.StripSpaces`.
+
+    `CAPITALIZE_ALL` mirrors `pass_5`'s próprio check
+    (`badig.py:1784-1786`: `if self.stg.capitalise_all and
+    isinstance(self.tk.val, str) and self.tk.tok not in
+    self.des.c_lit_toks: self.tk.val = self.tk.uval`) - novo
+    `pass5CapitalizeAll` (pipeline.go), que roda o hook `Pass5` da
+    plataforma (via `runPass`, igual antes) e DEPOIS uppercasa todo
+    token cujo `Value` seja uma `string` (replicando o
+    `isinstance(..., str)` original - um `KindNumber` com `Value int`
+    nunca entra) e cujo `Kind` não esteja na lista nova
+    `Description.LiteralTokenKinds()` (contract.go). Rodar como um
+    passe separado sobre a SAÍDA do `runPass`, em vez de inline no
+    mesmo loop por token que o Python usa, é equivalente: um token
+    `Skip`ado nunca chega na saída dos dois jeitos, e um `Replace` no
+    original só pode devolver UM token (`self.tk = ctk`, nunca uma
+    lista) - aplicar o mesmo check a cada token que um `Replace` em Go
+    processa é estritamente mais completo, não um atalho.
+
+    **Achado - `LiteralTokenKinds()` por plataforma não é uma tradução
+    1:1 de `c_lit_toks`**: confirmado lendo `get_data_line`
+    (`badig_msx.py:376-406`), `C_LITDAT` no Python marca cada VALOR
+    separado por vírgula depois de um `DATA` (não a palavra `DATA` em
+    si, que é uma palavra reservada normal, capitalizada como
+    qualquer outra) - já o `KindData` deste port (lexer.go) é só a
+    palavra-chave `DATA` em si (os valores de `DATA` ainda não são
+    léxicos como seu próprio literal - gap pré-existente, documentado
+    em `parser.go`/`lexer.go`, fora de escopo aqui). Incluir
+    `KindData` na lista teria sido ao contrário do original (eximiria
+    a palavra `DATA` da capitalização, que o Python NUNCA faz) -
+    corrigido ANTES de virar um bug publicado, não depois. Cada
+    plataforma retorna só 2 `Kind`s (`core.KindString` +
+    `KindComment` próprio, que já junta `C_LITREM`/`C_LIBREM` num só
+    desde o Bloco 2): MSX, ZX81 (que subclassa `MSXDescription` no
+    próprio Python, `badig_zx81.py:134` - confirmado lendo a
+    hierarquia, não assumido) e ZX Spectrum (cujo próprio
+    `C_RAWBYT` é confirmado morto no original - referenciado em
+    `badig_zxspectrum.py:145`, nunca produzido por nenhuma regra do
+    próprio lexer, não replicado aqui).
+
+    **Achado empírico - o cabeçalho REM NÃO é exemptado no original**:
+    testando `CAPITALIZE_ALL` + `REM_HEADER` juntos, o cabeçalho de 2
+    linhas ("Converted by goBaDig 2026") TAMBÉM fica maiúsculo.
+    Confirmado lendo `insert_rem_header` (`badig.py:1289-1303`): o
+    texto do cabeçalho usa `Token(tok='C_LINREM', ...)` - um `tok`
+    DIFERENTE de `'C_LITREM'` (que está na lista `c_lit_toks`) - não é
+    um typo deste port, é assim no Python original também. Replicado
+    de propósito: o cabeçalho continua `KindSynthetic`
+    (pass4Numbering), que nunca entra em `LiteralTokenKinds()`.
+
+    `internal/config/compile_settings.go`: `Store.CompileSettings()`
+    ganha a resolução das 2 opções. CLI ganha `--strip-spaces`/
+    `--capitalize-all` (bare, mesmo padrão de `--translate-unicode`).
+
+    Testes novos: `internal/core/pipeline_test.go` (2, na plataforma
+    fake), `internal/platforms/msx/parser_test.go` (2, ponta a ponta
+    real - confirma que uma string/REM não é tocada mas um
+    identificador/palavra reservada é), `internal/config/
+    compile_settings_test.go`, `internal/cli/compile_overrides_test.go`
+    (parsing + 2 testes de ponta a ponta via `Run()`). `go build`/
+    `go vet`/`go test ./...` limpos no repositório inteiro.
 - [x] **Motor de "man" + comandos do BaDig + dicionário MSX completo +
   manual do ASMSX** (parcial, 2026-11-27, v1.48.0/v1.49.0/v1.50.0 -
   Fases 2, 3 e 4 do plano de 4 fases, ver Bloco 6): `goBaDig --man
