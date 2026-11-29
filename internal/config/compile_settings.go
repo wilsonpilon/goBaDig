@@ -85,14 +85,22 @@ func (s *Store) CompileSettings() (*core.CompileSettings, error) {
 }
 
 // ReportSettings resolves the persisted options.CategoryCore values
-// core.ReportSettings models - VARIABLE_REPORT/LINE_REPORT (Fase 3a of
-// Bloco 5; LEXER_REPORT/PARSER_REPORT follow in Fase 3b) plus the
-// shared PRINT_REPORTS_TO_CONSOLE toggle. LABEL_REPORT is NOT here -
-// it's a core.CompileSettings field instead (ver CompileSettings'
-// own doc comment on why), resolved by CompileSettings above once
-// Fase 3c lands.
+// core.ReportSettings models - LEXER_REPORT/PARSER_REPORT/
+// VARIABLE_REPORT/LINE_REPORT plus the shared
+// PRINT_REPORTS_TO_CONSOLE toggle (Bloco 5, Fases 3a/3b). LABEL_REPORT
+// is NOT here - it's a core.CompileSettings field instead (ver
+// CompileSettings' own doc comment on why), resolved by
+// CompileSettings above once Fase 3c lands.
 func (s *Store) ReportSettings() (*core.ReportSettings, error) {
 	if err := s.EnsureOptionDefaults(options.CategoryCore, options.Catalog()); err != nil {
+		return nil, err
+	}
+	lexer, err := s.getBoolOption(options.CategoryCore, "LEXER_REPORT")
+	if err != nil {
+		return nil, err
+	}
+	parser, err := s.getBoolOption(options.CategoryCore, "PARSER_REPORT")
+	if err != nil {
 		return nil, err
 	}
 	variable, err := s.getBoolOption(options.CategoryCore, "VARIABLE_REPORT")
@@ -108,6 +116,8 @@ func (s *Store) ReportSettings() (*core.ReportSettings, error) {
 		return nil, err
 	}
 	return &core.ReportSettings{
+		Lexer:          lexer,
+		Parser:         parser,
 		Variable:       variable,
 		Line:           line,
 		PrintToConsole: printToConsole,

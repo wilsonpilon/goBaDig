@@ -96,7 +96,7 @@ func TestReportSettingsDefaultsToAllFalse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReportSettings: %v", err)
 	}
-	if reports.Variable || reports.Line || reports.PrintToConsole {
+	if reports.Variable || reports.Line || reports.PrintToConsole || reports.Lexer || reports.Parser {
 		t.Fatalf("ReportSettings() = %+v, want the catalog defaults (all false)", reports)
 	}
 }
@@ -116,13 +116,19 @@ func TestReportSettingsReflectsAPersistedChange(t *testing.T) {
 	if err := store.SetOption(options.CategoryCore, "PRINT_REPORTS_TO_CONSOLE", "true"); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.SetOption(options.CategoryCore, "LEXER_REPORT", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "PARSER_REPORT", "true"); err != nil {
+		t.Fatal(err)
+	}
 
 	reports, err := store.ReportSettings()
 	if err != nil {
 		t.Fatalf("ReportSettings: %v", err)
 	}
-	if !reports.Variable || !reports.Line || !reports.PrintToConsole {
-		t.Fatalf("ReportSettings() = %+v, want all 3 true", reports)
+	if !reports.Variable || !reports.Line || !reports.PrintToConsole || !reports.Lexer || !reports.Parser {
+		t.Fatalf("ReportSettings() = %+v, want all 5 true", reports)
 	}
 }
 

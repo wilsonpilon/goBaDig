@@ -27,13 +27,17 @@ chegam de verdade na compilação. Desde a "v1.57.0", VARIABLE_REPORT/
 LINE_REPORT e o toggle PRINT_REPORTS_TO_CONSOLE também - gravam
 "<base>_variables.txt"/"<base>_lines.txt" junto do arquivo convertido
 (ou imprimem no console, com PRINT_REPORTS_TO_CONSOLE) - ver "man
-set". Só "goBaDig <arquivo>" (linha de comando direta, não o console)
-também aceita sobrescrever qualquer uma delas por uma única chamada,
-sem persistir: "--initial-line"/"--line-increment"/"--tab-size"/
+set". Desde a "v1.58.0", LEXER_REPORT/PARSER_REPORT também - gravam
+"<base>_lexer.txt"/"<base>_parser.txt" (dump bruto de cada token,
+pra depuração; também respeitam PRINT_REPORTS_TO_CONSOLE). Só
+"goBaDig <arquivo>" (linha de comando direta, não o console) também
+aceita sobrescrever qualquer uma delas por uma única chamada, sem
+persistir: "--initial-line"/"--line-increment"/"--tab-size"/
 "--rem-header"/"--no-rem-header"/"--translate-unicode"/
 "--convert-print"/"--strip-then-goto"/"--strip-spaces"/
 "--capitalize-all"/"--variable-report"/"--line-report"/
-"--print-reports-to-console" (ver "goBaDig --help").
+"--print-reports-to-console"/"--lexer-report"/"--parser-report"
+(ver "goBaDig --help").
 
 # execute
 

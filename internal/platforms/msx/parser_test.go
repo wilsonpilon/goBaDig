@@ -604,6 +604,34 @@ func TestEndToEndRunWithReportsWritesVariableAndLineReports(t *testing.T) {
 	}
 }
 
+// TestEndToEndRunWithReportsWritesLexerAndParserReports covers Bloco
+// 5, Fase 3b (OUTLINE.md): a real MSX compile with LEXER_REPORT/
+// PARSER_REPORT on writes both dumps.
+func TestEndToEndRunWithReportsWritesLexerAndParserReports(t *testing.T) {
+	ctx, platform := contextPlatform(t, "print 1")
+	base := filepath.Join(t.TempDir(), "programa")
+
+	if _, err := core.RunWithReports(ctx, platform, base, &core.ReportSettings{Lexer: true, Parser: true}); err != nil {
+		t.Fatalf("core.RunWithReports: %v", err)
+	}
+
+	lexerContent, err := os.ReadFile(base + "_lexer.txt")
+	if err != nil {
+		t.Fatalf("read lexer report: %v", err)
+	}
+	if !strings.Contains(strings.ToUpper(string(lexerContent)), "PRINT") {
+		t.Fatalf("lexer report = %q, want it to contain %q", lexerContent, "PRINT")
+	}
+
+	parserContent, err := os.ReadFile(base + "_parser.txt")
+	if err != nil {
+		t.Fatalf("read parser report: %v", err)
+	}
+	if !strings.Contains(strings.ToUpper(string(parserContent)), "PRINT") {
+		t.Fatalf("parser report = %q, want it to contain %q", parserContent, "PRINT")
+	}
+}
+
 func TestParseFailsUsingTildeOnAnAlreadyShortName(t *testing.T) {
 	_, err := core.Run(contextPlatform(t, "print ~ab"))
 	if err == nil {

@@ -19,6 +19,7 @@ type compileOverrides struct {
 	initialLine, lineIncrement, tabSize                     *int
 	remHeader, translateUnicode, stripSpaces, capitalizeAll *bool
 	variableReport, lineReport, printReportsToConsole       *bool
+	lexerReport, parserReport                               *bool
 	convertPrint, stripThenGoto                             *string
 }
 
@@ -64,6 +65,12 @@ func (o compileOverrides) applyTo(settings *core.CompileSettings, parser *msx.Pa
 	if o.printReportsToConsole != nil {
 		reports.PrintToConsole = *o.printReportsToConsole
 	}
+	if o.lexerReport != nil {
+		reports.Lexer = *o.lexerReport
+	}
+	if o.parserReport != nil {
+		reports.Parser = *o.parserReport
+	}
 }
 
 // compileOverrideValueFlags are every override flag that takes its
@@ -85,6 +92,7 @@ var compileOverrideBoolFlags = []string{
 	"--rem-header", "--no-rem-header", "--translate-unicode",
 	"--strip-spaces", "--capitalize-all",
 	"--variable-report", "--line-report", "--print-reports-to-console",
+	"--lexer-report", "--parser-report",
 }
 
 // stripCompileOverrideFlags removes every compileOverrideValueFlags
@@ -155,6 +163,14 @@ func parseCompileOverrides(args []string) (compileOverrides, error) {
 	if slices.Contains(args, "--print-reports-to-console") {
 		v := true
 		o.printReportsToConsole = &v
+	}
+	if slices.Contains(args, "--lexer-report") {
+		v := true
+		o.lexerReport = &v
+	}
+	if slices.Contains(args, "--parser-report") {
+		v := true
+		o.parserReport = &v
 	}
 
 	if raw, ok := stringFlagArg(args, "--convert-print"); ok {

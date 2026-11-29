@@ -122,6 +122,8 @@ os valores ja configurados via "set"/painel de configuracao
     --print-reports-to-console
                             imprime os relatorios no console em vez
                             de gravar em arquivo
+    --lexer-report          grava/imprime a saida bruta do lexer
+    --parser-report         grava/imprime a saida bruta do parser
 
 Passar um arquivo Dignified (<arquivo.dmx> pro MSX, <arquivo.dzx> pro
 ZX81, <arquivo.dzs> pro ZX Spectrum) direto, sem nenhuma opcao,

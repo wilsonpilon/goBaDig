@@ -10,15 +10,17 @@ import (
 // ReportSettings controls the diagnostic reports that run ALONGSIDE a
 // compile without changing the generated Classic code itself - unlike
 // LABEL_REPORT (a CompileSettings field: it changes Generate's own
-// rendered text, ver CompileSettings' own doc comment), these 2
-// (Fase 3a of Bloco 5; Lexer/Parser dumps follow in Fase 3b) each
-// become their own file (or print to console, PrintToConsole) next to
-// the main compiled output - mirrors badig.py's own var_report/
-// line_report settings plus the shared print_report toggle.
+// rendered text, ver CompileSettings' own doc comment), each of these
+// 4 (Bloco 5, Fases 3a/3b) becomes its own file (or prints to console,
+// PrintToConsole) next to the main compiled output - mirrors
+// badig.py's own lexer_report/parser_report/var_report/line_report
+// settings plus the shared print_report toggle.
 //
 // A nil *ReportSettings (passed to RunWithReports) means "no reports
 // at all", behaving exactly like plain Run.
 type ReportSettings struct {
+	Lexer    bool
+	Parser   bool
 	Variable bool
 	Line     bool
 
@@ -37,17 +39,32 @@ type ReportSettings struct {
 // VariableMap/LineReport are populated on the returned GenerateResult
 // UNCONDITIONALLY (ver Generate's own doc comment) - reports only
 // decides whether a REPORT FILE gets written from them, never whether
-// they get computed at all.
+// they get computed at all. Lexer/Parser, unlike those 2, dump the
+// INTERMEDIATE token streams themselves (badig.py's own lexer_report/
+// parser_report, taken right after Lex/Parse in dignified(),
+// badig.py:1964-1992) - this is the reason RunWithReports calls
+// Lex/Parse/Generate directly instead of plain Run, same as
+// OUTLINE.md's own roadmap note anticipated.
 func RunWithReports(ctx *CompileContext, platform Platform, basePath string, reports *ReportSettings) (GenerateResult, error) {
-	tokens, err := Lex(ctx, platform)
+	lexed, err := Lex(ctx, platform)
 	if err != nil {
 		return GenerateResult{}, err
 	}
-	tokens, err = Parse(ctx, tokens, platform)
+	if reports != nil && reports.Lexer {
+		if err := writeReport(basePath, "lexer", formatTokenReport(lexed), reports.PrintToConsole); err != nil {
+			return GenerateResult{}, err
+		}
+	}
+	parsed, err := Parse(ctx, lexed, platform)
 	if err != nil {
 		return GenerateResult{}, err
 	}
-	result, err := Generate(ctx, tokens, platform)
+	if reports != nil && reports.Parser {
+		if err := writeReport(basePath, "parser", formatTokenReport(parsed), reports.PrintToConsole); err != nil {
+			return GenerateResult{}, err
+		}
+	}
+	result, err := Generate(ctx, parsed, platform)
 	if err != nil {
 		return GenerateResult{}, err
 	}
@@ -66,6 +83,21 @@ func RunWithReports(ctx *CompileContext, platform Platform, basePath string, rep
 		}
 	}
 	return result, nil
+}
+
+// formatTokenReport mirrors the LEXER_REPORT/PARSER_REPORT line shape
+// in SPIRIT, not in byte-for-byte text (ver this file's own package
+// doc comment on why - nothing consumes these programmatically):
+// Token.__repr__ (badig.py:194-203) prints "{line:02} | {col:02} |
+// {tok} | {val}"; this prints "{line:02} | {col:02} | {kind} |
+// {value}" - the exact same 4 pieces of information (position, kind,
+// value), Go-shaped.
+func formatTokenReport(tokens []Token) []string {
+	lines := make([]string, len(tokens))
+	for i, tok := range tokens {
+		lines[i] = fmt.Sprintf("%02d | %02d | %s | %s", tok.Pos.Line, tok.Pos.Column, tok.Kind, tok.String())
+	}
+	return lines
 }
 
 // formatVariableReport mirrors the VARIABLE_REPORT line shape

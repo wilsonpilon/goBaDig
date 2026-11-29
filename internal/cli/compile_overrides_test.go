@@ -25,6 +25,8 @@ func TestParseCompileOverridesReadsEveryFlag(t *testing.T) {
 		"--variable-report",
 		"--line-report",
 		"--print-reports-to-console",
+		"--lexer-report",
+		"--parser-report",
 	}
 	o, err := parseCompileOverrides(args)
 	if err != nil {
@@ -66,6 +68,12 @@ func TestParseCompileOverridesReadsEveryFlag(t *testing.T) {
 	if o.printReportsToConsole == nil || *o.printReportsToConsole != true {
 		t.Fatalf("printReportsToConsole = %v, want true", o.printReportsToConsole)
 	}
+	if o.lexerReport == nil || *o.lexerReport != true {
+		t.Fatalf("lexerReport = %v, want true", o.lexerReport)
+	}
+	if o.parserReport == nil || *o.parserReport != true {
+		t.Fatalf("parserReport = %v, want true", o.parserReport)
+	}
 }
 
 func TestParseCompileOverridesLeavesEverythingNilWhenNoFlagIsPresent(t *testing.T) {
@@ -77,7 +85,8 @@ func TestParseCompileOverridesLeavesEverythingNilWhenNoFlagIsPresent(t *testing.
 		o.remHeader != nil || o.translateUnicode != nil ||
 		o.convertPrint != nil || o.stripThenGoto != nil ||
 		o.stripSpaces != nil || o.capitalizeAll != nil ||
-		o.variableReport != nil || o.lineReport != nil || o.printReportsToConsole != nil {
+		o.variableReport != nil || o.lineReport != nil || o.printReportsToConsole != nil ||
+		o.lexerReport != nil || o.parserReport != nil {
 		t.Fatalf("parseCompileOverrides(no flags) = %+v, want every field nil", o)
 	}
 }
@@ -168,6 +177,20 @@ func TestCompileOverridesApplyToSetsVariableLineAndPrintReports(t *testing.T) {
 	}
 }
 
+func TestCompileOverridesApplyToSetsLexerAndParserReports(t *testing.T) {
+	settings := &core.CompileSettings{LineStart: 10, LineStep: 10}
+	parser := msx.NewParser()
+	reports := &core.ReportSettings{}
+
+	lexerReport, parserReport := true, true
+	o := compileOverrides{lexerReport: &lexerReport, parserReport: &parserReport}
+	o.applyTo(settings, parser, reports)
+
+	if !reports.Lexer || !reports.Parser {
+		t.Fatalf("reports = %+v, want both Lexer and Parser true", reports)
+	}
+}
+
 // TestRunCompileHonorsAnInitialLineOverride confirms the --initial-
 // line flag reaches the actual generated listing end to end through
 // Run(), without persisting the override - runCompile opens the real
@@ -247,6 +270,36 @@ func TestRunCompileHonorsVariableAndLineReportOverrides(t *testing.T) {
 	}
 	if !strings.Contains(string(lineContent), "10 - 1") {
 		t.Fatalf("lines report = %q, want it to contain %q", lineContent, "10 - 1")
+	}
+}
+
+// TestRunCompileHonorsLexerAndParserReportOverrides mirrors
+// TestRunCompileHonorsVariableAndLineReportOverrides above, for the 2
+// reports Bloco 5, Fase 3b added.
+func TestRunCompileHonorsLexerAndParserReportOverrides(t *testing.T) {
+	dir := t.TempDir()
+	dmxPath := filepath.Join(dir, "programa.dmx")
+	if err := os.WriteFile(dmxPath, []byte("print 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	handled, code := Run([]string{"--no-rem-header", "--lexer-report", "--parser-report", dmxPath})
+	if !handled || code != 0 {
+		t.Fatalf("Run(--no-rem-header --lexer-report --parser-report %s): handled=%v code=%d, want true/0", dmxPath, handled, code)
+	}
+	lexerContent, err := os.ReadFile(filepath.Join(dir, "programa_lexer.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ToUpper(string(lexerContent)), "PRINT") {
+		t.Fatalf("lexer report = %q, want it to contain %q", lexerContent, "PRINT")
+	}
+	parserContent, err := os.ReadFile(filepath.Join(dir, "programa_parser.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ToUpper(string(parserContent)), "PRINT") {
+		t.Fatalf("parser report = %q, want it to contain %q", parserContent, "PRINT")
 	}
 }
 
