@@ -35,6 +35,23 @@ Três formas de uso: **CLI** (linha de comando, scriptável), **TUI**
 (terminal interativo, `tview`/`tcell`) e **GUI** (`Fyne`). Configuração,
 palavras-chave e opções ficam em **SQLite**.
 
+**Compatibilidade com o BADIG Python original** (auditoria de
+2026-11-28, CLI/TUI - ver `OUTLINE.md`, início da seção 7, para o
+detalhamento completo por plataforma): cerca de **75-85% do
+comportamento do projeto original já está portado e testado**. O que
+realmente muda o resultado de uma conversão - Lexer, as 5 passes do
+Parser, `DEFINE`/`FUNC`/`RET`/`DECLARE`/`KEEP`, rótulos/loop labels,
+numeração de linha, alocação de variáveis e a codificação de bytes de
+cada plataforma (`.bmx`/`.p`/`.tap`) - está essencialmente completo,
+validado byte a byte contra saída real do `badig.py`. O que falta é
+sobretudo depuração/relatórios (5 tipos, nenhum implementado ainda),
+alguns toggles cosméticos de saída (`STRIP_SPACES`/`CAPITALIZE_ALL`) e
+o sistema de "remtags" (configuração embutida no código-fonte, hoje
+substituído pelo catálogo SQLite + flags de CLI) - não falhas de
+fidelidade do dialeto em si. `DignifieR` (conversão reversa) e
+monitoramento de erro em tempo real no emulador continuam fora de
+escopo nas 3 plataformas.
+
 ## 2. Requisitos
 
 **(pendente de confirmação final — ver `OUTLINE.md` seção "Perguntas em

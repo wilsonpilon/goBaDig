@@ -5,11 +5,16 @@
 > superado quando necessário. Ver também `resume.txt` (não versionado) para
 > retomar o trabalho em outra máquina/IA com um resumo rápido do estado atual.
 
-Data da primeira análise: 2026-11-05. Última atualização: 2026-11-27
+Data da primeira análise: 2026-11-05. Última atualização: 2026-11-28
 (nota: este parágrafo de estado ficou desatualizado em várias rodadas
 recentes - ver `resume.txt`, seção MARCOs, para o estado real mais
 recente; a versão publicada mais recente é a v1.54.0, bloco NEW,
-feature compile-settings-wiring).
+feature compile-settings-wiring). **Ver "Estado de compatibilidade com
+o BADIG Python original", logo no início da seção 7, para uma
+auditoria completa de 2026-11-28 comparando o Go com o Python original
+(CLI/TUI, sem GUI) - resumo: ~75-85% do comportamento do BADIG
+original já está portado e testado; o que falta é sobretudo
+depuração/relatórios, remtags e DignifieR, não fidelidade do dialeto.**
 Estado: **v1.40.0 publicado** (GitHub Releases) — CLI/TUI/GUI com temas
 persistidos, TUI no visual retrô MS-DOS (ver Bloco 6), editor WibEdit
 integrado (`internal/editor`, menu Editor > Open, base do futuro
@@ -738,6 +743,90 @@ Legenda de peso: **B**=baixo, **M**=médio, **A**=alto.
 Prioridade: **1**=essencial ao MVP, **2**=importante mas adiável,
 **3**=opcional/tardio. Itens marcados `[x]` já foram concluídos; o motor
 de conversão e os módulos de plataforma seguem pendentes.
+
+### Estado de compatibilidade com o BADIG Python original (CLI/TUI - sem GUI)
+
+**Auditoria de 2026-11-28** (pedida pelo usuário antes de uma pausa):
+comparação linha a linha entre cada arquivo Python original
+(`badig/badig.py`/`badig_dignified.py`, `badig/msx/*`, `badig/zx81/*`,
+`badig/zxspectrum/*`) e o código Go correspondente, feita por 4
+agentes em paralelo (motor compartilhado + um por plataforma), com
+achados cruzados contra o restante deste documento. Duas discrepâncias
+encontradas (itens do Bloco 2 marcados `[ ]` que já estavam `[x]` na
+prática - `.DSK` automático e `Settings`/`Expose` MSX `-cp`/`-tg`)
+foram corrigidas nesta mesma rodada, ver os próprios itens no Bloco 2
+abaixo.
+
+**Estimativa geral: ~75-85% do comportamento do BADIG Python original
+está portado e testado**, variando por módulo (motor compartilhado
+~75-80%, MSX ~75-80%, ZX81 ~80-85%, ZX Spectrum ~75-80%). A parte que
+realmente importa pro resultado de uma conversão - Lexer, as 5 passes
+do Parser, alocação/renomeação de variáveis, `DEFINE`/`FUNC`/`RET`/
+`DECLARE`/`KEEP`, rótulos e loop labels, numeração de linha,
+`Tokenizer`/codificação de bytes, geração de `.p`/`.tap`/`.bmx` -
+está **essencialmente completa e testada byte a byte** contra saída
+real do `badig.py` (vetores de ouro em `docs/golden-vectors/`, além de
+testes end-to-end próprios). O que falta concentra-se em três
+conjuntos que não afetam uma compilação normal:
+
+1. **Cosmético/configuração de saída**: `STRIP_SPACES`/
+   `CAPITALIZE_ALL` (toggles do `Generate`, compartilhados entre as 3
+   plataformas), `VERBOSE_LEVEL`/log por nível (o motor Go usa
+   `error`/`core.Diagnostic` direto, sem níveis de verbosidade) - ver
+   Bloco 5, Fase 2 (roteiro, abaixo).
+2. **Depuração/relatórios**: os 5 tipos (`LABEL_REPORT`/`LINE_REPORT`/
+   `VARIABLE_REPORT`/`LEXER_REPORT`/`PARSER_REPORT` +
+   `PRINT_REPORTS_TO_CONSOLE`) - zero implementados ainda - ver Bloco
+   5, Fase 3 (roteiro).
+3. **Sistema de remtags + `Expose`/`Tools.Interface`**: o mecanismo
+   Python que deixa um ARQUIVO-FONTE declarar `##BB:tag=value` pra
+   sobrescrever configuração (`ARGUMENTS`/`EXPORT_FILE`/`HELP` e
+   remtags por ferramenta) e que cada plataforma componha seu próprio
+   parser de CLI "filho" (`parent_parsers`) - **zero implementado**,
+   substituído por um desenho diferente (catálogo SQLite +
+   `set`/`settings` + 8 flags de override no CLI, Bloco 5 Fase 1) que
+   cobre o mesmo PROPÓSITO de configuração em camadas, mas não a
+   sintaxe de remtag em si nem a composição dinâmica por ferramenta -
+   ver Bloco 5, Fase 4 (roteiro) se a composição dinâmica real ainda
+   fizer sentido depois disso.
+
+Também fora (não cosmético, mas deliberadamente fora de escopo até
+hoje, não pedido): **DignifieR** (conversão reversa Classic→Dignified)
+em nenhuma das 3 plataformas (`msxbader.py`/ZX81/`dignifier.py` -
+654 linhas só o do MSX); **monitoramento de execução em tempo real**
+no emulador (mapear erro pra linha Dignified de origem - via stdio no
+openMSX, via ZRCP no ZEsarUX); **snapshots Z80/SNA** (ZX Spectrum,
+dependência externa SkoolKit); **128K ZX Spectrum de ponta a ponta**
+(o `Tokenizer` já tem a lógica/dados prontos - `model128Tokens` etc. -
+mas `compile.go`/`run.go` ainda fixam `model="48"`, sem opção pra
+trocar); **`.lmx`** (lista de desmontagem do tokenizer MSX); e um
+punhado de itens menores por plataforma já listados nos próprios
+Blocos 2/3/4 abaixo (`remx`-como-diretiva no ZX81/Spectrum,
+`.81`/`.p81`, notação científica em números MSX, etc.). Nenhum desses
+é um gap de fidelidade do DIALETO - são ferramentas/recursos
+periféricos que o próprio `badig.py` trata como extensões separadas.
+
+**Extras que só existem no Go, sem equivalente Python** (não contam
+pra nem contra o percentual acima): todo o WibEdit (editor, destaque
+de sintaxe incl. `.asm` Z80/asMSX, autocomplete, sistema de
+`man`/ajuda, dicionário completo de BASIC do MSX), a integração com o
+compilador Z80 **ASMSX** e as 3 pontes Assembly→BASIC (`[INCBLOAD]`/
+`[INCDATA]`/`incfile`), o gerenciador de arquivos de dois painéis da
+TUI, seleção de emulador alternativo (fMSX/blueMSX+/ZEsarUX, nenhum
+dos dois últimos existe no Python), e o catálogo de opções em SQLite
+(substituindo o `.ini` por design, não por lacuna).
+
+**Paridade CLI × console × TUI** (GUI fora desta auditoria, a pedido):
+os três comandos reais de conversão (`compile`/`execute`/`incfile`)
+existem igualmente no CLI direto, no console (`--cli`) e, pelo
+gerenciador de arquivos, na TUI (`F2`/`F9`); `set`/`settings`/
+`dialect`/`theme`/`version` existem no CLI/console e têm equivalente
+na TUI via os 4 painéis de `Setup` + `Help > About`; `man`/`--man`
+tem equivalente na TUI via o menu `Manual` do WibEdit +
+`Shift+F1`. As 8 flags de override de uma chamada só (Bloco 5, Fase
+1, `--initial-line` etc.) existem só no CLI direto - não fazem
+sentido no console/TUI, que já editam a configuração persistida
+diretamente via `set`/painéis.
 
 ### Bloco 0 — Fundamentos do projeto Go
 
@@ -2610,8 +2699,17 @@ ainda não chamam nenhum desses comandos.
   zz_scratch_cgk173_test.go`, comparavam byte a byte contra referências
   reais do `badig.py`), marcados com `t.Skip` nesse ponto específico -
   a referência é de antes dessa mudança.
-- [ ] `Settings`/`Expose` MSX (`-cp`/`-tg`) — só fazem sentido quando o
-  `Parser` ler essas flags. — **B**, **2**
+- [x] `Settings`/`Expose` MSX (`-cp`/`-tg`) — **feito em 2026-11-28,
+  v1.54.0** (Bloco 5, Fase 1): `msx.Parser.ConvertPrint`/
+  `StripThenGoto` já liam o valor certo desde as Fases 2/3/5 do motor,
+  só nunca eram setados por ninguém; `internal/config`'s
+  `Store.MSXParserOptions()` + `internal/dialect`'s
+  `ResolveCompileInputs` + `internal/cli/compile_overrides.go` (flags
+  `--convert-print`/`--strip-then-goto`) ligam isso de verdade agora
+  - ver Bloco 5 abaixo. Item marcado retroativamente como stale nesta
+  rodada (achado auditando o projeto contra o Python original) - a
+  entrega já tinha acontecido, só este checklist não tinha sido
+  atualizado. — **B**, **2**
 - [ ] Portar DignifieR MSX como parser manual (sem lookahead de regex). — **A**, **2**
 - [ ] Integração openMSX: lançar processo + disco virtual, **sem**
   monitoramento de erro na v1 (adiar item de risco alto). — **M**, **1**
@@ -2632,12 +2730,13 @@ ainda não chamam nenhum desses comandos.
   ZEsarUX deliberadamente FORA (só emula MSX1, decisão do usuário —
   openMSX/fMSX/blueMSX+ cobrem MSX2/MSX2+ também).
 - [ ] Empacotamento `.CAS` (MSX, captura de fita nível BIOS). — **M**, **2**
-- [ ] Empacotamento `.DSK` automático no fluxo de conversão (MSX) —
-  a biblioteca de baixo nível (`internal/platforms/msx/dsk`:
-  `Create`/`AddFile`) já existe e está validada (ver Bloco 1, "Etapa
-  1" do gerenciador de arquivos, abaixo); falta só ligar isso ao
-  `Tools.Interface`/fluxo de conversão de verdade, quando ele
-  existir. — **B**, **2**
+- [x] Empacotamento `.DSK` automático no fluxo de conversão (MSX) —
+  **já estava feito** (`msx.BuildTestDisk`, `internal/platforms/msx/
+  run.go`, ligado a `internal/dialect.RunInEmulatorByExtension` desde
+  o próprio `--execute`/Bloco 5), este item do Bloco 2 só nunca tinha
+  sido marcado - achado auditando o projeto contra o Python original
+  nesta rodada (2026-11-28). Testes em `run_test.go`/`cli_test.go`/
+  `console_test.go`. — **B**, **2**
 
 ### Bloco 3 — Módulo ZX81
 
