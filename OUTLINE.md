@@ -776,12 +776,12 @@ conjuntos que não afetam uma compilação normal:
    plataformas) já ligados desde a `v1.56.0` (Bloco 5, Fase 2,
    2026-11-29 - ver nota abaixo, posterior a esta auditoria de
    2026-11-28).
-2. **Depuração/relatórios**: `VARIABLE_REPORT`/`LINE_REPORT` +
-   `PRINT_REPORTS_TO_CONSOLE` já ligados desde a `v1.57.0` (Bloco 5,
-   Fase 3a, 2026-11-29 - ver nota abaixo). Faltam `LABEL_REPORT`
-   (anotação inline na própria linha Classic, não um arquivo - Fase
-   3c) e `LEXER_REPORT`/`PARSER_REPORT` (dump bruto de token - Fase
-   3b) - ver Bloco 5, Fase 3 (roteiro).
+2. **Depuração/relatórios**: `VARIABLE_REPORT`/`LINE_REPORT`/
+   `LEXER_REPORT`/`PARSER_REPORT` + `PRINT_REPORTS_TO_CONSOLE` já
+   ligados desde a `v1.58.0` (Bloco 5, Fases 3a/3b, 2026-11-29 - ver
+   nota abaixo). Falta só `LABEL_REPORT` (anotação inline na própria
+   linha Classic, não um arquivo - Fase 3c) - ver Bloco 5, Fase 3
+   (roteiro).
 3. **Sistema de remtags + `Expose`/`Tools.Interface`**: o mecanismo
    Python que deixa um ARQUIVO-FONTE declarar `##BB:tag=value` pra
    sobrescrever configuração (`ARGUMENTS`/`EXPORT_FILE`/`HELP` e
@@ -3614,6 +3614,35 @@ ainda não chamam nenhum desses comandos.
     `internal/cli/compile_overrides_test.go` (parsing + `applyTo` +
     1 teste de ponta a ponta via `Run()`). `go build`/`go vet`/
     `go test ./...` limpos no repositório inteiro.
+
+  - [x] **Fase 3b - `LEXER_REPORT`/`PARSER_REPORT`** (2026-11-29,
+    v1.58.0), segunda de 3 sub-rodadas da Fase 3 (plano já aprovado
+    na Fase 3a - só a 3c, `LABEL_REPORT`, falta). Dump bruto do
+    stream de tokens logo depois do `Lex`/`Parse`, respectivamente
+    (`badig.py:1964-1992`) - o motivo de `RunWithReports` chamar
+    `Lex`/`Parse`/`Generate` direto em vez de `core.Run`, como o
+    roteiro já previa.
+
+    `core.ReportSettings` ganha `Lexer`/`Parser bool`. Novo
+    `formatTokenReport([]Token) []string` (`internal/core/report.go`)
+    - DELIBERADAMENTE não é o `repr()` do Python byte a byte
+      (`"{lin:02} | {col:02} | {tok} | {val}"`, `badig.py:194-203`),
+      mas carrega a MESMA informação (posição/kind/valor), já que
+      nada consome esses arquivos programaticamente - mesma decisão
+      documentada na Fase 3a pra `VARIABLE_REPORT`/`LINE_REPORT`.
+
+    `internal/config`: `Store.ReportSettings()` ganha a resolução de
+    `LEXER_REPORT`/`PARSER_REPORT`. CLI ganha `--lexer-report`/
+    `--parser-report` (bare, mesmo padrão dos outros 3 overrides de
+    relatório).
+
+    Testes novos: `internal/core/report_test.go` (`formatTokenReport`
+    + `RunWithReports` gravando os 2 arquivos novos),
+    `internal/platforms/msx/parser_test.go` (1, ponta a ponta real),
+    `internal/config/compile_settings_test.go` (estendido pros 2
+    campos novos), `internal/cli/compile_overrides_test.go` (parsing
+    + `applyTo` + 1 teste de ponta a ponta via `Run()`). `go build`/
+    `go vet`/`go test ./...` limpos no repositório inteiro.
 - [x] **Motor de "man" + comandos do BaDig + dicionário MSX completo +
   manual do ASMSX** (parcial, 2026-11-27, v1.48.0/v1.49.0/v1.50.0 -
   Fases 2, 3 e 4 do plano de 4 fases, ver Bloco 6): `goBaDig --man
