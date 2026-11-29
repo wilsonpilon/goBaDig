@@ -769,13 +769,13 @@ real do `badig.py` (vetores de ouro em `docs/golden-vectors/`, além de
 testes end-to-end próprios). O que falta concentra-se em três
 conjuntos que não afetam uma compilação normal:
 
-1. **Cosmético/configuração de saída**: `VERBOSE_LEVEL`/log por nível
-   (o motor Go usa `error`/`core.Diagnostic` direto, sem níveis de
-   verbosidade) - ver Bloco 5, Fase 4 (roteiro, abaixo). `STRIP_SPACES`/
+1. **Cosmético/configuração de saída**: `STRIP_SPACES`/
    `CAPITALIZE_ALL` (toggles do `Generate`, compartilhados entre as 3
-   plataformas) já ligados desde a `v1.56.0` (Bloco 5, Fase 2,
-   2026-11-29 - ver nota abaixo, posterior a esta auditoria de
-   2026-11-28).
+   plataformas) ligados desde a `v1.56.0` (Bloco 5, Fase 2,
+   2026-11-29); `VERBOSE_LEVEL` (log por nível - cascata de progresso
+   nível 3-5 + os 5 avisos do `DECLARE`, nível 2) ligado desde a
+   `v1.60.0` (Bloco 5, Fase 4, 2026-11-29 - ver nota abaixo) - item
+   **fechado**.
 2. **Depuração/relatórios**: os 5 tipos (`LABEL_REPORT`/`LINE_REPORT`/
    `VARIABLE_REPORT`/`LEXER_REPORT`/`PARSER_REPORT`) + o toggle
    `PRINT_REPORTS_TO_CONSOLE` já ligados desde a `v1.59.0` (Bloco 5,
@@ -786,11 +786,12 @@ conjuntos que não afetam uma compilação normal:
    remtags por ferramenta) e que cada plataforma componha seu próprio
    parser de CLI "filho" (`parent_parsers`) - **zero implementado**,
    substituído por um desenho diferente (catálogo SQLite +
-   `set`/`settings` + 8 flags de override no CLI, Bloco 5 Fase 1) que
+   `set`/`settings` + flags de override no CLI, Bloco 5 Fases 1-4) que
    cobre o mesmo PROPÓSITO de configuração em camadas, mas não a
    sintaxe de remtag em si nem a composição dinâmica por ferramenta -
-   ver Bloco 5, Fase 4 (roteiro) se a composição dinâmica real ainda
-   fizer sentido depois disso.
+   sem fase do roteiro agendada pra isso ainda (o Bloco 5 original
+   terminou nas Fases 1-4; uma composição dinâmica de verdade só faz
+   sentido se for pedida separadamente).
 
 Também fora (não cosmético, mas deliberadamente fora de escopo até
 hoje, não pedido): **DignifieR** (conversão reversa Classic→Dignified)
@@ -3360,9 +3361,19 @@ ainda não chamam nenhum desses comandos.
   padrão sem argumentos. Código em `internal/cli`, `internal/about`,
   `internal/version`. — 2026-11-05. **Atualizado na 1.1.4** com `--cli`
   (console interativo, ver item abaixo).
-- [ ] Parser de argumentos real (flags core + flags por módulo
+- [x] Parser de argumentos real (flags core + flags por módulo
   compostas, equivalente aos `parent_parsers`), substituindo o
-  dispatch simples do stub. — **M**, **1**
+  dispatch simples do stub. — **M**, **1**. **Fechado em 2026-11-29**
+  (Fases 1-4 abaixo, `v1.54.0`-`v1.60.0`): toda opção do catálogo que
+  faz sentido numa compilação real (config comum/MSX, os 5
+  relatórios, `VERBOSE_LEVEL`) chega de verdade no CLI/console/TUI,
+  com override de uma chamada só pro CLI direto. Ressalva: as flags
+  continuam declaradas à mão por plataforma (`internal/cli/
+  compile_overrides.go`), não derivadas automaticamente do catálogo -
+  o equivalente real aos `parent_parsers` (composição dinâmica por
+  módulo) nunca foi pedido como seu próprio item, fica documentado
+  como extensão possível, não um gap de funcionalidade (todo valor do
+  catálogo já é alcançável).
 
   - [x] **Fase 1 - o catálogo de opções chega de verdade na
     compilação** (2026-11-28, v1.54.0), pedida pelo usuário como
@@ -3704,6 +3715,96 @@ ainda não chamam nenhum desses comandos.
     1 teste de ponta a ponta via `Run()`, usando `goto`/label real).
     `go build`/`go vet`/`go test ./...` limpos no repositório
     inteiro.
+
+  - [x] **Fase 4 - `VERBOSE_LEVEL`** (2026-11-29, v1.60.0) - **fecha o
+    Bloco 5 por completo**. Lido `badig/support/helper.py` (`Infolog`,
+    classe inteira) e `badig.py:1905-2039` (`dignified()`, onde a
+    cascata de progresso de verdade dispara) linha a linha. Usuário
+    perguntado o escopo (`AskUserQuestion`): só os avisos nível 1-2,
+    ou avisos + a cascata completa de progresso (níveis 3-5) - a
+    última foi escolhida, mesmo sendo um recurso NOVO no motor Go
+    (não existia nenhum sistema de log por nível antes), não só uma
+    ligação de campo como as fases anteriores.
+
+    **Achado - nível 1 (erro) não precisa de nada novo**: já é
+    exatamente todo `Diagnostic{Severity: SeverityError}` hoje -
+    sempre devolvido como `error` Go, sempre com texto+ponteiro via
+    `Diagnostic.Error()`. O "nível 0 silencioso mesmo em erro fatal"
+    do Python (sai sem imprimir nada) não foi replicado - quem decide
+    imprimir um erro fatal é sempre o CALLER (CLI já imprime `err`
+    sempre), não este motor.
+
+    **Achado - nível 2 (aviso) nunca tinha sido conectado a nada
+    real**: são exatamente os 5 avisos do `DECLARE` (`v1.55.0`,
+    "audit-gaps-closed") - `ctx.Diagnostics.Report(...)` sempre
+    existiu, mas nenhuma das 3 interfaces jamais setou
+    `ctx.Diagnostics` com um sink de verdade, então esses avisos
+    sempre foram descartados silenciosamente até agora.
+
+    **Achado - o catálogo (`internal/options/options.go`) já tinha
+    `VERBOSE_LEVEL` com `Max: 4`, errado**: o Python vai até nível 5
+    (`5+=itens` - as mensagens de timing de Lex/Parse/Generate) -
+    `Max` cortava exatamente o nível mais detalhado. Corrigido pra
+    `Max: 5` como parte desta fase (teste
+    `TestValidateIntRespectsMinAndMax` ajustado - `"5"` agora é
+    válido, `"6"` é o novo valor fora do range).
+
+    Novo `internal/core/log.go`: `core.Logger` (`Level int`, `Writer
+    io.Writer`, nil-safe em todo método - mesma convenção de
+    `*CompileSettings`/`*ReportSettings` nilable) - `Log(level int,
+    format, args...)` pros níveis 3-5 (bullet + texto bruto, mesmo
+    array `bullets` do Python, índice 5 reaproveitado acima dele);
+    `Report(Diagnostic)` implementa `DiagnosticSink` pro nível 2
+    (bullet + `"(lin,col): "` + mensagem - SEM o ponteiro `^`, que é
+    exclusivo do nível 1 fatal no original).
+
+    `core.ReportSettings` ganha `VerboseLevel int` (não
+    `CompileSettings` - mesma categoria de `PrintToConsole`: é sobre
+    COMO reportar, não sobre o texto Classic gerado). `RunWithReports`
+    constrói um `Logger` a partir dele, seta `ctx.Diagnostics` SÓ se
+    ainda estiver `nil` (nunca sobrescreve um sink que um caller já
+    tenha configurado de propósito), e loga os 3 passos nível 5 com
+    timing real (`time.Now()`/`time.Since`, mesmo `%.4f` do Python) em
+    volta de `Lex`/`Parse`/`Generate`. `writeReport` ganha o log nível
+    4 `"{arquivo} saved."` (só no branch que GRAVA arquivo, nunca no
+    `PrintToConsole` - mesma regra do `report_output` original).
+
+    `internal/platforms/msx|zx81|zxspectrum/compile.go`: `CompileFile`
+    ganha os logs nível 3/4 que ficam FORA de `RunWithReports`
+    (`"Basic Dignified: {plataforma}"`/`"Converting: {arquivo}"` antes
+    de carregar, `"Loading file: ..."`/`"Saving file: ..."`) -
+    constrói seu PRÓPRIO `core.NewLogger` com o mesmo nível resolvido
+    de `reports.VerboseLevel`; como `Logger` não guarda nenhum estado
+    cross-call, 2 instâncias no mesmo nível se comportam de forma
+    idêntica, sem precisar ser o mesmo ponteiro.
+
+    `internal/config`: `Store.ReportSettings()` ganha a resolução de
+    `VERBOSE_LEVEL`. CLI ganha `--verbose-level <n>` (valor inteiro,
+    mesmo padrão de `--initial-line` - sem validação de range
+    própria, igual todo outro override numérico já existente).
+
+    **Mudança de comportamento visível, documentada, não escondida**:
+    o default de fábrica do catálogo é `3` (igual ao Python) - uma vez
+    que as 3 interfaces já resolviam `ReportSettings` da store
+    persistida desde a Fase 3a, TODA compilação passa a imprimir 2
+    linhas de progresso ("Basic Dignified: ..."/"Converting: ...") que
+    antes não apareciam, sem precisar de nenhuma flag nova - fiel ao
+    comportamento real do Python, mas uma mudança visível na saída
+    hoje silenciosa do CLI/console/TUI.
+
+    Testes novos: `internal/core/log_test.go` (bullets/níveis,
+    `Report` só reage a `SeverityWarning`, nil-safety de `Log`/
+    `Report`), `internal/core/report_test.go` (progresso nível 5
+    aparece só com `VerboseLevel` alto o suficiente; silêncio total no
+    default `0`; `Logger` instalado como `ctx.Diagnostics` só quando
+    ainda não configurado; `"saved."` só no branch de arquivo),
+    `internal/platforms/msx/parser_test.go` (1, ponta a ponta real via
+    `CompileFile`, capturando `os.Stdout`), `internal/options/
+    options_test.go` (`Max` corrigido), `internal/config/
+    compile_settings_test.go` (2), `internal/cli/
+    compile_overrides_test.go` (parsing + `applyTo` + 1 teste de ponta
+    a ponta via `Run()`). `go build`/`go vet`/`go test ./...` limpos
+    no repositório inteiro.
 - [x] **Motor de "man" + comandos do BaDig + dicionário MSX completo +
   manual do ASMSX** (parcial, 2026-11-27, v1.48.0/v1.49.0/v1.50.0 -
   Fases 2, 3 e 4 do plano de 4 fases, ver Bloco 6): `goBaDig --man
