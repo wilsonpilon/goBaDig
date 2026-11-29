@@ -8,8 +8,8 @@
 Data da primeira análise: 2026-11-05. Última atualização: 2026-11-27
 (nota: este parágrafo de estado ficou desatualizado em várias rodadas
 recentes - ver `resume.txt`, seção MARCOs, para o estado real mais
-recente; a versão publicada mais recente é a v1.53.0, bloco NEW,
-feature asm-bridge-formats).
+recente; a versão publicada mais recente é a v1.54.0, bloco NEW,
+feature compile-settings-wiring).
 Estado: **v1.40.0 publicado** (GitHub Releases) — CLI/TUI/GUI com temas
 persistidos, TUI no visual retrô MS-DOS (ver Bloco 6), editor WibEdit
 integrado (`internal/editor`, menu Editor > Open, base do futuro
@@ -3226,6 +3226,96 @@ ainda não chamam nenhum desses comandos.
 - [ ] Parser de argumentos real (flags core + flags por módulo
   compostas, equivalente aos `parent_parsers`), substituindo o
   dispatch simples do stub. — **M**, **1**
+
+  - [x] **Fase 1 - o catálogo de opções chega de verdade na
+    compilação** (2026-11-28, v1.54.0), pedida pelo usuário como
+    início deste item: investigação (lendo `badig/badig.py`/
+    `badig/support/badig_settings.py` e o estado real do Go)
+    encontrou que `internal/options` (catálogo SQLite, Bloco 1) já
+    tinha quase toda flag do `argparse` original, mas **nenhuma
+    opção era lida na hora de compilar, em lugar nenhum do
+    projeto** - `dialect.CompileByExtension` sempre chamava
+    `msx.CompileFile(path, nil)`, e o próprio código admitia isso
+    ("every caller so far... passes nil"). O usuário escolheu o
+    escopo maior (implementar de verdade todas as opções `core` no
+    motor, não só ligar as 4 já modeladas) - mapeamento completo de
+    cada opção (o que já existia vs. o que faltava) ficou registrado
+    no plano de execução (`AskUserQuestion`/`EnterPlanMode`), e a
+    entrega ficou em fases, só a 1 feita nesta rodada.
+
+    Ligados nesta fase: `INITIAL_LINE`/`LINE_INCREMENT`/`TAB_SIZE`/
+    `REM_HEADER` (comuns, já modeladas em `core.CompileSettings` -
+    só faltava resolver do store em vez de `nil`) e
+    `TRANSLATE_UNICODE`/`CONVERT_PRINT`/`STRIP_THEN_GOTO` (achado
+    nesta investigação: já totalmente implementadas em
+    `msx.Parser.Translate/ConvertPrint/StripThenGoto`
+    desde as Fases 2/3/5 do motor MSX, mas NUNCA setadas por
+    ninguém - o `Parser` sempre nascia com `NewParser()` puro).
+
+    Novo `internal/config/compile_settings.go`:
+    `Store.CompileSettings()` (resolve as 4 comuns num
+    `*core.CompileSettings` pronto) e `Store.MSXParserOptions()`
+    (resolve as 3 do MSX, TRADUZINDO os valores de enum legíveis do
+    catálogo - "TO_QUESTION_MARK"/"GOTO" - pros códigos internos
+    curtos que o `Parser` já esperava - "?"/"G" - já que o catálogo e
+    o motor usam vocabulários diferentes pra mesma coisa). Vive em
+    `internal/config` (não em `internal/options`, que já é importado
+    por `config` - colocar o resolver lá criaria ciclo de import).
+
+    `msx.CompileFile` ganha um terceiro parâmetro, `*Parser` (nil =
+    `NewParser()` puro, idêntico a antes - mesmo padrão nil-tolerante
+    que `settings` já tinha). Novo `dialect.ResolveCompileInputs
+    (store)` é o ÚNICO lugar que lê o store e monta o par
+    `(settings, msxParser)` - `internal/dialect` continua sem
+    depender de `internal/config` no SEU dispatch
+    (`CompileByExtension`), só ganhou essa função auxiliar; resolver
+    valores é trabalho de quem chama, despachar por extensão é dela.
+    CLI (`runCompile`)/console (`executeCompile`)/gerenciador de
+    arquivos da TUI (`compileSelected`) - os 3 call sites reais -
+    passam a chamar isso em vez de `nil`.
+
+    `goBaDig <arquivo>` (CLI direto, não o console) ganha 8 flags
+    novas pra sobrescrever qualquer uma dessas 7 opções numa única
+    chamada, sem persistir: `--initial-line`/`--line-increment`/
+    `--tab-size`/`--rem-header`/`--no-rem-header`/
+    `--translate-unicode`/`--convert-print`/`--strip-then-goto`
+    (`internal/cli/compile_overrides.go`, novo `compileOverrides`
+    struct com campos `*int`/`*bool`/`*string` - nil = "mantém o que
+    o store já tinha"). Nomes em kebab-case espelhando a KEY do
+    catálogo, não as abreviações de 2-3 letras do Python original
+    (`-ls`/`-rh`/`-ca`) - decisão por precedência: toda flag já
+    existente no Go (`--execute`/`--emulator`/`--incfile`/`--man`) é
+    uma palavra descritiva, nunca abreviada. Mesmo padrão de
+    extração+remoção que `--emulator`/`emulatorArg`/
+    `stripEmulatorFlag` já usava, generalizado pra várias flags
+    (`parseCompileOverrides`/`stripCompileOverrideFlags`), senão
+    "goBaDig --initial-line 100 prog.dmx" confundiria "100" com um
+    segundo arquivo posicional.
+
+    **Fora de escopo, roteiro documentado** (Fases 2-4, não feitas
+    nesta rodada): `STRIP_SPACES`/`CAPITALIZE_ALL` (toggles de
+    `Generate`, compartilhados entre as 3 plataformas - Python faz
+    isso no FIM do Pass 5 compartilhado, `badig.py:1784-1786`, não no
+    Parser de cada plataforma); os 5 tipos de relatório
+    (`LABEL_REPORT`/`LINE_REPORT`/`VARIABLE_REPORT`/`LEXER_REPORT`/
+    `PARSER_REPORT` + `PRINT_REPORTS_TO_CONSOLE`) - `VARIABLE_REPORT`
+    é "quase de graça" (a tabela nome-longo→alias já existe em
+    `ctx.Symbols.Declares`), os outros 4 exigem nova coleta de dados
+    em `pass4Numbering` e `CompileFile` chamando `core.Lex`/
+    `core.Parse`/`core.Generate` direto em vez de `core.Run` pra
+    capturar os intermediários; `VERBOSE_LEVEL` (não há sistema de
+    log por nível no motor Go ainda); e um parser de flags
+    "composto" de verdade por plataforma (hoje são 8 flags
+    declaradas à mão, não derivadas automaticamente do catálogo -
+    equivalente real aos `parent_parsers` do Python).
+
+    Testes novos: `internal/config/compile_settings_test.go`,
+    `internal/dialect/dialect_test.go` (incluindo um teste de ponta a
+    ponta confirmando que `INITIAL_LINE` persistido chega na listagem
+    gerada), `internal/cli/compile_overrides_test.go` (parsing,
+    nenhuma flag não altera nada, valores inválidos, e um teste de
+    ponta a ponta via `Run()`). `go build`/`go vet`/`go test ./...`
+    limpos no repositório inteiro.
 - [x] **Motor de "man" + comandos do BaDig + dicionário MSX completo +
   manual do ASMSX** (parcial, 2026-11-27, v1.48.0/v1.49.0/v1.50.0 -
   Fases 2, 3 e 4 do plano de 4 fases, ver Bloco 6): `goBaDig --man
