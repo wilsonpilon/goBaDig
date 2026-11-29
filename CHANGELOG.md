@@ -35,6 +35,23 @@ exata do pacote.
 
 ---
 
+## [1.58.0] — 2026-11-29 — bloco **NEW**, feature **lexer-parser-reports** (build 0)
+
+Bloco 5, Fase 3b (`OUTLINE.md`) - segunda de 3 sub-rodadas dos "5
+relatórios" do BADIG original: `LEXER_REPORT` e `PARSER_REPORT` (dump
+bruto de cada token logo depois do Lex/Parse, respectivamente) agora
+chegam de verdade numa compilação, nas 3 plataformas, gravando
+`<base>_lexer.txt`/`<base>_parser.txt` (ou imprimindo no console, com
+o `PRINT_REPORTS_TO_CONSOLE` da Fase 3a). Formato de cada linha
+carrega a mesma informação do `repr()` original (posição/kind/valor),
+mas não é byte-a-byte idêntico - nada consome esses arquivos
+programaticamente. `goBaDig <arquivo>` (CLI direto) ganha
+`--lexer-report`/`--parser-report`. Falta só `LABEL_REPORT` (Fase 3c,
+uma anotação inline na própria linha Classic gerada, não um arquivo
+separado). Ver `docs/releases/v1.58.0.md`.
+
+---
+
 ## [1.57.0] — 2026-11-29 — bloco **NEW**, feature **variable-line-reports** (build 0)
 
 Bloco 5, Fase 3a (`OUTLINE.md`) - primeira de 3 sub-rodadas dos "5
