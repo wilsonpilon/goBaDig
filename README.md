@@ -4,43 +4,28 @@
 **MSX**, **ZX81** e **ZX Spectrum**, com CLI, TUI e GUI, e um VSIX único
 para VSCode cobrindo os três dialetos.
 
-> Status: **v1.46.0**. CLI/TUI/GUI funcionais (`--help`, `--man`,
-> console interativo com temas, menu suspenso estilo DOS na TUI,
-> editor de texto completo integrado — WibEdit, com **destaque de
-> sintaxe** pros três dialetos — e um **gerenciador de arquivos de
-> dois painéis** com projetos), e o **ciclo MSX
-> completo já funciona pelo CLI**: `goBaDig <arquivo.dmx>` (ou
-> `compile <arquivo.dmx>` no console `--cli`) lê um programa MSX
-> Basic Dignified real (macros `DEFINE`, funções `FUNC`/`RET`, alias
-> manual de variável `DECLARE`, compilação condicional `KEEP`,
-> `INCLUDE`, comentários, fusão de linha, cabeçalho REM automático,
-> expansão de TAB, atalho `_CALL` do MSX) e gera `.amx` (listagem
-> Classic numerada) e `.bmx` (binário tokenizado) — **validado 100%
-> de ponta a ponta, byte a byte nos dois arquivos, contra um programa
-> MSX real completo (891 linhas) convertido pelo `badig.py` original
-> rodando em Python, sem nenhuma diferença restante** —, e `goBaDig
-> --execute <arquivo.dmx>` (ou `execute <arquivo.dmx>`) compila,
-> empacota o resultado num disco `.dsk` de teste e abre no openMSX de
-> verdade, pra testar na hora. A GUI ainda não chama nenhum desses
-> comandos; a TUI já chama, pelo gerenciador de arquivos (`File > File
-> Manager`, `F2` compila/`F3` cria arquivo/`F9` executa, `Ctrl+N`/
-> `Ctrl+P` cria/lista projetos). O módulo **ZX81** chegou no mesmo
-> ponto que o MSX:
-> `goBaDig programa.dzx`/`goBaDig --execute programa.dzx` já
-> funcionam de verdade, abrindo no EightyOne (confirmado com um
-> processo real rodando nesta máquina) — ciclo ZX81 completo via
-> CLI. O módulo **ZX Spectrum** chegou no mesmo ponto que MSX e ZX81:
-> `goBaDig programa.dzs`/`goBaDig --execute programa.dzs` já
-> funcionam de verdade, abrindo no EightyOne — **ciclo ZX Spectrum
-> completo via CLI**, roteiro do Bloco 4 fechado (Etapas 1-5). E
-> agora as três plataformas também aceitam um **emulador
-> alternativo**: `--emulator <nome>` (CLI) ou `execute <arquivo>
-> [emulador]` (console) — MSX ganha `fmsx`/`bluemsx+`, ZX81 e ZX
-> Spectrum ganham `zesarux`, todos confirmados abrindo de verdade
-> nesta máquina. Ver [`OUTLINE.md`](OUTLINE.md) para o
-> plano completo e o estado real de cada bloco de trabalho, e
-> [`resume.txt`](resume.txt) (local, não versionado) para retomar o
-> trabalho de uma sessão para outra.
+> Status: **v1.60.0**. Ciclo completo **editar→compilar→testar num
+> emulador real** funciona via CLI/console/TUI nas **3 plataformas**
+> (MSX/ZX81/ZX Spectrum): `goBaDig <arquivo.dmx|.dzx|.dzs>` compila
+> (gera a listagem Classic numerada + o binário/fita tokenizado) e
+> `goBaDig --execute <arquivo>` compila e abre num emulador real
+> (openMSX/fMSX/blueMSX+ no MSX; EightyOne/ZEsarUX no ZX81/ZX
+> Spectrum, via `--emulator <nome>`) — validado byte a byte contra o
+> `badig.py` original. **Bloco 5 (CLI) fechado por completo**: toda
+> opção de configuração (comum + por plataforma, os 5 relatórios de
+> depuração, nível de verbosidade) chega de verdade na compilação,
+> com override de uma chamada só (`goBaDig --<opção> <arquivo>`) ou
+> persistida (`set`/`settings` no console/CLI, painéis `Setup` na
+> TUI). A **TUI** tem um editor de texto completo integrado — WibEdit,
+> com destaque de sintaxe pros três dialetos + Z80/asMSX, manual
+> embutido (`Shift+F1`) — e um **gerenciador de arquivos de dois
+> painéis** como centro de controle (compila/executa/cria/move
+> arquivos e projetos). A **GUI** ainda não chama nenhum desses
+> comandos (só abre/fecha). Ver [`OUTLINE.md`](OUTLINE.md) — seção
+> "Estado atual" no topo — para o estado real de cada bloco de
+> trabalho (é a fonte de verdade que sobrevive a uma máquina nova;
+> [`resume.txt`](resume.txt) é local e não versionado, só existe nesta
+> máquina).
 
 ## O que é
 

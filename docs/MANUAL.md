@@ -43,13 +43,16 @@ realmente muda o resultado de uma conversão - Lexer, as 5 passes do
 Parser, `DEFINE`/`FUNC`/`RET`/`DECLARE`/`KEEP`, rótulos/loop labels,
 numeração de linha, alocação de variáveis e a codificação de bytes de
 cada plataforma (`.bmx`/`.p`/`.tap`) - está essencialmente completo,
-validado byte a byte contra saída real do `badig.py`. O que falta é
-sobretudo depuração/relatórios (5 tipos, nenhum implementado ainda) e
-o sistema de "remtags" (configuração embutida no código-fonte, hoje
-substituído pelo catálogo SQLite + flags de CLI) - não falhas de
-fidelidade do dialeto em si. `DignifieR` (conversão reversa) e
-monitoramento de erro em tempo real no emulador continuam fora de
-escopo nas 3 plataformas.
+validado byte a byte contra saída real do `badig.py`. Desde então
+(Bloco 5, Fases 2-4, `v1.56.0`-`v1.60.0`, 2026-11-29), `STRIP_SPACES`/
+`CAPITALIZE_ALL`, os 5 relatórios de depuração (`LABEL_REPORT`/
+`LINE_REPORT`/`VARIABLE_REPORT`/`LEXER_REPORT`/`PARSER_REPORT`) e
+`VERBOSE_LEVEL` também chegam de verdade na compilação - ver seção 6
+abaixo. O que falta de verdade hoje é o sistema de "remtags"
+(configuração embutida no código-fonte, substituído por design pelo
+catálogo SQLite + flags de CLI) - não falha de fidelidade do dialeto
+em si. `DignifieR` (conversão reversa) e monitoramento de erro em
+tempo real no emulador continuam fora de escopo nas 3 plataformas.
 
 ## 2. Requisitos
 

@@ -2,20 +2,65 @@
 
 > Documento vivo. Atualizar sempre que uma decisão for tomada, uma tarefa for
 > concluída ou escopo mudar. Não apagar histórico de decisões — marcar como
-> superado quando necessário. Ver também `resume.txt` (não versionado) para
-> retomar o trabalho em outra máquina/IA com um resumo rápido do estado atual.
+> superado quando necessário.
+>
+> **Retomando numa máquina nova, ou com outra IA, sem histórico de
+> conversa**: `resume.txt` existe localmente nesta máquina mas **NÃO é
+> versionado** (`.gitignore`) — um `git clone` fresco NÃO o traz. Este
+> documento (`OUTLINE.md`) e o `CHANGELOG.md` são a fonte de verdade
+> que SOBREVIVE a uma máquina nova: o parágrafo "Estado atual" abaixo
+> é mantido atualizado a cada release (ver `CLAUDE.md`, seção "Release
+> at every finished step/block") — leia-o primeiro, depois confira o
+> `CHANGELOG.md` (entrada mais recente no topo) pra qualquer detalhe
+> que precise de mais contexto, e os checkboxes `[x]`/`[ ]` de cada
+> Bloco na seção 7 pra granularidade por item. Se `resume.txt` existir
+> (mesma máquina, sessão anterior), ele tem a narrativa cronológica
+> completa — útil, mas não necessário pra continuar.
 
-Data da primeira análise: 2026-11-05. Última atualização: 2026-11-28
-(nota: este parágrafo de estado ficou desatualizado em várias rodadas
-recentes - ver `resume.txt`, seção MARCOs, para o estado real mais
-recente; a versão publicada mais recente é a v1.54.0, bloco NEW,
-feature compile-settings-wiring). **Ver "Estado de compatibilidade com
-o BADIG Python original", logo no início da seção 7, para uma
-auditoria completa de 2026-11-28 comparando o Go com o Python original
-(CLI/TUI, sem GUI) - resumo: ~75-85% do comportamento do BADIG
-original já está portado e testado; o que falta é sobretudo
-depuração/relatórios, remtags e DignifieR, não fidelidade do dialeto.**
-Estado: **v1.40.0 publicado** (GitHub Releases) — CLI/TUI/GUI com temas
+## Estado atual
+
+**Versão publicada mais recente: `v1.60.0`** (bloco `NEW`, feature
+`verbose-level`) — 2026-11-29. **Blocos 0-5 completos** (fundamentos,
+núcleo do motor, MSX, ZX81, ZX Spectrum, CLI); **Bloco 6 (TUI)
+avançado mas não fechado**; **Bloco 7 (GUI) ainda é só um stub**
+(`File > Exit`/`Help > About`, nenhum comando real). Resumo por
+bloco:
+
+- **Blocos 0-1** (fundamentos + núcleo `internal/core`): completos.
+  Pipeline Lex→Parse→Generate genérico, DEFINE/FUNC/RET/DECLARE/KEEP/
+  INCLUDE, labels/loop labels, numeração, alocador de variável -
+  tudo core-level, compartilhado pelas 3 plataformas.
+- **Blocos 2-4** (MSX/ZX81/ZX Spectrum): ciclo completo
+  editar→compilar→testar num emulador real funciona nas 3
+  plataformas via CLI/console/TUI (`goBaDig <arquivo>`/`--execute`).
+  Auditoria de compatibilidade com o `badig.py` original (2026-11-28,
+  ver seção 7): ~75-85% do comportamento do original portado e
+  testado byte a byte; o que falta é sobretudo `DignifieR` (conversão
+  reversa), monitoramento de erro em tempo real no emulador, e alguns
+  itens menores por plataforma - não fidelidade do dialeto em si.
+- **Bloco 5** (CLI, parser de argumentos real): **fechado por
+  completo** em 2026-11-29 (Fases 1-4, `v1.54.0`-`v1.60.0`) - toda
+  opção do catálogo SQLite que faz sentido numa compilação real
+  (config comum/MSX, `STRIP_SPACES`/`CAPITALIZE_ALL`, os 5 relatórios
+  `LABEL_REPORT`/`LINE_REPORT`/`VARIABLE_REPORT`/`LEXER_REPORT`/
+  `PARSER_REPORT`, `VERBOSE_LEVEL`) chega de verdade no CLI/console/
+  TUI, com override de uma chamada só pro CLI direto. Falta só
+  `--version` (item pequeno, ver Bloco 5 abaixo) e o sistema de
+  remtags/composição dinâmica de flags (substituído por design pelo
+  catálogo SQLite, não um gap de funcionalidade).
+- **Bloco 6** (TUI): editor WibEdit completo (destaque de sintaxe
+  pros 3 dialetos + `.asm` Z80/asMSX, autocomplete, manual/ajuda
+  embutidos via `Shift+F1`), gerenciador de arquivos de dois painéis
+  como centro de controle (compila/executa/cria/move), 4 painéis de
+  config (`Setup`). Auditoria de paridade TUI/CLI (2026-11-29, ver
+  Bloco 6 abaixo): 2 gaps reais confirmados - pré-processamento em
+  lote (só compila 1 arquivo por vez, sem seleção múltipla) e
+  override de opção por projeto (só existe config global hoje); mais
+  "copiar diretório" no gerenciador de arquivos (só move, não copia).
+- **Bloco 7** (GUI): não avançou - ainda só abre/fecha, sem nenhum
+  comando de conversão real.
+
+Estado anterior (histórico, mantido abaixo sem apagar): CLI/TUI/GUI com temas
 persistidos, TUI no visual retrô MS-DOS (ver Bloco 6), editor WibEdit
 integrado (`internal/editor`, menu Editor > Open, base do futuro
 IDE), viabilidade do ZRCP confirmada (Bloco 0, não implementado
@@ -3859,6 +3904,13 @@ ainda não chamam nenhum desses comandos.
   (`CompileByExtension`/`RunInEmulatorByExtension`/`EmulatorBackends`/
   `ResolveBackend`) — preparação direta pro gerenciador de arquivos,
   ver Bloco 6 abaixo.
+- [ ] **`--version`** (achado em 2026-11-29, auditoria de paridade
+  TUI/CLI): não existe essa flag - `internal/cli/cli.go`'s `Parse()`
+  só reconhece `-h/-help/--help`/`-man/--man`/`-tui/--tui`/
+  `-gui/--gui`/`-cli/--cli`/`-incfile/--incfile`. A versão já aparece
+  no banner/`--help` (`version.Version`), então é baixo risco/baixo
+  esforço - só falta a flag dedicada pra scripts que só querem a
+  versão. — **B**, **3**
 
 ### Bloco 6 — TUI (tview/tcell)
 
@@ -3921,13 +3973,48 @@ ainda não chamam nenhum desses comandos.
     central e régua decorativa. Também corrigido, no mesmo lote, um
     off-by-one pré-existente: o dropdown de menu abria sobrepondo a
     própria barra de menu em vez de aparecer embaixo dela.
-- [ ] Tela de configuração (equivalente ao que hoje são os `.ini`/remtags):
-  editar config SQLite global/projeto. — **M**, **2**
+- [x] Tela de configuração (equivalente ao que hoje são os `.ini`/remtags):
+  editar config SQLite global/projeto. — **M**, **2**. **Verificado
+  em 2026-11-29**: a parte GLOBAL já existe (menu `Setup`, 4 painéis -
+  Basic Dignified/MSX/ZX81/ZX Spectrum - lendo/gravando
+  `internal/config.Store`, SQLite real, `settings.db`). Este item
+  estava marcado `[ ]` desde antes dos painéis existirem - achado de
+  auditoria igual aos já corrigidos antes no Bloco 2. **Mas a parte
+  "/projeto" continua faltando de verdade**: `internal/config/
+  projects.go` só guarda nome/caminho/dialeto do projeto, nenhuma
+  opção pode ser sobrescrita por projeto hoje - ver item novo abaixo.
+- [ ] **Override de opção POR PROJETO** (achado em 2026-11-29, ao
+  verificar o item acima): hoje só existe config GLOBAL
+  (`internal/config.Store`); a tabela de projetos (`projects.go`) não
+  tem nenhuma coluna/tabela de opções próprias. Precisa de desenho
+  (herda do global + sobrescreve só o que o projeto define?) antes de
+  implementar. — **M**, **2**
 - [ ] Tela de pré-processamento em lote (escolher arquivos, plataforma,
-  opções, rodar e ver log/erros). — **M**, **2**
-- [ ] Navegação entre MSX/ZX81/Spectrum sem reiniciar o programa. — **B**, **2**
-- [ ] Visualizador de manual BASIC embutido (mesmo conteúdo do `--man`
-  da CLI), acessível pelo menu Help. — **M**, **2**
+  opções, rodar e ver log/erros). — **M**, **2**. **Confirmado em
+  2026-11-29 (ainda é gap real)**: `internal/filemanager` só compila
+  UM arquivo por vez (`F2` no selecionado, `compileSelected` em
+  `actions.go`) - não existe seleção múltipla/marcação de arquivos em
+  `panel.go`, nem uma tela dedicada de log/erros combinado.
+- [ ] **Copiar diretório no gerenciador de arquivos** (achado em
+  2026-11-29, auditoria de paridade TUI/CLI): já sinalizado no próprio
+  código - `internal/filemanager/actions.go:102`, mensagem "copiar
+  diretorios ainda nao e suportado (use mover)". Copiar ARQUIVO
+  funciona; copiar diretório inteiro, não. — **B**, **3**
+- [x] Navegação entre MSX/ZX81/Spectrum sem reiniciar o programa. —
+  **B**, **2**. **Verificado em 2026-11-29**: nunca foi um problema
+  de verdade - `internal/dialect.CompileByExtension`/
+  `RunInEmulatorByExtension`/`ResolveCompileInputs` despacham pela
+  EXTENSÃO do arquivo em toda chamada, sem nenhum estado de
+  "plataforma atual" em `internal/dialect`/`internal/filemanager`/
+  `internal/tui` - abrir/compilar/executar qualquer um dos 3 dialetos
+  já funciona de forma intercalada, sem reiniciar nada.
+- [x] Visualizador de manual BASIC embutido (mesmo conteúdo do `--man`
+  da CLI), acessível pelo menu Help. — **M**, **2**. **Verificado em
+  2026-11-29**: já existe via `Editor > Manual` do WibEdit
+  (`internal/editor/view_man.go`+`help.go`, mesmo `internal/man` que
+  o `--man` da CLI usa) + `Shift+F1` contextual - só não está
+  literalmente sob o menu `Help` da TUI (que hoje só tem "About"),
+  está sob `Editor`, funcionalmente equivalente.
 - [x] **WibEdit integrado como editor da TUI** (2026-11-21, pedido
   explícito do usuário: "quero este tipo de interface neste projeto...
   ele vai ser a base de nossa IDE"). Reverte a decisão de 2026-11-05 que
