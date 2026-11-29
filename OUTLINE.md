@@ -1380,14 +1380,39 @@ nome curto) tem um erro de digitação real no original (`[a-zA-z]` —
 o intervalo `A-z` em ASCII inclui `[\]^_` por acidente, junto com
 A-Z) — uso o padrão claramente pretendido (`[a-zA-Z0-9]`) em vez de
 replicar o typo, mesmo espírito do bug do `AS` de 2 dígitos já
-corrigido no tokenizer. **Fora de escopo**: os 5 loops de aviso
-não-fatal (`Info.log` nível 2, conflito de prefixo).
+corrigido no tokenizer.
 
 8 testes novos em `internal/core` (inspecionando `ctx.Symbols`
 direto, já que a plataforma fake não tem renomeação de variável de
 verdade) + 1 de ponta a ponta no MSX confirmando que o Pass 3/4 JÁ
 EXISTENTE respeita o que `DECLARE` escreveu, sem precisar mudar nada
 nele.
+
+**Os 5 loops de aviso não-fatal portados** (2026-11-29,
+`internal/core/pipeline.go`, `readDeclares`): `Info.log` nível 2
+(`badig.py:771-790` e `823-839`) nunca para a conversão, só avisa -
+diferente de nível 1 (fatal, já portado desde a rodada acima). Os 5:
+(1) nome puro (sem `:`) cujo prefixo colide com um alias já atribuído
+por outro `DECLARE` explícito; (2) idem colidindo com o prefixo de
+outro nome longo já reservado via `DECLARE` puro; (3) idem colidindo
+com uma variável curta já reservada; (4) alias explícito colidindo
+com o prefixo de um nome longo já reservado; (5) alias explícito
+colidindo com uma variável curta já reservada. Reportados via
+`ctx.Diagnostics.Report(Diagnostic{Severity: SeverityWarning, ...})`
+— primeiro uso real de `ctx.Diagnostics` em todo o `core` (campo já
+existia desde o Bloco 1, nunca tinha sido escrito por ninguém); um
+sink nil (o padrão hoje, já que nenhuma interface ainda assina um)
+simplesmente descarta, sem panic. `VERBOSE_LEVEL` (o que decide, no
+original, se o nível 2 chega a imprimir) continua não portado -
+roteiro do Bloco 5 - então aqui todo aviso sempre chega no sink; quem
+nunca configurar um já tem o mesmo efeito de nível 2 desligado.
+Mensagens mantidas fiéis ao texto do original (minúsculo por
+convenção Go), incluindo a nomenclatura confusa do próprio Python
+(`val_n_file`, que na real guarda só o nome, não nome+arquivo).
+5 testes novos (`internal/core/pipeline_test.go`, um por loop,
+cada um desenhado pra disparar exatamente 1 aviso, já que a ordem de
+iteração de um `map` em Go não é determinística) + 1 confirmando que
+um sink nil não gera panic.
 
 **`KEEP` implementado** (2026-11-22, `internal/core/pipeline.go` +
 `internal/platforms/msx/lexer.go`): fiel a `get_keeps`
@@ -2005,9 +2030,20 @@ ver Bloco 1 acima.
   dedicado confirmando que `Pass4`/`Pass5` são pulados quando
   `IncludeStack` indica um arquivo incluído
   (`TestParseSkipsPass4And5ForIncludedFiles`) — **B**, **1**
-- [ ] Suporte a `INCLUDE` recursivo com tabelas de símbolo
-  compartilhadas por referência explícita — **M**, **2** (próxima
-  fase — testável agora que o driver existe)
+- [x] Suporte a `INCLUDE` recursivo com tabelas de símbolo
+  compartilhadas por referência explícita — **M**, **2**. Item
+  verificado em 2026-11-29 (resolveInclude, `internal/core/
+  pipeline.go`, já chamava `Lex`/`Parse` recursivamente sem limite de
+  profundidade, só o próprio ponteiro `ctx.Symbols` reusado a cada
+  nível): já havia teste de 2 níveis
+  (`TestPass3IncludeResolvesRelativePathsAgainstTheMainFileNotTheIncludingFile`);
+  novo `TestPass3IncludeRecursesThroughThreeLevelsSharingSymbolTables`
+  (`internal/core/pipeline_test.go`) confirma 3 níveis
+  (`fake.dmx`→`a.fake`→`b.fake`→`c.fake`) com um `DECLARE` no arquivo
+  mais profundo chegando até `ctx.Symbols` do arquivo principal. Este
+  item estava marcado "[ ]" desde antes do `INCLUDE` em si ter sido
+  implementado (2026-11-22) - discrepância igual às 2 achadas na
+  auditoria de 2026-11-28 do Bloco 2/MSX, agora corrigida aqui também.
 - [ ] Caminho `-asc` (decisão de orquestração — pula Lex/Parser por
   completo, chama `Platform.Tools.Run` direto) — **B**, **3** (próxima
   fase — nada pra testar de verdade até `Tools.Interface` ter corpo real)
