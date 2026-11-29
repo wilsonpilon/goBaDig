@@ -186,6 +186,12 @@ manual do asMSX direto no `Shift+F1` — ver seções 5 e 9. **`v1.53.0`**
 completa as 3 pontes Assembly→BASIC do MSXIDE: **`[INCDATA]`** (bytes
 embutidos via `DATA`/`READ`/`POKE`, sem `.bin` externo) e **`incfile`**
 (gera um `.inc` reusável por outro `.asm`) — ver seção 6 abaixo.
+**`v1.54.0`** inicia o Bloco 5 (parser de argumentos real): as opções
+`INITIAL_LINE`/`LINE_INCREMENT`/`TAB_SIZE`/`REM_HEADER`/
+`TRANSLATE_UNICODE`/`CONVERT_PRINT`/`STRIP_THEN_GOTO` já têm efeito
+real na compilação em toda interface, e `goBaDig <arquivo>` ganha
+flags pra sobrescrever qualquer uma delas por uma única chamada — ver
+seção 6 abaixo.
 
 ## 4. Compilar a partir do código-fonte
 
@@ -252,9 +258,16 @@ as opções de Basic Dignified mais as do dialeto atual da sessão
 Dignified (compartilhadas, ex. `INITIAL_LINE`/`REM_HEADER`) são
 resolvidas sem precisar trocar de dialeto; uma opção específica de
 dialeto (ex. `TOKENIZE`, que existe em MSX/ZX81/ZX Spectrum com
-defaults diferentes) usa o dialeto atual da sessão. Nenhum valor
-configurado aqui ainda é lido por um comando de conversão real — isso
-chega junto com o motor (Blocos 1-4 do `OUTLINE.md`).
+defaults diferentes) usa o dialeto atual da sessão. Desde a `v1.54.0`,
+`INITIAL_LINE`/`LINE_INCREMENT`/`TAB_SIZE`/`REM_HEADER` (comuns, as 3
+plataformas) e `TRANSLATE_UNICODE`/`CONVERT_PRINT`/`STRIP_THEN_GOTO`
+(MSX - `TRANSLATE_UNICODE` é comum no catálogo, mas só tem efeito no
+MSX por enquanto) já são lidos de verdade por `compile`/`goBaDig
+<arquivo>`, em toda interface — ver "6. Converter um programa
+Dignified" abaixo. As demais opções do catálogo (`STRIP_SPACES`/
+`CAPITALIZE_ALL`/`VERBOSE_LEVEL`/os relatórios, e quase tudo fora de
+Basic Dignified/MSX) ainda não têm efeito num comando de conversão
+real — próximos passos documentados no Bloco 5 do `OUTLINE.md`.
 
 Na TUI, o menu **`Editor > Open`** abre o editor de texto/código
 **WibEdit** (estilo WordStar/Norton Editor 2, portado do projeto
@@ -355,8 +368,11 @@ do comando `set` do CLI, ver seção 5 acima): checkbox para opção
 verdadeiro/falso, lista suspensa para opção de escolha fixa, campo
 numérico ou de texto livre para o resto, com os valores atuais já
 preenchidos. `Apply` valida e grava no mesmo SQLite do tema; `Cancel`
-ou `Esc` descarta sem gravar nada. Nenhum valor configurado aqui
-ainda é lido por um comando de conversão real.
+ou `Esc` descarta sem gravar nada. Desde a `v1.54.0`, as opções
+`INITIAL_LINE`/`LINE_INCREMENT`/`TAB_SIZE`/`REM_HEADER`/
+`TRANSLATE_UNICODE` (comuns) e `CONVERT_PRINT`/`STRIP_THEN_GOTO` (MSX)
+já são lidas de verdade por um comando de conversão real - ver "6.
+Converter um programa Dignified"; as demais ainda não.
 Navegação: setas ou `Alt+letra` movem/abrem o menu, `Enter` confirma,
 `Esc` fecha o menu suspenso. A GUI mostra uma janela com o mesmo menu
 `File > Exit` / `Help > About` (nativo Fyne) e `Setup > Install`, onde
@@ -378,9 +394,12 @@ existe de verdade no CLI, pro MSX e pro ZX81 (`goBaDig
 `compile`/`execute` no console, ver seção 6), mas ainda não em
 nenhuma das duas interfaces gráficas —
 a GUI ainda não chama esses comandos (a TUI já chama, pelo
-gerenciador de arquivos - `F2`/`F9`, ver acima), e nenhum valor
-configurado nos painéis (CLI, TUI ou GUI) ainda é lido por eles (usam
-sempre os defaults do `badig.py` original).
+gerenciador de arquivos - `F2`/`F9`, ver acima). Desde a `v1.54.0`, os
+valores configurados nos painéis (CLI, TUI) para `INITIAL_LINE`/
+`LINE_INCREMENT`/`TAB_SIZE`/`REM_HEADER`/`TRANSLATE_UNICODE`/
+`CONVERT_PRINT`/`STRIP_THEN_GOTO` já são lidos por `F2`/`compile`/
+`goBaDig <arquivo>`; as demais opções do catálogo ainda usam os
+defaults do `badig.py` original, sem efeito real.
 
 ## 6. Converter um programa Dignified
 
@@ -459,12 +478,21 @@ Sem nenhuma opção antes do nome do arquivo, converte: gera
 linha do `badig.py` original) e `programa.bmx` (binário tokenizado),
 os dois no mesmo diretório de `programa.dmx`. No console (`--cli`),
 o mesmo comando é `compile programa.dmx`. Os dois caminhos chamam a
-mesma função (`msx.CompileFile`), que já usa os mesmos defaults do
-`badig.py` original (numeração a partir de 10, passo 10, cabeçalho
-REM de 2 linhas, TAB expandido em 4 colunas) — ainda não há nenhuma
-flag pra mudar isso a partir da linha de comando (as opções
-persistidas pelos painéis de configuração — seção 5 — ainda não são
-lidas por este comando).
+mesma função (`msx.CompileFile`), que até a `v1.53.0` sempre usava os
+defaults do `badig.py` original (numeração a partir de 10, passo 10,
+cabeçalho REM de 2 linhas, TAB expandido em 4 colunas), ignorando
+qualquer opção já configurada. Desde a `v1.54.0` (Bloco 5, Fase 1 do
+`OUTLINE.md`), as opções persistidas pelos painéis de configuração —
+seção 5 — já são lidas de verdade por este comando: `INITIAL_LINE`/
+`LINE_INCREMENT`/`TAB_SIZE`/`REM_HEADER` (comuns, as 3 plataformas) e
+`TRANSLATE_UNICODE`/`CONVERT_PRINT`/`STRIP_THEN_GOTO` (MSX -
+`TRANSLATE_UNICODE` é comum no catálogo, mas só tem efeito no MSX por
+enquanto). Só `goBaDig <arquivo>` (não o console) também aceita
+sobrescrever qualquer uma delas por uma única chamada, sem persistir
+(ver "Sobrescrevendo opções por uma chamada" abaixo). As demais opções
+do catálogo (`STRIP_SPACES`/`CAPITALIZE_ALL`/`VERBOSE_LEVEL`/os
+relatórios) ainda não têm efeito real - próximos passos documentados
+no Bloco 5 do `OUTLINE.md`.
 
 ```console
 goBaDig --execute programa.dmx
@@ -576,6 +604,33 @@ diferente de zero (CLI) ou mostra a mensagem no próprio console
 TUI e GUI ainda não chamam nenhum desses comandos, em nenhuma das
 três plataformas — próxima etapa natural depois do motor de
 conversão das três estar completo.
+
+### Sobrescrevendo opções por uma chamada (desde a `v1.54.0`)
+
+Só `goBaDig <arquivo>` (a linha de comando direta, não o console) -
+nunca altera o que está persistido, nem precisa abrir o console pra
+testar um valor diferente uma vez:
+
+```console
+goBaDig --initial-line 100 --rem-header programa.dmx
+goBaDig --no-rem-header --tab-size 2 programa.dmx
+goBaDig --translate-unicode --convert-print print programa.dmx
+```
+
+| Flag | Opção equivalente | Efeito |
+| --- | --- | --- |
+| `--initial-line <n>` | `INITIAL_LINE` | primeira linha numerada |
+| `--line-increment <n>` | `LINE_INCREMENT` | passo entre linhas |
+| `--tab-size <n>` | `TAB_SIZE` | colunas por TAB ao carregar o arquivo |
+| `--rem-header` / `--no-rem-header` | `REM_HEADER` | liga/desliga o cabeçalho REM de 2 linhas |
+| `--translate-unicode` | `TRANSLATE_UNICODE` | traduz Unicode pro equivalente MSX (só MSX) |
+| `--convert-print <?\|print>` | `CONVERT_PRINT` | converte `PRINT`↔`?` na saída (só MSX) |
+| `--strip-then-goto <t\|g>` | `STRIP_THEN_GOTO` | remove um `THEN` ou `GOTO` adjacente redundante (só MSX) |
+
+Cada flag presente sobrescreve só aquele valor, só pra esta chamada -
+rodar `settings` depois confirma que o persistido continua o mesmo.
+Um valor inválido (`--initial-line abc`, `--convert-print nada`) é um
+erro claro, sem compilar nada.
 
 Exemplos de referência (fonte Dignified real, do projeto Python
 original, úteis para entender a sintaxe enquanto o conversor Go não

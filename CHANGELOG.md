@@ -35,6 +35,30 @@ exata do pacote.
 
 ---
 
+## [1.54.0] — 2026-11-28 — bloco **NEW**, feature **compile-settings-wiring** (build 0)
+
+Início do Bloco 5 (parser de argumentos real): o catálogo de opções
+(`internal/options`, SQLite) tinha praticamente todas as flags do
+`argparse` original desde o Bloco 1, mas nenhuma delas era lida na
+hora de compilar, em lugar nenhum do projeto - `CompileFile` sempre
+recebia `nil` e usava os defaults do `badig.py`, ignorando qualquer
+valor configurado via `set`/painéis. Esta versão fecha esse gap pras 7
+opções já modeladas no motor: `INITIAL_LINE`/`LINE_INCREMENT`/
+`TAB_SIZE`/`REM_HEADER` (comuns, as 3 plataformas) e
+`TRANSLATE_UNICODE`/`CONVERT_PRINT`/`STRIP_THEN_GOTO` (MSX - já
+implementadas no `Parser` desde antes, só nunca setadas). Toda
+interface (CLI, console, TUI) agora resolve esses valores do SQLite
+antes de compilar. `goBaDig <arquivo>` (CLI direto) também ganha
+flags novas (`--initial-line`/`--line-increment`/`--tab-size`/
+`--rem-header`/`--no-rem-header`/`--translate-unicode`/
+`--convert-print`/`--strip-then-goto`) pra sobrescrever qualquer uma
+delas numa única chamada, sem persistir. As demais opções do catálogo
+(`STRIP_SPACES`/`CAPITALIZE_ALL`/`VERBOSE_LEVEL`/os 5 relatórios)
+ainda não têm efeito real - roteiro documentado no `OUTLINE.md`,
+Bloco 5. Ver `docs/releases/v1.54.0.md`.
+
+---
+
 ## [1.53.0] — 2026-11-28 — bloco **NEW**, feature **asm-bridge-formats** (build 0)
 
 Completa as 3 pontes históricas Assembly→BASIC que o MSXIDE do próprio
