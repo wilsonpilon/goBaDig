@@ -1997,6 +1997,19 @@ func pass4Numbering(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 			// as the original's own two back-to-back
 			// insert_rem_header calls.
 			if ctx.Settings.RemHeader {
+				// Deliberately KindSynthetic, not KindComment: Python's
+				// own insert_rem_header builds its text token as
+				// `Token(tok='C_LINREM', ...)` (badig.py:1296) - a
+				// DIFFERENT kind from every platform's own c_lit_toks
+				// entry (`'C_LITREM'`, not `'C_LINREM'`), confirmed
+				// reading both lists side by side. CAPITALIZE_ALL's own
+				// `self.tk.tok not in self.des.c_lit_toks` check
+				// (badig.py:1784-1786) therefore does NOT exempt this
+				// header, and DOES uppercase it in the original too -
+				// not a bug this port is introducing, a faithfully
+				// replicated one. Confirmed empirically: `goBaDig
+				// --no-rem-header --strip-spaces --capitalize-all` vs
+				// without `--no-rem-header` on a real compile.
 				com := platform.Description.CommentChar()
 				for _, text := range []string{remHeaderLine1, remHeaderLine2} {
 					lineNumber += ctx.Settings.LineStep
@@ -2154,20 +2167,66 @@ func Parse(ctx *CompileContext, tokens []Token, platform Platform) ([]Token, err
 	if err != nil {
 		return nil, err
 	}
-	tokens, err = runPass(ctx, tokens, platform.Parser.Pass5)
+	tokens, err = pass5CapitalizeAll(ctx, tokens, platform)
 	if err != nil {
 		return nil, err
 	}
 	return tokens, nil
 }
 
-// generalSpaces is the padding Generate's spacing rules insert -
-// badig.py's self.stg.general_spaces, which defaults to a single
-// space and squeezes to "" under the `-ss` CLI flag
-// (support/badig_settings.py:524). No CLI flag wiring exists for that
-// yet (ver OUTLINE.md), so this is hardcoded to the original's own
-// default rather than added as unused CompileSettings plumbing.
-const generalSpaces = " "
+// pass5CapitalizeAll runs the platform's own Pass 5 hook (runPass,
+// same as every other pass) and then, if ctx.Settings.CapitalizeAll is
+// set, uppercases every resulting token's own string value - mirrors
+// pass_5's own capitalize check, which runs INSIDE the same per-token
+// loop right after calling self.clc.pass_5() (badig.py:1768-1789):
+//
+//	ctk = self.clc.pass_5()
+//	if ctk is None: continue
+//	elif ctk: self.tk = ctk
+//	if self.stg.capitalise_all and isinstance(self.tk.val, str) \
+//	        and self.tk.tok not in self.des.c_lit_toks:
+//	    self.tk.val = self.tk.uval
+//
+// Running it as a separate full pass over runPass's own OUTPUT instead
+// of inline in that same loop is behaviorally identical: a Skipped
+// token never reaches the output either way, and a Replace in the
+// original can only ever be ONE token (self.tk = ctk, never a list) -
+// this applies the same per-token check to every token a Go hook's
+// own Replace might expand into, which is strictly more complete, not
+// a shortcut.
+func pass5CapitalizeAll(ctx *CompileContext, tokens []Token, platform Platform) ([]Token, error) {
+	tokens, err := runPass(ctx, tokens, platform.Parser.Pass5)
+	if err != nil {
+		return nil, err
+	}
+	if !ctx.Settings.CapitalizeAll {
+		return tokens, nil
+	}
+	literal := map[TokenKind]bool{}
+	for _, k := range platform.Description.LiteralTokenKinds() {
+		literal[k] = true
+	}
+	for i, tok := range tokens {
+		if literal[tok.Kind] {
+			continue
+		}
+		if s, ok := tok.Value.(string); ok {
+			tokens[i].Value = strings.ToUpper(s)
+		}
+	}
+	return tokens, nil
+}
+
+// generalSpaces returns the padding Generate's spacing rules insert -
+// badig.py's self.stg.general_spaces (support/badig_settings.py:524:
+// `'' if args.ss else ' '`), now wired to ctx.Settings.StripSpaces
+// (Bloco 5, Fase 2 - ver OUTLINE.md).
+func generalSpaces(ctx *CompileContext) string {
+	if ctx.Settings.StripSpaces {
+		return ""
+	}
+	return " "
+}
 
 // maxLineLength is the classic listing's per-line character limit -
 // a literal in the original engine's generate() (badig.py:1865),
@@ -2211,6 +2270,7 @@ func Generate(ctx *CompileContext, tokens []Token, platform Platform) (GenerateR
 	for _, s := range platform.Description.CompoundSymbols() {
 		compound[s] = true
 	}
+	spacer := generalSpaces(ctx)
 
 	var code []string
 	var line []Token
@@ -2228,14 +2288,14 @@ func Generate(ctx *CompileContext, tokens []Token, platform Platform) (GenerateR
 				rendered := b.String()
 				lastIsSpace := len(rendered) > 0 && rendered[len(rendered)-1] == ' '
 				if !lastIsSpace && !compound[line[n-1].String()] {
-					b.WriteString(generalSpaces)
+					b.WriteString(spacer)
 				}
 			}
 
 			b.WriteString(text)
 
 			if tok.Kind == KindLineNumber || (isReserved && n+1 < len(line) && !compound[line[n+1].String()]) {
-				b.WriteString(generalSpaces)
+				b.WriteString(spacer)
 			}
 		}
 

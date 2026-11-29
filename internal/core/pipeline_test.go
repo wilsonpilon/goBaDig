@@ -57,6 +57,11 @@ func (fakeDescription) ReservedKeywords() []string {
 
 func (fakeDescription) CompoundSymbols() []string { return []string{"(", ")", ",", ":", "_"} }
 
+// LiteralTokenKinds: the fake Lexer never produces a comment token, so
+// only KindString (which it also never produces, but is core-level
+// and harmless to list) stands in here.
+func (fakeDescription) LiteralTokenKinds() []TokenKind { return []TokenKind{KindString} }
+
 type fakeLexer struct{}
 
 func (fakeLexer) Init(*CompileContext) {}
@@ -1150,6 +1155,65 @@ func TestGenerateAlwaysPadsAfterTheLineNumberEvenWithoutAnyReservedWord(t *testi
 	want := []string{"10 a"}
 	if strings.Join(result.Code, "|") != strings.Join(want, "|") {
 		t.Fatalf("Code = %v, want %v (the line number's own trailing space is unconditional, not tied to the reserved-keyword rule)", result.Code, want)
+	}
+}
+
+// TestGenerateStripsOptionalSpacesWhenStripSpacesIsSet covers Bloco 5,
+// Fase 2 (OUTLINE.md): badig.py's `-ss`/strip_spaces squeezes
+// general_spaces to "" (support/badig_settings.py:524), which this
+// same Generate spacing logic (reserved-keyword padding AND the line
+// number's own unconditional trailing space, both via generalSpaces,
+// pipeline.go) already uses - so with it on, a line glues together
+// with NO separators at all, exactly as faithful a replica of the
+// original's own (admittedly impractical for real execution) behavior
+// as this port reaches elsewhere.
+func TestGenerateStripsOptionalSpacesWhenStripSpacesIsSet(t *testing.T) {
+	ctx := newFakeMultilineContext([]string{"PRINT FOO"}, []string{"fake.dmx"})
+	ctx.Settings.StripSpaces = true
+	platform := Platform{
+		Description: fakeDescription{},
+		Lexer:       fakeLexer{},
+		Parser:      fakeParser{},
+		Settings:    fakeSettings{},
+	}
+	result, err := Run(ctx, platform)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []string{"10PRINTFOO"}
+	if strings.Join(result.Code, "|") != strings.Join(want, "|") {
+		t.Fatalf("Code = %v, want %v (StripSpaces collapses every padding space Generate would otherwise add, including the line number's own)", result.Code, want)
+	}
+}
+
+// TestPass5CapitalizeAllUppercasesNonLiteralTokens covers Bloco 5,
+// Fase 2 (OUTLINE.md): mirrors pass_5's own capitalize check
+// (badig.py:1784-1786). "print" (lowercase, fakeDescription's own
+// reserved word FOO/PRINT match case-insensitively already, so this
+// alone doesn't prove capitalization happened) and a lowercase
+// identifier ("foo", core's own generic identifier fallback) both get
+// uppercased; a numeric literal's Value is an int, not a string
+// (isinstance(self.tk.val, str) in the original), so it's
+// untouched either way - nothing here exercises a true LiteralTokenKinds
+// exemption (the fake platform has no comment/DATA literal of its
+// own), but TestPass1... exists elsewhere for every other per-platform
+// concern; this one is purely about the setting's own plumbing.
+func TestPass5CapitalizeAllUppercasesNonLiteralTokens(t *testing.T) {
+	ctx := newFakeMultilineContext([]string{"print 5 foo"}, []string{"fake.dmx"})
+	ctx.Settings.CapitalizeAll = true
+	platform := Platform{
+		Description: fakeDescription{},
+		Lexer:       fakeLexer{},
+		Parser:      fakeParser{},
+		Settings:    fakeSettings{},
+	}
+	result, err := Run(ctx, platform)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []string{"10 PRINT 5 FOO"}
+	if strings.Join(result.Code, "|") != strings.Join(want, "|") {
+		t.Fatalf("Code = %v, want %v (CapitalizeAll uppercases the keyword and the identifier, but never the numeric literal's own int value)", result.Code, want)
 	}
 }
 

@@ -162,6 +162,17 @@ func (description) CompoundSymbols() []string {
 	return words
 }
 
+// LiteralTokenKinds: ZX81's own Description subclasses MSX's in the
+// original (`class Description(MSXDescription)`, badig_zx81.py:134),
+// so it inherits c_lit_toks verbatim rather than declaring its own -
+// confirmed reading the class hierarchy, not assumed. That list's 4th
+// entry, MSX's DATA-literal kind, has no equivalent token in this
+// package's own Lexer to begin with, so it's simply not included here -
+// a harmless no-op in the original too, not a gap.
+func (description) LiteralTokenKinds() []core.TokenKind {
+	return []core.TokenKind{core.KindString, KindComment}
+}
+
 // Variable allocation constants, confirmed reading process_variable
 // (badig_zx81.py:330-356) and its surrounding Description fields
 // (badig_zx81.py:172-178) directly this session. Not used yet by this

@@ -529,6 +529,48 @@ func TestEndToEndDignifiedCommentsCoexistWithMSXsOwnHashAndQuote(t *testing.T) {
 	}
 }
 
+// TestEndToEndCapitalizeAllSkipsStringsAndComments covers Bloco 5,
+// Fase 2 (OUTLINE.md): a real MSX compile with CAPITALIZE_ALL on
+// uppercases a lowercase reserved word, but leaves a quoted string
+// literal AND a REM comment's text (including the word "rem" itself -
+// confirmed reading get_lit_line, the whole thing is ONE literal token
+// in the original too, ver Description.LiteralTokenKinds' own doc
+// comment) completely untouched.
+func TestEndToEndCapitalizeAllSkipsStringsAndComments(t *testing.T) {
+	ctx, platform := contextPlatform(t, `print "hello"`, "rem a Comment")
+	ctx.Settings.CapitalizeAll = true
+	result, err := core.Run(ctx, platform)
+	if err != nil {
+		t.Fatalf("core.Run: %v", err)
+	}
+	want := []string{`10 PRINT "hello"`, "20 rem a Comment"}
+	if len(result.Code) != len(want) {
+		t.Fatalf("got %d lines %v, want %d lines %v", len(result.Code), result.Code, len(want), want)
+	}
+	for i := range want {
+		if result.Code[i] != want[i] {
+			t.Fatalf("line %d = %q, want %q (full: %v)", i, result.Code[i], want[i], result.Code)
+		}
+	}
+}
+
+// TestEndToEndStripSpacesRemovesGeneratesOwnPadding covers Bloco 5,
+// Fase 2 (OUTLINE.md): a real MSX compile with STRIP_SPACES on glues
+// the line together with no separators at all, including the line
+// number's own otherwise-unconditional trailing space.
+func TestEndToEndStripSpacesRemovesGeneratesOwnPadding(t *testing.T) {
+	ctx, platform := contextPlatform(t, "print 1")
+	ctx.Settings.StripSpaces = true
+	result, err := core.Run(ctx, platform)
+	if err != nil {
+		t.Fatalf("core.Run: %v", err)
+	}
+	want := []string{"10print1"}
+	if strings.Join(result.Code, "|") != strings.Join(want, "|") {
+		t.Fatalf("Code = %v, want %v", result.Code, want)
+	}
+}
+
 func TestParseFailsUsingTildeOnAnAlreadyShortName(t *testing.T) {
 	_, err := core.Run(contextPlatform(t, "print ~ab"))
 	if err == nil {

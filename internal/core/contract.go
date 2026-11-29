@@ -74,6 +74,16 @@ type Description interface {
 	// purpose in the original, so "PRINT #1" still gets a space after
 	// PRINT - plus `:` and `_`).
 	CompoundSymbols() []string
+	// LiteralTokenKinds are the Kinds the CAPITALIZE_ALL setting must
+	// never touch (c_lit_toks in badig_msx.py/badig_zxspectrum.py: a
+	// quoted string literal and REM/alt-REM comment text - every
+	// platform's own implementation returns just these 2, ver each
+	// package's own doc comment for why a naive 3rd/4th entry some of
+	// them list in Python doesn't actually port over), consulted by the
+	// core-level Pass 5 capitalize step (pass5CapitalizeAll,
+	// pipeline.go) that mirrors pass_5's own `self.tk.tok not in
+	// self.des.c_lit_toks` check (badig.py:1784-1786).
+	LiteralTokenKinds() []TokenKind
 }
 
 // SystemInfo is a dialect's name and on-disk file extensions -

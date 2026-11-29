@@ -20,6 +20,8 @@ func TestParseCompileOverridesReadsEveryFlag(t *testing.T) {
 		"--translate-unicode",
 		"--convert-print", "print",
 		"--strip-then-goto", "t",
+		"--strip-spaces",
+		"--capitalize-all",
 	}
 	o, err := parseCompileOverrides(args)
 	if err != nil {
@@ -46,6 +48,12 @@ func TestParseCompileOverridesReadsEveryFlag(t *testing.T) {
 	if o.stripThenGoto == nil || *o.stripThenGoto != "T" {
 		t.Fatalf("stripThenGoto = %v, want T", o.stripThenGoto)
 	}
+	if o.stripSpaces == nil || *o.stripSpaces != true {
+		t.Fatalf("stripSpaces = %v, want true", o.stripSpaces)
+	}
+	if o.capitalizeAll == nil || *o.capitalizeAll != true {
+		t.Fatalf("capitalizeAll = %v, want true", o.capitalizeAll)
+	}
 }
 
 func TestParseCompileOverridesLeavesEverythingNilWhenNoFlagIsPresent(t *testing.T) {
@@ -55,7 +63,8 @@ func TestParseCompileOverridesLeavesEverythingNilWhenNoFlagIsPresent(t *testing.
 	}
 	if o.initialLine != nil || o.lineIncrement != nil || o.tabSize != nil ||
 		o.remHeader != nil || o.translateUnicode != nil ||
-		o.convertPrint != nil || o.stripThenGoto != nil {
+		o.convertPrint != nil || o.stripThenGoto != nil ||
+		o.stripSpaces != nil || o.capitalizeAll != nil {
 		t.Fatalf("parseCompileOverrides(no flags) = %+v, want every field nil", o)
 	}
 }
@@ -109,6 +118,22 @@ func TestCompileOverridesApplyToOnlyTouchesPresentFields(t *testing.T) {
 	if parser.Translate || parser.ConvertPrint != "" || parser.StripThenGoto != "" {
 		t.Fatalf("parser = %+v, want every field left at its zero value", parser)
 	}
+	if settings.StripSpaces || settings.CapitalizeAll {
+		t.Fatalf("settings = %+v, want StripSpaces/CapitalizeAll left at their zero value", settings)
+	}
+}
+
+func TestCompileOverridesApplyToSetsStripSpacesAndCapitalizeAll(t *testing.T) {
+	settings := &core.CompileSettings{LineStart: 10, LineStep: 10}
+	parser := msx.NewParser()
+
+	stripSpaces, capitalizeAll := true, true
+	o := compileOverrides{stripSpaces: &stripSpaces, capitalizeAll: &capitalizeAll}
+	o.applyTo(settings, parser)
+
+	if !settings.StripSpaces || !settings.CapitalizeAll {
+		t.Fatalf("settings = %+v, want both StripSpaces and CapitalizeAll true", settings)
+	}
 }
 
 // TestRunCompileHonorsAnInitialLineOverride confirms the --initial-
@@ -136,6 +161,30 @@ func TestRunCompileHonorsAnInitialLineOverride(t *testing.T) {
 	}
 	if !strings.HasPrefix(string(listing), "777 ") {
 		t.Fatalf("listing = %q, want it to start with line 777", listing)
+	}
+}
+
+// TestRunCompileHonorsStripSpacesAndCapitalizeAllOverrides mirrors
+// TestRunCompileHonorsAnInitialLineOverride above, for the 2 flags
+// Bloco 5, Fase 2 added.
+func TestRunCompileHonorsStripSpacesAndCapitalizeAllOverrides(t *testing.T) {
+	dir := t.TempDir()
+	dmxPath := filepath.Join(dir, "programa.dmx")
+	if err := os.WriteFile(dmxPath, []byte("print 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	handled, code := Run([]string{"--no-rem-header", "--strip-spaces", "--capitalize-all", dmxPath})
+	if !handled || code != 0 {
+		t.Fatalf("Run(--no-rem-header --strip-spaces --capitalize-all %s): handled=%v code=%d, want true/0", dmxPath, handled, code)
+	}
+	listing, err := os.ReadFile(filepath.Join(dir, "programa.amx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "10PRINT1"
+	if strings.TrimRight(string(listing), "\r\n") != want {
+		t.Fatalf("listing = %q, want %q", listing, want)
 	}
 }
 

@@ -113,6 +113,8 @@ os valores ja configurados via "set"/painel de configuracao
                             converte PRINT<->? na saida (so MSX)
     --strip-then-goto <t|g> remove um THEN ou GOTO adjacente redundante
                             (so MSX)
+    --strip-spaces          remove todo espaco opcional da listagem gerada
+    --capitalize-all        capitaliza toda palavra reservada na saida
 
 Passar um arquivo Dignified (<arquivo.dmx> pro MSX, <arquivo.dzx> pro
 ZX81, <arquivo.dzs> pro ZX Spectrum) direto, sem nenhuma opcao,

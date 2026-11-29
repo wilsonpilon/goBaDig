@@ -27,6 +27,31 @@ func TestCompileSettingsSeedsAndReadsTheCatalogDefaults(t *testing.T) {
 	if settings.LineStart != 10 || settings.LineStep != 10 || settings.TabLength != 4 || !settings.RemHeader {
 		t.Fatalf("CompileSettings() = %+v, want the catalog defaults (10/10/4/true)", settings)
 	}
+	if settings.StripSpaces || settings.CapitalizeAll {
+		t.Fatalf("CompileSettings() = %+v, want StripSpaces/CapitalizeAll both false (catalog default)", settings)
+	}
+}
+
+func TestCompileSettingsReflectsStripSpacesAndCapitalizeAll(t *testing.T) {
+	store := openTestStore(t)
+
+	if err := store.EnsureOptionDefaults(options.CategoryCore, options.Catalog()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "STRIP_SPACES", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "CAPITALIZE_ALL", "true"); err != nil {
+		t.Fatal(err)
+	}
+
+	settings, err := store.CompileSettings()
+	if err != nil {
+		t.Fatalf("CompileSettings: %v", err)
+	}
+	if !settings.StripSpaces || !settings.CapitalizeAll {
+		t.Fatalf("CompileSettings() = %+v, want both StripSpaces and CapitalizeAll true", settings)
+	}
 }
 
 func TestCompileSettingsReflectsAPersistedChange(t *testing.T) {

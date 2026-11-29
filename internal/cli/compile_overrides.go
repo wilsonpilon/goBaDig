@@ -16,9 +16,9 @@ import (
 // already has", so applyTo only ever touches the fields the user
 // actually passed a flag for.
 type compileOverrides struct {
-	initialLine, lineIncrement, tabSize *int
-	remHeader, translateUnicode         *bool
-	convertPrint, stripThenGoto         *string
+	initialLine, lineIncrement, tabSize                     *int
+	remHeader, translateUnicode, stripSpaces, capitalizeAll *bool
+	convertPrint, stripThenGoto                             *string
 }
 
 // applyTo overwrites settings/parser's own fields with whichever
@@ -41,6 +41,12 @@ func (o compileOverrides) applyTo(settings *core.CompileSettings, parser *msx.Pa
 	}
 	if o.translateUnicode != nil {
 		parser.Translate = *o.translateUnicode
+	}
+	if o.stripSpaces != nil {
+		settings.StripSpaces = *o.stripSpaces
+	}
+	if o.capitalizeAll != nil {
+		settings.CapitalizeAll = *o.capitalizeAll
 	}
 	if o.convertPrint != nil {
 		parser.ConvertPrint = *o.convertPrint
@@ -67,6 +73,7 @@ var compileOverrideValueFlags = []string{
 // anything starting with "-" on its own.
 var compileOverrideBoolFlags = []string{
 	"--rem-header", "--no-rem-header", "--translate-unicode",
+	"--strip-spaces", "--capitalize-all",
 }
 
 // stripCompileOverrideFlags removes every compileOverrideValueFlags
@@ -117,6 +124,14 @@ func parseCompileOverrides(args []string) (compileOverrides, error) {
 	if slices.Contains(args, "--translate-unicode") {
 		v := true
 		o.translateUnicode = &v
+	}
+	if slices.Contains(args, "--strip-spaces") {
+		v := true
+		o.stripSpaces = &v
+	}
+	if slices.Contains(args, "--capitalize-all") {
+		v := true
+		o.capitalizeAll = &v
 	}
 
 	if raw, ok := stringFlagArg(args, "--convert-print"); ok {

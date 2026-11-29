@@ -179,6 +179,24 @@ func (description) CompoundSymbols() []string {
 	return words
 }
 
+// LiteralTokenKinds mirrors c_lit_toks (badig_msx.py:126:
+// `['C_LITREM', 'C_LIBREM', 'C_LITQUO', 'C_LITDAT']`) - a quoted
+// string and REM/alt-REM comment text (both collapsed into this
+// package's own single KindComment). C_LITDAT is NOT this package's
+// own KindData: confirmed reading get_data_line (badig_msx.py:376-
+// 406), C_LITDAT tags each comma-separated VALUE after a DATA
+// statement, never the "DATA" keyword itself (an ordinary reserved
+// word there, capitalized like any other) - whereas this package's own
+// KindData (lexer.go) is only ever the keyword, since DATA's own
+// comma-separated items aren't lexed as their own literal blob yet
+// (ver lexer.go/parser.go's own doc comments on that pre-existing gap,
+// unrelated to Fase 2). Including KindData here would be backwards -
+// it would exempt the reserved word "DATA" itself from
+// CAPITALIZE_ALL, which the original never does.
+func (description) LiteralTokenKinds() []core.TokenKind {
+	return []core.TokenKind{core.KindString, KindComment}
+}
+
 // Variable allocation constants, confirmed reading process_variable
 // (badig_msx.py:516-558) in a previous session and process_variable's
 // surrounding Description fields (badig_msx.py:133-150) directly this

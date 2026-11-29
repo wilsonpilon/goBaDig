@@ -66,11 +66,21 @@ func (s *Store) CompileSettings() (*core.CompileSettings, error) {
 	if err != nil {
 		return nil, err
 	}
+	stripSpaces, err := s.getBoolOption(options.CategoryCore, "STRIP_SPACES")
+	if err != nil {
+		return nil, err
+	}
+	capitalizeAll, err := s.getBoolOption(options.CategoryCore, "CAPITALIZE_ALL")
+	if err != nil {
+		return nil, err
+	}
 	return &core.CompileSettings{
-		LineStart: lineStart,
-		LineStep:  lineStep,
-		TabLength: tabLength,
-		RemHeader: remHeader,
+		LineStart:     lineStart,
+		LineStep:      lineStep,
+		TabLength:     tabLength,
+		RemHeader:     remHeader,
+		StripSpaces:   stripSpaces,
+		CapitalizeAll: capitalizeAll,
 	}, nil
 }
 

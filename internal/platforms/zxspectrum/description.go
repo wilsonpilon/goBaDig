@@ -162,3 +162,14 @@ func (description) CompoundSymbols() []string {
 	words = append(words, ":", "_")
 	return words
 }
+
+// LiteralTokenKinds mirrors c_lit_toks (badig_zxspectrum.py:76:
+// `['C_LITREM', 'C_LIBREM', 'C_LITQUO', 'C_RAWBYT']`) - a quoted
+// string and REM/alt-REM comment text (both collapsed into this
+// package's own single KindComment). The list's 4th entry, `C_RAWBYT`,
+// is confirmed dead in the original itself (referenced at
+// badig_zxspectrum.py:145 but never actually produced by any of its
+// own lexer rules), so deliberately not replicated here.
+func (description) LiteralTokenKinds() []core.TokenKind {
+	return []core.TokenKind{core.KindString, KindComment}
+}

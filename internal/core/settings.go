@@ -35,4 +35,19 @@ type CompileSettings struct {
 	// RemHeader above - no CLI wiring exists yet to supply Python's
 	// own default, so callers that care pass it explicitly.
 	TabLength int
+
+	// StripSpaces mirrors self.stg.strip_spaces (support/
+	// badig_settings.py:47, default False) - whether Generate's
+	// reserved-keyword padding (generalSpaces, pipeline.go) collapses
+	// to "" instead of a single space. False is also Python's own
+	// default, so no special zero-value reasoning is needed here
+	// (unlike RemHeader above).
+	StripSpaces bool
+
+	// CapitalizeAll mirrors self.stg.capitalise_all (support/
+	// badig_settings.py:48, default False) - whether pass5CapitalizeAll
+	// (pipeline.go) uppercases every non-literal token's string value
+	// after the platform's own Pass 5 hook runs. Also defaults to
+	// False in Python, same as StripSpaces above.
+	CapitalizeAll bool
 }
