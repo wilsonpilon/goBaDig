@@ -665,6 +665,36 @@ func TestPass1FailsWhenFuncIsNotAtTheStartOfALine(t *testing.T) {
 	}
 }
 
+// recordingSink is a minimal DiagnosticSink that just keeps every
+// Diagnostic reported to it, in order - enough to assert on the
+// non-fatal DECLARE warnings (readDeclares' `warn` closure,
+// pipeline.go), which have no other observable effect.
+type recordingSink struct {
+	reports []Diagnostic
+}
+
+func (s *recordingSink) Report(d Diagnostic) {
+	s.reports = append(s.reports, d)
+}
+
+// runFakeWithSymbolsAndDiagnostics is runFakeWithSymbols but also
+// wires a recordingSink as ctx.Diagnostics, so a test can assert on
+// non-fatal warnings (Report calls) alongside the fatal `error` return.
+func runFakeWithSymbolsAndDiagnostics(t *testing.T, lines ...string) (*CompileContext, *recordingSink, error) {
+	t.Helper()
+	ctx := newFakeMultilineContext(lines, []string{"fake.dmx"})
+	sink := &recordingSink{}
+	ctx.Diagnostics = sink
+	platform := Platform{
+		Description: fakeDescription{},
+		Lexer:       fakeLexer{},
+		Parser:      fakeParser{},
+		Settings:    fakeSettings{},
+	}
+	_, err := Run(ctx, platform)
+	return ctx, sink, err
+}
+
 // runFakeWithSymbols is runFake but also returns the CompileContext,
 // so a test can inspect ctx.Symbols afterward - DECLARE writes
 // straight into those 3 tables (Declares/HardShortVars/
@@ -749,6 +779,94 @@ func TestPass1FailsOnADuplicateDeclaredAlias(t *testing.T) {
 	_, err := runFake(t, "declare a1:xx, b2:xx")
 	if err == nil {
 		t.Fatal("expected a fatal error reusing the same alias for two different variables, got none")
+	}
+}
+
+// The 5 tests below cover badig.py:771-790/823-839's non-fatal
+// (Info.log level 2) prefix-collision warning loops - each one is
+// crafted to trigger exactly ONE of the 5, so the assertion doesn't
+// depend on Go's randomized map iteration order across the other 4.
+// fakeDescription's VariableAliasLength is 2 (see above), so every
+// "prefix" here is just the first 2 characters.
+
+func TestPass1DeclareWarnsWhenABareLongNamesPrefixMatchesAnExistingAlias(t *testing.T) {
+	_, sink, err := runFakeWithSymbolsAndDiagnostics(t, "declare longname:lo", "declare lotsmore")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(sink.reports) != 1 {
+		t.Fatalf("reports = %v, want exactly 1", sink.reports)
+	}
+	want := "declared variable conflict: lotsmore longname:lo"
+	if got := sink.reports[0]; got.Severity != SeverityWarning || got.Message != want {
+		t.Fatalf("report = %+v, want Severity=SeverityWarning Message=%q", got, want)
+	}
+}
+
+func TestPass1DeclareWarnsWhenABareLongNamesPrefixMatchesAnotherReservedLongName(t *testing.T) {
+	_, sink, err := runFakeWithSymbolsAndDiagnostics(t, "declare abcdef", "declare abxyz")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(sink.reports) != 1 {
+		t.Fatalf("reports = %v, want exactly 1", sink.reports)
+	}
+	want := "reserved long variable conflict: abxyz abcdef"
+	if got := sink.reports[0]; got.Severity != SeverityWarning || got.Message != want {
+		t.Fatalf("report = %+v, want Severity=SeverityWarning Message=%q", got, want)
+	}
+}
+
+func TestPass1DeclareWarnsWhenABareLongNamesPrefixMatchesAReservedShortName(t *testing.T) {
+	_, sink, err := runFakeWithSymbolsAndDiagnostics(t, "declare ab", "declare abcdef")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(sink.reports) != 1 {
+		t.Fatalf("reports = %v, want exactly 1", sink.reports)
+	}
+	want := "reserved short variable conflict: abcdef ab"
+	if got := sink.reports[0]; got.Severity != SeverityWarning || got.Message != want {
+		t.Fatalf("report = %+v, want Severity=SeverityWarning Message=%q", got, want)
+	}
+}
+
+func TestPass1DeclareWarnsWhenAnExplicitAliasMatchesAnotherReservedLongNamesPrefix(t *testing.T) {
+	_, sink, err := runFakeWithSymbolsAndDiagnostics(t, "declare abcdef", "declare xyz:ab")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(sink.reports) != 1 {
+		t.Fatalf("reports = %v, want exactly 1", sink.reports)
+	}
+	want := "reserved long variable conflict: xyz:ab abcdef"
+	if got := sink.reports[0]; got.Severity != SeverityWarning || got.Message != want {
+		t.Fatalf("report = %+v, want Severity=SeverityWarning Message=%q", got, want)
+	}
+}
+
+func TestPass1DeclareWarnsWhenAnExplicitAliasMatchesAReservedShortName(t *testing.T) {
+	_, sink, err := runFakeWithSymbolsAndDiagnostics(t, "declare ab", "declare xyz:ab")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(sink.reports) != 1 {
+		t.Fatalf("reports = %v, want exactly 1", sink.reports)
+	}
+	want := "reserved short variable conflict: xyz:ab ab"
+	if got := sink.reports[0]; got.Severity != SeverityWarning || got.Message != want {
+		t.Fatalf("report = %+v, want Severity=SeverityWarning Message=%q", got, want)
+	}
+}
+
+// A nil ctx.Diagnostics (the default a caller who never wires one up
+// gets, same as every other test above this point in the file) must
+// never panic - the warnings are simply dropped, mirroring a sink that
+// chooses to ignore them.
+func TestPass1DeclareWarningsDoNotPanicWithNoDiagnosticSink(t *testing.T) {
+	_, err := runFakeWithSymbols(t, "declare abcdef", "declare abxyz")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
 	}
 }
 
@@ -919,6 +1037,39 @@ func TestPass3IncludeResolvesRelativePathsAgainstTheMainFileNotTheIncludingFile(
 	wantRequested := []string{"mid.fake", "leaf.fake"}
 	if strings.Join(requested, "|") != strings.Join(wantRequested, "|") {
 		t.Fatalf("requested paths = %v, want %v (bare \"leaf.fake\" inside mid.fake must resolve against the MAIN file's own directory, Achado 2 - not against mid.fake's)", requested, wantRequested)
+	}
+}
+
+// TestPass3IncludeRecursesThroughThreeLevelsSharingSymbolTables closes
+// the "[ ] Suporte a INCLUDE recursivo" checklist item (OUTLINE.md,
+// Bloco 1/Fase 3) - the 2 existing tests above only go 1 level deep
+// (TestPass3IncludeSharesSymbolTablesByPointer) or 2 levels deep for
+// path resolution alone (TestPass3IncludeResolvesRelativePathsAgainst
+// TheMainFileNotTheIncludingFile, no DECLARE involved). This one goes
+// 3 levels deep (fake.dmx -> a.fake -> b.fake -> c.fake) with a
+// DECLARE at the deepest file, confirming resolveInclude's own
+// recursion (it calls Lex/Parse again on each nested file, same
+// ctx.Symbols pointer every time, no depth limit coded anywhere) truly
+// supports MORE than 2 levels, not just exactly 2.
+func TestPass3IncludeRecursesThroughThreeLevelsSharingSymbolTables(t *testing.T) {
+	ctx, result, err := runFakeWithInclude(t,
+		[]string{"PRINT 0", `include "a.fake"`, "PRINT 9"},
+		map[string][]string{
+			"a.fake": {`include "b.fake"`},
+			"b.fake": {`include "c.fake"`},
+			"c.fake": {"declare longname:zz", "PRINT 1"},
+		},
+		nil,
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []string{"10 PRINT 0", "20 PRINT 1", "30 PRINT 9"}
+	if strings.Join(result.Code, "|") != strings.Join(want, "|") {
+		t.Fatalf("Code = %v, want %v (3 levels of INCLUDE must still splice content and drop the DECLARE line)", result.Code, want)
+	}
+	if got := ctx.Symbols.Declares["longname@c.fake"]; got != "zz" {
+		t.Fatalf("ctx.Symbols.Declares[%q] = %q, want %q (a DECLARE 3 levels deep must still be visible on the main file's own Symbols)", "longname@c.fake", got, "zz")
 	}
 }
 

@@ -571,6 +571,29 @@ func isAlphanumeric(s string) bool {
 	return true
 }
 
+// truncate mirrors Python's `s[:n]` slicing, which never errors on a
+// string shorter than n - used by readDeclares' prefix-collision
+// warnings (dec_long.lval[:vc] in get_declares) where Go's own slicing
+// would panic instead.
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n]
+}
+
+// longNameFromKey splits a SymbolTables "longname@file" key and
+// returns just the longname half - mirrors get_declares' own
+// `var.split('@')[0]` (badig.py:772, 813), used to report which
+// existing declare/reservation a new DECLARE collides with.
+func longNameFromKey(key string) string {
+	name, _, found := strings.Cut(key, "@")
+	if !found {
+		return key
+	}
+	return name
+}
+
 // tokenTextEqual mirrors compare_func_args (badig.py:1139-1147): joins
 // each slice's token values with a space and compares the text -
 // used to skip a redundant `param = param` self-assignment when a
@@ -805,9 +828,13 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 	// neither `,` nor NEWLINE, then blindly consumes one token
 	// assuming it's `:`) - replicated exactly, not tightened.
 	//
-	// Deliberately not ported: 5 non-fatal (Info.log level 2)
-	// prefix-collision warning loops, same as get_hard_variable's own
-	// skipped warnings (ver OUTLINE.md).
+	// The 5 non-fatal (Info.log level 2) prefix-collision warning
+	// loops (badig.py:771-790, 823-839) are reported through
+	// ctx.Diagnostics as SeverityWarning, same gate the original uses
+	// (VERBOSE_LEVEL deciding whether level-2 ever prints is still not
+	// ported - ver OUTLINE.md Bloco 5 - so every warning here always
+	// reaches the sink; a nil sink, same as a caller who never wired
+	// one up, simply drops them).
 	readDeclares := func() error {
 		aliasLen := platform.Description.VariableAliasLength()
 		reserved := platform.Description.ReservedKeywords()
@@ -819,6 +846,11 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 				}
 			}
 			return false
+		}
+		warn := func(pos Position, message string) {
+			if ctx.Diagnostics != nil {
+				ctx.Diagnostics.Report(Diagnostic{Severity: SeverityWarning, Message: message, Pos: &pos})
+			}
 		}
 
 		for {
@@ -842,7 +874,29 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 			key := longName + "@" + longTok.Pos.File()
 
 			if i < len(tokens) && (tokens[i].Value == "," || tokens[i].Kind == KindNewline) {
-				// Bare reservation, no explicit alias.
+				// Bare reservation, no explicit alias - badig.py:771-790's
+				// 3 warning loops (the long name's own prefix-collision
+				// checks; the fatal "already reserved" check in the same
+				// Python loop is already covered by the Declares/
+				// HardLongVars lookups elsewhere in this function).
+				truncatedLong := truncate(longName, aliasLen)
+				for existingKey, existingAlias := range ctx.Symbols.Declares {
+					if truncatedLong == existingAlias {
+						warn(longTok.Pos, fmt.Sprintf("declared variable conflict: %s %s:%s", longName, longNameFromKey(existingKey), existingAlias))
+					}
+				}
+				for existingKey := range ctx.Symbols.HardLongVars {
+					existingLong := longNameFromKey(existingKey)
+					if truncatedLong == truncate(existingLong, aliasLen) {
+						warn(longTok.Pos, fmt.Sprintf("reserved long variable conflict: %s %s", longName, existingLong))
+					}
+				}
+				for existingShort := range ctx.Symbols.HardShortVars {
+					if truncatedLong == existingShort {
+						warn(longTok.Pos, fmt.Sprintf("reserved short variable conflict: %s %s", longName, existingShort))
+					}
+				}
+
 				if len(longName) == aliasLen {
 					ctx.Symbols.HardShortVars[longName] = true
 				} else {
@@ -880,6 +934,19 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 			}
 			if ctx.Symbols.HardLongVars[key] {
 				return Diagnostic{Severity: SeverityError, Message: fmt.Sprintf("long variable already reserved: %s", longName), Pos: &longTok.Pos}
+			}
+			// badig.py:829-839's remaining 2 warning loops - the
+			// explicit short alias' own prefix-collision checks.
+			for existingKey := range ctx.Symbols.HardLongVars {
+				existingLong := longNameFromKey(existingKey)
+				if shortName == truncate(existingLong, aliasLen) {
+					warn(shortTok.Pos, fmt.Sprintf("reserved long variable conflict: %s:%s %s", longName, shortName, existingLong))
+				}
+			}
+			for existingShort := range ctx.Symbols.HardShortVars {
+				if shortName == existingShort {
+					warn(shortTok.Pos, fmt.Sprintf("reserved short variable conflict: %s:%s %s", longName, shortName, existingShort))
+				}
 			}
 			ctx.Symbols.Declares[key] = shortName
 
