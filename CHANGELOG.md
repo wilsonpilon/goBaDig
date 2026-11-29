@@ -35,6 +35,26 @@ exata do pacote.
 
 ---
 
+## [1.55.0] — 2026-11-29 — bloco **NEW**, feature **audit-gaps-closed** (build 0)
+
+Fecha 2 itens pequenos deixados em aberto pela auditoria de
+compatibilidade de 2026-11-28 (`OUTLINE.md`, seção "Estado de
+compatibilidade com o BADIG Python original"): (1) `DECLARE` ganha os 5
+loops de aviso não-fatal do `get_declares` original (`Info.log` nível
+2 - conflito de prefixo entre um nome/alias novo e um já
+declarado/reservado), reportados via `ctx.Diagnostics` como
+`SeverityWarning` (primeiro uso real desse campo em `internal/core` -
+um sink não configurado simplesmente descarta, sem erro); e (2)
+suporte a `INCLUDE` recursivo com tabelas de símbolo compartilhadas,
+que já funcionava desde a implementação original do `INCLUDE`
+(2026-11-22) mas tinha ficado marcado "não verificado" no `OUTLINE.md`
+- confirmado agora com um novo teste de 3 níveis de aninhamento
+(checkbox corrigido de `[ ]` pra `[x]`). Nenhuma mudança de
+comportamento em uma compilação normal - só fecha avisos/documentação
+que faltavam. Ver `docs/releases/v1.55.0.md`.
+
+---
+
 ## [1.54.0] — 2026-11-28 — bloco **NEW**, feature **compile-settings-wiring** (build 0)
 
 Início do Bloco 5 (parser de argumentos real): o catálogo de opções
