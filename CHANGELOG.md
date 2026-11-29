@@ -35,11 +35,34 @@ exata do pacote.
 
 ---
 
+## [1.60.0] — 2026-11-29 — bloco **NEW**, feature **verbose-level** (build 0)
+
+Bloco 5, Fase 4 (`OUTLINE.md`) - **fecha o Bloco 5 por completo**.
+`VERBOSE_LEVEL` agora controla de verdade o nível de detalhe das
+mensagens de conversão (0 silencioso a 5 detalhado, default 3 - igual
+ao Python), nas 3 plataformas: a cascata de progresso ("Basic
+Dignified: ...", "Converting: ...", "Lexing.", "N tokens created em
+Xs.", "Saving file: ...", "arquivo saved.") e os 5 avisos não-fatais
+do `DECLARE` (nível 2) - que nunca tinham sido impressos em lugar
+nenhum até agora, já que nenhuma interface jamais conectou
+`ctx.Diagnostics` a um sink real. Novo `core.Logger`
+(`internal/core/log.go`), nil-safe, mesma escala de níveis/marcadores
+do `Infolog` original. Achado: o catálogo tinha `VERBOSE_LEVEL` com
+`Max: 4` - corrigido pra `5` (o nível "itens" do Python, onde ficam os
+tempos de Lex/Parse/Generate). `goBaDig <arquivo>` (CLI direto) ganha
+`--verbose-level <n>`. **Mudança de comportamento visível**: com o
+default de fábrica (3), toda compilação passa a imprimir 2 linhas de
+progresso que antes não apareciam - fiel ao Python, documentada, não
+escondida. Ver `docs/releases/v1.60.0.md`.
+
+---
+
 ## [1.59.0] — 2026-11-29 — bloco **NEW**, feature **label-report** (build 0)
 
 Bloco 5, Fase 3c (`OUTLINE.md`) - terceira e última sub-rodada da
-Fase 3: **fecha o Bloco 5 por completo**. `LABEL_REPORT` agora chega
-de verdade numa compilação, nas 3 plataformas - diferente dos outros
+Fase 3, fechando os "5 relatórios" do BADIG original.
+`LABEL_REPORT` agora chega de verdade numa compilação, nas 3
+plataformas - diferente dos outros
 4 relatórios, não é um arquivo separado: é um comentário à direita
 anexado à própria linha Classic gerada, nomeando cada label/função
 que ela declara (`<nome`) ou referencia (`>nome` pra jump/chamada,
