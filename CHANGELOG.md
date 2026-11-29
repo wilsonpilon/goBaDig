@@ -35,6 +35,23 @@ exata do pacote.
 
 ---
 
+## [1.59.0] — 2026-11-29 — bloco **NEW**, feature **label-report** (build 0)
+
+Bloco 5, Fase 3c (`OUTLINE.md`) - terceira e última sub-rodada da
+Fase 3: **fecha o Bloco 5 por completo**. `LABEL_REPORT` agora chega
+de verdade numa compilação, nas 3 plataformas - diferente dos outros
+4 relatórios, não é um arquivo separado: é um comentário à direita
+anexado à própria linha Classic gerada, nomeando cada label/função
+que ela declara (`<nome`) ou referencia (`>nome` pra jump/chamada,
+`*nome` pra saída de loop). Achado confirmado lendo os 3 módulos
+Python: o separador (`c_lab_rep_rem`) é DIFERENTE por plataforma -
+`" '"` no MSX, `" REM"` no ZX81 (sem atalho de `'`), `" : REM "` no
+ZX Spectrum (precisa de um `:` explícito antes do `REM`). `goBaDig
+<arquivo>` (CLI direto) ganha `--label-report`. Ver
+`docs/releases/v1.59.0.md`.
+
+---
+
 ## [1.58.0] — 2026-11-29 — bloco **NEW**, feature **lexer-parser-reports** (build 0)
 
 Bloco 5, Fase 3b (`OUTLINE.md`) - segunda de 3 sub-rodadas dos "5
