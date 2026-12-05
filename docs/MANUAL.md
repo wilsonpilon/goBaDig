@@ -246,6 +246,7 @@ passo manual/deliberado (ver histórico em `docs/releases/`).
 ```console
 goBaDig                        # banner curto (não entra no console)
 goBaDig --help                 # lista de opções
+goBaDig --version              # versão (bloco/feature) e sai
 goBaDig --man                  # índice da referência estilo "man"
 goBaDig --man compile          # referência de um tópico específico
 goBaDig --tui                  # abre a interface de terminal

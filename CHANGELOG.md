@@ -35,6 +35,18 @@ exata do pacote.
 
 ---
 
+## [1.61.0] — 2026-12-05 — bloco **NEW**, feature **cli-version-flag** (build 0)
+
+`goBaDig --version`/`-version` (CLI direto): mostra a versão (bloco/
+feature) e sai, igual o comando `version` que o console (`--cli`) já
+tinha - último item pequeno do Bloco 5 (`OUTLINE.md`), já fechado por
+completo no resto. Novo `ModeVersion` em `internal/cli/cli.go`, nova
+`VersionText()` compartilhada pelo CLI direto e pelo console (que
+passou a chamá-la em vez de duplicar o formato da mensagem). `--help`
+documenta a flag nova. Ver `docs/releases/v1.61.0.md`.
+
+---
+
 ## [1.60.0] — 2026-11-29 — bloco **NEW**, feature **verbose-level** (build 0)
 
 Bloco 5, Fase 4 (`OUTLINE.md`) - **fecha o Bloco 5 por completo**.
