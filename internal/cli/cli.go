@@ -28,6 +28,7 @@ const (
 	ModeBanner Mode = iota
 	ModeHelp
 	ModeMan
+	ModeVersion
 	ModeTUI
 	ModeGUI
 	ModeConsole
@@ -46,6 +47,8 @@ func Parse(args []string) Mode {
 			return ModeHelp
 		case "-man", "--man":
 			return ModeMan
+		case "-version", "--version":
+			return ModeVersion
 		case "-tui", "--tui":
 			return ModeTUI
 		case "-gui", "--gui":
@@ -73,6 +76,7 @@ USO:
 
 OPCOES (stub - o conjunto completo ainda esta em planejamento, ver OUTLINE.md):
     --help         mostra esta ajuda e sai
+    --version      mostra a versao (bloco/feature) e sai
     --man [topico] mostra a pagina de referencia (estilo "man"); sem
                    topico, lista os disponiveis (comandos do goBaDig
                    e, nas fases seguintes, dicionario de BASIC MSX e
@@ -144,6 +148,13 @@ entre interfaces".
 `, version.Version)
 }
 
+// VersionText is the --version output - same wording as the console's
+// own "version" command (ver console.go), so both report identically.
+func VersionText() string {
+	return fmt.Sprintf("goBaDig v%s (bloco %s, feature %s)",
+		version.Version, version.Block, version.Feature)
+}
+
 // Banner is the short message printed when goBaDig runs with no flags.
 func Banner() string {
 	return fmt.Sprintf("goBaDig v%s (bloco %s, feature %s) - use --help para as opcoes.\n",
@@ -203,6 +214,9 @@ func Run(args []string) (handled bool, exitCode int) {
 		return true, 0
 	case ModeMan:
 		return true, runMan(manTopicArg(args))
+	case ModeVersion:
+		fmt.Fprintln(os.Stdout, VersionText())
+		return true, 0
 	case ModeIncFile:
 		return true, runIncFile(incFileArg(args))
 	case ModeBanner:

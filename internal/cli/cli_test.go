@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/wilsonpilon/goBaDig/internal/version"
 )
 
 func TestParse(t *testing.T) {
@@ -17,6 +19,8 @@ func TestParse(t *testing.T) {
 		{"help long", []string{"--help"}, ModeHelp},
 		{"help short", []string{"-h"}, ModeHelp},
 		{"man", []string{"--man"}, ModeMan},
+		{"version long", []string{"--version"}, ModeVersion},
+		{"version short", []string{"-version"}, ModeVersion},
 		{"tui", []string{"--tui"}, ModeTUI},
 		{"gui", []string{"--gui"}, ModeGUI},
 		{"cli", []string{"--cli"}, ModeConsole},
@@ -34,13 +38,22 @@ func TestParse(t *testing.T) {
 }
 
 func TestRunHandlesNonInteractiveModes(t *testing.T) {
-	for _, args := range [][]string{{"--help"}, {"--man"}, {}} {
+	for _, args := range [][]string{{"--help"}, {"--man"}, {"--version"}, {}} {
 		handled, code := Run(args)
 		if !handled {
 			t.Fatalf("Run(%v): expected handled=true", args)
 		}
 		if code != 0 {
 			t.Fatalf("Run(%v): expected exit code 0, got %d", args, code)
+		}
+	}
+}
+
+func TestVersionTextMatchesVersionPackage(t *testing.T) {
+	got := VersionText()
+	for _, want := range []string{version.Version, version.Block, version.Feature} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("VersionText() = %q, missing %q", got, want)
 		}
 	}
 }

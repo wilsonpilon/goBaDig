@@ -20,7 +20,6 @@ import (
 	"github.com/wilsonpilon/goBaDig/internal/options"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
 	"github.com/wilsonpilon/goBaDig/internal/theme"
-	"github.com/wilsonpilon/goBaDig/internal/version"
 )
 
 const defaultCLIThemeID = "cli-vscode-dark"
@@ -155,8 +154,7 @@ func (s *consoleState) execute(line string) bool {
 	case "about":
 		fmt.Fprintln(s.out, about.Short())
 	case "version":
-		fmt.Fprintf(s.out, "goBaDig v%s (bloco %s, feature %s)\n",
-			version.Version, version.Block, version.Feature)
+		fmt.Fprintln(s.out, VersionText())
 	case "theme":
 		s.executeTheme(argument)
 	case "dialect":
