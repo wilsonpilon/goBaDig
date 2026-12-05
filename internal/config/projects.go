@@ -2,6 +2,7 @@ package config
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -107,4 +108,21 @@ func (s *Store) ListProjects() ([]Project, error) {
 		return nil, fmt.Errorf("iterate projects: %w", err)
 	}
 	return projects, nil
+}
+
+// ProjectExists reports whether name is a saved project - the clear,
+// Portuguese-errorable check SetProjectOption's own callers (console,
+// TUI) run before writing an override, instead of letting an unknown
+// project surface as a raw SQLite foreign-key violation from
+// project_options' own FOREIGN KEY(project) REFERENCES projects(name).
+func (s *Store) ProjectExists(name string) (bool, error) {
+	var exists int
+	err := s.db.QueryRow(`SELECT 1 FROM projects WHERE name = ?`, name).Scan(&exists)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("check project %q: %w", name, err)
+	}
+	return true, nil
 }

@@ -295,6 +295,150 @@ func TestSettingsCommandListsCoreAndCurrentDialectOptions(t *testing.T) {
 	}
 }
 
+func TestProjectSetCommandShowsInheritedThenOverriddenValue(t *testing.T) {
+	store, err := config.Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.CreateProject("MeuJogo", t.TempDir(), options.CategoryMSX); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	state := &consoleState{out: &out, store: store}
+
+	state.executeProjectSet("MeuJogo INITIAL_LINE")
+	if !strings.Contains(out.String(), "INITIAL_LINE = 10 (herdado do global)") {
+		t.Fatalf("executeProjectSet with no override set should report the inherited global value; got: %s", out.String())
+	}
+
+	out.Reset()
+	state.executeProjectSet("MeuJogo INITIAL_LINE 500")
+	if !strings.Contains(out.String(), "INITIAL_LINE = 500") {
+		t.Fatalf("executeProjectSet(MeuJogo INITIAL_LINE 500) confirmation missing; got: %s", out.String())
+	}
+
+	out.Reset()
+	state.executeProjectSet("MeuJogo INITIAL_LINE")
+	if !strings.Contains(out.String(), "INITIAL_LINE = 500 (override do projeto") {
+		t.Fatalf("executeProjectSet after setting an override should report it as an override; got: %s", out.String())
+	}
+
+	// The global value itself must stay untouched by a project-only override.
+	global, err := store.GetOption(options.CategoryCore, "INITIAL_LINE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if global != "10" {
+		t.Fatalf("global INITIAL_LINE after a project override = %q, want the untouched default %q", global, "10")
+	}
+}
+
+func TestProjectSetCommandRejectsAnUnknownProject(t *testing.T) {
+	store, err := config.Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	var out bytes.Buffer
+	state := &consoleState{out: &out, store: store}
+	state.executeProjectSet("NaoExiste INITIAL_LINE 500")
+	if !strings.Contains(out.String(), "erro") {
+		t.Fatalf("executeProjectSet for an unknown project: want an error, got: %s", out.String())
+	}
+}
+
+func TestProjectClearCommandRevertsToTheGlobalValue(t *testing.T) {
+	store, err := config.Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.CreateProject("MeuJogo", t.TempDir(), options.CategoryMSX); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	state := &consoleState{out: &out, store: store}
+	state.executeProjectSet("MeuJogo INITIAL_LINE 500")
+
+	out.Reset()
+	state.executeProjectClear("MeuJogo INITIAL_LINE")
+	if !strings.Contains(out.String(), "revertido") {
+		t.Fatalf("executeProjectClear confirmation missing; got: %s", out.String())
+	}
+
+	out.Reset()
+	state.executeProjectSet("MeuJogo INITIAL_LINE")
+	if !strings.Contains(out.String(), "herdado do global") {
+		t.Fatalf("executeProjectSet after a clear should report the inherited global value again; got: %s", out.String())
+	}
+}
+
+func TestProjectSettingsCommandListsOnlyThatProjectsOverrides(t *testing.T) {
+	store, err := config.Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.CreateProject("MeuJogo", t.TempDir(), options.CategoryMSX); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	state := &consoleState{out: &out, store: store}
+	state.executeProjectSet("MeuJogo INITIAL_LINE 500")
+
+	out.Reset()
+	state.executeProjectSettings("MeuJogo")
+	got := out.String()
+	if !strings.Contains(got, "INITIAL_LINE = 500") {
+		t.Fatalf("executeProjectSettings should list the override; got:\n%s", got)
+	}
+	if !strings.Contains(got, "nenhum - usa os valores globais") {
+		t.Fatalf("executeProjectSettings should report no overrides for the dialect category; got:\n%s", got)
+	}
+}
+
+// TestCompileCommandAppliesAProjectOverrideAutomatically confirms
+// executeCompile itself (not just ResolveCompileInputs in isolation,
+// ver internal/dialect's own test) picks up a project's override just
+// from the file sitting inside that project's own folder - no need to
+// name the project again at compile time.
+func TestCompileCommandAppliesAProjectOverrideAutomatically(t *testing.T) {
+	dir := t.TempDir()
+	dmxPath := filepath.Join(dir, "programa.dmx")
+	if err := os.WriteFile(dmxPath, []byte("print 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := config.Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.CreateProject("MeuJogo", dir, options.CategoryMSX); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetProjectOption("MeuJogo", options.CategoryCore, "INITIAL_LINE", "500"); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	state := &consoleState{out: &out, store: store}
+	state.executeCompile(dmxPath)
+
+	listing, err := os.ReadFile(strings.TrimSuffix(dmxPath, ".dmx") + ".amx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(listing), "500 ") {
+		t.Fatalf("listing = %q, want it to start with line 500 (MeuJogo's own override, picked up automatically)", listing)
+	}
+}
+
 func TestCompileCommandWritesAmxAndBmxNextToTheSourceFile(t *testing.T) {
 	dir := t.TempDir()
 	dmxPath := filepath.Join(dir, "programa.dmx")

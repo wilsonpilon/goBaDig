@@ -163,6 +163,12 @@ func (s *consoleState) execute(line string) bool {
 		s.executeSet(argument)
 	case "settings":
 		s.executeSettings()
+	case "projectset":
+		s.executeProjectSet(argument)
+	case "projectclear":
+		s.executeProjectClear(argument)
+	case "projectsettings":
+		s.executeProjectSettings(argument)
 	case "compile":
 		s.executeCompile(argument)
 	case "execute":
@@ -364,6 +370,140 @@ func (s *consoleState) printOptions(category string) error {
 	return nil
 }
 
+// executeProjectSet implements "PROJECTSET <projeto> <OPCAO> [VALOR]":
+// the per-project counterpart to SET (OUTLINE.md, Bloco 6, "override
+// de opcao por projeto") - with no VALOR, shows the option's EFFECTIVE
+// value for that project (its own override if it has one, otherwise
+// the inherited global value, labeled either way) and, with one,
+// validates and persists a project-only override that from then on
+// wins over the global value whenever this project compiles (ver
+// Store.ResolveOption, internal/dialect's own ResolveCompileInputs).
+func (s *consoleState) executeProjectSet(argument string) {
+	if argument == "" {
+		fmt.Fprintln(s.out, `uso: projectset <projeto> <OPCAO> [VALOR] (sem VALOR, mostra o valor efetivo - override ou herdado do global)`)
+		return
+	}
+	project, rest, ok := strings.Cut(argument, " ")
+	project = strings.TrimSpace(project)
+	rest = strings.TrimSpace(rest)
+	if !ok || rest == "" {
+		fmt.Fprintln(s.out, `uso: projectset <projeto> <OPCAO> [VALOR]`)
+		return
+	}
+	key, value, hasValue := strings.Cut(rest, " ")
+	key = strings.TrimSpace(key)
+	value = strings.TrimSpace(value)
+
+	category, err := s.findOptionCategory(key)
+	if err != nil {
+		fmt.Fprintln(s.out, err)
+		return
+	}
+	if err := s.loadOptions(category); err != nil {
+		fmt.Fprintf(s.out, "erro ao carregar opções: %v\n", err)
+		return
+	}
+
+	field, _ := options.Find(category, key)
+	if !hasValue || value == "" {
+		current, err := s.store.ResolveOption(project, category, field.Key)
+		if err != nil {
+			fmt.Fprintf(s.out, "erro ao ler opção: %v\n", err)
+			return
+		}
+		if _, overrideErr := s.store.GetProjectOption(project, category, field.Key); overrideErr == nil {
+			fmt.Fprintf(s.out, "%s = %s (override do projeto %q)\n", field.Key, current, project)
+		} else {
+			fmt.Fprintf(s.out, "%s = %s (herdado do global)\n", field.Key, current)
+		}
+		return
+	}
+	if err := s.store.SetProjectOption(project, category, field.Key, value); err != nil {
+		fmt.Fprintf(s.out, "erro: %v\n", err)
+		return
+	}
+	fmt.Fprintf(s.out, "%s = %s (override do projeto %q)\n", field.Key, value, project)
+}
+
+// executeProjectClear implements "PROJECTCLEAR <projeto> <OPCAO>":
+// removes that option's override for projeto, if any, reverting it
+// back to inheriting the global value - the undo for executeProjectSet.
+func (s *consoleState) executeProjectClear(argument string) {
+	if argument == "" {
+		fmt.Fprintln(s.out, `uso: projectclear <projeto> <OPCAO> (remove o override, volta a herdar do global)`)
+		return
+	}
+	project, key, ok := strings.Cut(argument, " ")
+	project = strings.TrimSpace(project)
+	key = strings.TrimSpace(key)
+	if !ok || key == "" {
+		fmt.Fprintln(s.out, `uso: projectclear <projeto> <OPCAO>`)
+		return
+	}
+
+	category, err := s.findOptionCategory(key)
+	if err != nil {
+		fmt.Fprintln(s.out, err)
+		return
+	}
+	if err := s.loadOptions(category); err != nil {
+		fmt.Fprintf(s.out, "erro ao carregar opções: %v\n", err)
+		return
+	}
+
+	field, _ := options.Find(category, key)
+	if err := s.store.ClearProjectOption(project, category, field.Key); err != nil {
+		fmt.Fprintf(s.out, "erro: %v\n", err)
+		return
+	}
+	fmt.Fprintf(s.out, "%s revertido pro valor global no projeto %q\n", field.Key, project)
+}
+
+// executeProjectSettings implements "PROJECTSETTINGS <projeto>": lists
+// every override (and only overrides, not the inherited global values
+// too) projeto has in options.CategoryCore plus the session's current
+// dialect - the project-scoped counterpart to executeSettings.
+func (s *consoleState) executeProjectSettings(project string) {
+	project = strings.TrimSpace(project)
+	if project == "" {
+		fmt.Fprintln(s.out, "uso: projectsettings <projeto>")
+		return
+	}
+	if err := s.openStore(); err != nil {
+		fmt.Fprintf(s.out, "erro ao abrir configurações: %v\n", err)
+		return
+	}
+	dialect := s.currentDialect()
+	fmt.Fprintf(s.out, "Overrides do projeto %q (Basic Dignified):\n", project)
+	if err := s.printProjectOptions(project, options.CategoryCore); err != nil {
+		fmt.Fprintf(s.out, "  erro: %v\n", err)
+	}
+	fmt.Fprintf(s.out, "Overrides do projeto %q (%s):\n", project, dialect)
+	if err := s.printProjectOptions(project, dialect); err != nil {
+		fmt.Fprintf(s.out, "  erro: %v\n", err)
+	}
+}
+
+func (s *consoleState) printProjectOptions(project, category string) error {
+	if err := s.loadOptions(category); err != nil {
+		return err
+	}
+	values, err := s.store.ListProjectOptions(project, category)
+	if err != nil {
+		return err
+	}
+	if len(values) == 0 {
+		fmt.Fprintln(s.out, "  (nenhum - usa os valores globais)")
+		return nil
+	}
+	for _, field := range options.ForCategory(category) {
+		if value, ok := values[field.Key]; ok {
+			fmt.Fprintf(s.out, "  %s = %s\n", field.Key, value)
+		}
+	}
+	return nil
+}
+
 // executeCompile implements the console's own "compile
 // <arquivo.dmx|arquivo.dzx|arquivo.dzs|arquivo.asm>" command - the
 // interactive-mode counterpart to "goBaDig <arquivo.dmx>" at the
@@ -387,7 +527,12 @@ func (s *consoleState) executeCompile(path string) {
 		fmt.Fprintf(s.out, "erro ao abrir configurações: %v\n", err)
 		return
 	}
-	settings, msxParser, reports, err := dialect.ResolveCompileInputs(s.store)
+	project, err := s.store.ProjectForPath(path)
+	if err != nil {
+		fmt.Fprintf(s.out, "erro ao ler opções: %v\n", err)
+		return
+	}
+	settings, msxParser, reports, err := dialect.ResolveCompileInputs(s.store, project)
 	if err != nil {
 		fmt.Fprintf(s.out, "erro ao ler opções: %v\n", err)
 		return

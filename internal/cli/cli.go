@@ -272,7 +272,12 @@ func runCompile(path string, overrides compileOverrides) int {
 	}
 	defer store.Close()
 
-	settings, msxParser, reports, err := dialect.ResolveCompileInputs(store)
+	project, err := store.ProjectForPath(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		return 1
+	}
+	settings, msxParser, reports, err := dialect.ResolveCompileInputs(store, project)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
 		return 1

@@ -20,7 +20,7 @@ func openTestStore(t *testing.T) *Store {
 func TestCompileSettingsSeedsAndReadsTheCatalogDefaults(t *testing.T) {
 	store := openTestStore(t)
 
-	settings, err := store.CompileSettings()
+	settings, err := store.CompileSettings("")
 	if err != nil {
 		t.Fatalf("CompileSettings: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestCompileSettingsReflectsStripSpacesAndCapitalizeAll(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	settings, err := store.CompileSettings()
+	settings, err := store.CompileSettings("")
 	if err != nil {
 		t.Fatalf("CompileSettings: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestCompileSettingsReflectsLabelReport(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	settings, err := store.CompileSettings()
+	settings, err := store.CompileSettings("")
 	if err != nil {
 		t.Fatalf("CompileSettings: %v", err)
 	}
@@ -86,7 +86,7 @@ func TestCompileSettingsReflectsAPersistedChange(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	settings, err := store.CompileSettings()
+	settings, err := store.CompileSettings("")
 	if err != nil {
 		t.Fatalf("CompileSettings: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestCompileSettingsReflectsAPersistedChange(t *testing.T) {
 
 func TestTranslateUnicodeDefaultsToFalse(t *testing.T) {
 	store := openTestStore(t)
-	translate, err := store.TranslateUnicode()
+	translate, err := store.TranslateUnicode("")
 	if err != nil {
 		t.Fatalf("TranslateUnicode: %v", err)
 	}
@@ -111,7 +111,7 @@ func TestTranslateUnicodeDefaultsToFalse(t *testing.T) {
 
 func TestReportSettingsDefaultsToAllFalse(t *testing.T) {
 	store := openTestStore(t)
-	reports, err := store.ReportSettings()
+	reports, err := store.ReportSettings("")
 	if err != nil {
 		t.Fatalf("ReportSettings: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestReportSettingsReflectsAPersistedChange(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reports, err := store.ReportSettings()
+	reports, err := store.ReportSettings("")
 	if err != nil {
 		t.Fatalf("ReportSettings: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestMSXParserOptionsTranslatesTheCatalogEnumsToTheParsersOwnCodes(t *testin
 		t.Fatal(err)
 	}
 
-	translate, convertPrint, stripThenGoto, err := store.MSXParserOptions()
+	translate, convertPrint, stripThenGoto, err := store.MSXParserOptions("")
 	if err != nil {
 		t.Fatalf("MSXParserOptions: %v", err)
 	}
@@ -196,7 +196,7 @@ func TestMSXParserOptionsTranslatesTheCatalogEnumsToTheParsersOwnCodes(t *testin
 
 func TestMSXParserOptionsDefaultsToNoneForBothEnums(t *testing.T) {
 	store := openTestStore(t)
-	translate, convertPrint, stripThenGoto, err := store.MSXParserOptions()
+	translate, convertPrint, stripThenGoto, err := store.MSXParserOptions("")
 	if err != nil {
 		t.Fatalf("MSXParserOptions: %v", err)
 	}

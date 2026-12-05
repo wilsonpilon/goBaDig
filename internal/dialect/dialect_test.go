@@ -30,7 +30,7 @@ func TestResolveCompileInputsReflectsThePersistedStore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	settings, msxParser, _, err := ResolveCompileInputs(store)
+	settings, msxParser, _, err := ResolveCompileInputs(store, "")
 	if err != nil {
 		t.Fatalf("ResolveCompileInputs: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestCompileByExtensionHonorsResolvedSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	settings, msxParser, _, err := ResolveCompileInputs(store)
+	settings, msxParser, _, err := ResolveCompileInputs(store, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,6 +80,65 @@ func TestCompileByExtensionHonorsResolvedSettings(t *testing.T) {
 	}
 	if !strings.HasPrefix(string(listing), "500 ") {
 		t.Fatalf("listing = %q, want it to start with line 500 (INITIAL_LINE override)", listing)
+	}
+}
+
+// TestResolveCompileInputsPrefersAProjectOverrideOverTheGlobalValue
+// closes OUTLINE.md's Bloco 6 gap ("override de opcao por projeto") -
+// a saved project's own override reaches the generated listing, same
+// as TestCompileByExtensionHonorsResolvedSettings already confirmed
+// for the global value, and the global value itself stays untouched.
+func TestResolveCompileInputsPrefersAProjectOverrideOverTheGlobalValue(t *testing.T) {
+	dir := t.TempDir()
+	dmxPath := filepath.Join(dir, "hello.dmx")
+	if err := os.WriteFile(dmxPath, []byte("print 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := config.Open(filepath.Join(dir, "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.EnsureOptionDefaults(options.CategoryCore, options.Catalog()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOption(options.CategoryCore, "INITIAL_LINE", "10"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CreateProject("MeuJogo", dir, options.CategoryMSX); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetProjectOption("MeuJogo", options.CategoryCore, "INITIAL_LINE", "500"); err != nil {
+		t.Fatal(err)
+	}
+
+	project, err := store.ProjectForPath(dmxPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings, msxParser, _, err := ResolveCompileInputs(store, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	classicPath, _, err := CompileByExtension(dmxPath, settings, msxParser, nil)
+	if err != nil {
+		t.Fatalf("CompileByExtension: %v", err)
+	}
+	listing, err := os.ReadFile(classicPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(listing), "500 ") {
+		t.Fatalf("listing = %q, want it to start with line 500 (the project's own override)", listing)
+	}
+
+	global, err := store.GetOption(options.CategoryCore, "INITIAL_LINE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if global != "10" {
+		t.Fatalf("global INITIAL_LINE after a project override = %q, want the untouched value %q", global, "10")
 	}
 }
 

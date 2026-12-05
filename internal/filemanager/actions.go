@@ -27,7 +27,12 @@ func (fm *FileManager) compileSelected() {
 		fm.compileAsmSelected(path)
 		return
 	}
-	settings, msxParser, reports, err := dialect.ResolveCompileInputs(fm.store)
+	project, err := fm.store.ProjectForPath(path)
+	if err != nil {
+		fm.setStatus(fmt.Sprintf(" erro ao ler opções: %v", err))
+		return
+	}
+	settings, msxParser, reports, err := dialect.ResolveCompileInputs(fm.store, project)
 	if err != nil {
 		fm.setStatus(fmt.Sprintf(" erro ao ler opções: %v", err))
 		return

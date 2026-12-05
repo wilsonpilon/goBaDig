@@ -75,13 +75,20 @@ func ResolveBackend(ext, backend string) (string, error) {
 // Fases 1/3) and builds the (settings, msxParser, reports) triple
 // CompileByExtension expects - the one place every real caller (CLI,
 // console, file manager) shares instead of each repeating the same
-// store→settings→parser→reports steps.
-func ResolveCompileInputs(store *config.Store) (*core.CompileSettings, *msx.Parser, *core.ReportSettings, error) {
-	settings, err := store.CompileSettings()
+// store→settings→parser→reports steps. project ("" for none) scopes
+// every one of those three resolutions to a saved project's own
+// option overrides first, falling back to the global value field by
+// field (internal/config/project_options.go's own ResolveOption) -
+// OUTLINE.md, Bloco 6, "override de opcao por projeto". Every real
+// caller resolves project automatically from the file being compiled
+// via store.ProjectForPath, rather than asking the user to name it
+// again at compile time.
+func ResolveCompileInputs(store *config.Store, project string) (*core.CompileSettings, *msx.Parser, *core.ReportSettings, error) {
+	settings, err := store.CompileSettings(project)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	translate, convertPrint, stripThenGoto, err := store.MSXParserOptions()
+	translate, convertPrint, stripThenGoto, err := store.MSXParserOptions(project)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -89,7 +96,7 @@ func ResolveCompileInputs(store *config.Store) (*core.CompileSettings, *msx.Pars
 	parser.Translate = translate
 	parser.ConvertPrint = convertPrint
 	parser.StripThenGoto = stripThenGoto
-	reports, err := store.ReportSettings()
+	reports, err := store.ReportSettings(project)
 	if err != nil {
 		return nil, nil, nil, err
 	}

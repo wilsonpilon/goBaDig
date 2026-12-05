@@ -384,97 +384,168 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 	// only ever offers an already-legal shape/choice), and the error
 	// names the field, so re-opening Apply after fixing it is enough -
 	// not worth a transactional multi-field rollback for that.
-	showOptionsPanel := func(category, title string) func() {
-		return func() {
-			if err := store.EnsureOptionDefaults(category, options.Catalog()); err != nil {
-				showError(fmt.Sprintf("Nao foi possivel carregar %s", title), err)
-				return
+	//
+	// A "Projeto" scope dropdown (OUTLINE.md, Bloco 6, "override de
+	// opcao por projeto") sits above the fields whenever at least one
+	// saved project matches this category (every project for
+	// options.CategoryCore, since those apply regardless of dialect;
+	// only same-dialect projects otherwise) - picking one rebuilds the
+	// whole panel (openOptionsPanel calls itself) showing that
+	// project's own EFFECTIVE values (its override where it has one,
+	// the inherited global value otherwise, via Store.ResolveOption),
+	// Apply then writes through Store.SetProjectOption instead of
+	// Store.SetOption, and a "Reverter" button (only present once a
+	// project is the active scope) clears every field's override for
+	// it in one go, reopening the panel back on the inherited values.
+	// With no project selected (the default, same as before this
+	// feature existed) everything behaves exactly as it always did.
+	var openOptionsPanel func(category, title, project string)
+	openOptionsPanel = func(category, title, project string) {
+		if err := store.EnsureOptionDefaults(category, options.Catalog()); err != nil {
+			showError(fmt.Sprintf("Nao foi possivel carregar %s", title), err)
+			return
+		}
+		fields := options.ForCategory(category)
+
+		projects, err := store.ListProjects()
+		if err != nil {
+			showError(fmt.Sprintf("Nao foi possivel carregar %s", title), err)
+			return
+		}
+		scopeLabels := []string{"Global (todos os projetos)"}
+		scopeProjects := []string{""}
+		for _, p := range projects {
+			if category != options.CategoryCore && p.Dialect != category {
+				continue
 			}
-			fields := options.ForCategory(category)
-			values, err := store.ListOptions(category)
+			scopeLabels = append(scopeLabels, p.Name)
+			scopeProjects = append(scopeProjects, p.Name)
+		}
+		selectedScope := 0
+		for i, p := range scopeProjects {
+			if p == project {
+				selectedScope = i
+			}
+		}
+
+		panelTitle := title
+		if project != "" {
+			panelTitle = title + " - " + project
+		}
+
+		form := tview.NewForm()
+		form.SetBorder(true).SetBorderColor(colors.border)
+		chrome.WindowChrome(form.Box, chrome.IconSetup, panelTitle, colors.dialogFg)
+		form.SetBackgroundColor(colors.dialogBg)
+		form.SetFieldBackgroundColor(tcell.ColorWhite)
+		form.SetFieldTextColor(tcell.ColorBlack)
+		form.SetLabelColor(colors.dialogFg)
+		form.SetButtonBackgroundColor(colors.highlight)
+		form.SetButtonTextColor(colors.desktopFg)
+
+		closeDialog := func() {
+			pages.RemovePage("options-panel")
+			dialogOpen = false
+			dialogFocus = nil
+			app.SetFocus(pages)
+		}
+
+		if len(scopeProjects) > 1 {
+			form.AddDropDown("Projeto", scopeLabels, selectedScope, func(_ string, index int) {
+				if scopeProjects[index] == project {
+					return
+				}
+				closeDialog()
+				openOptionsPanel(category, title, scopeProjects[index])
+			})
+		}
+
+		for _, field := range fields {
+			current, err := store.ResolveOption(project, category, field.Key)
 			if err != nil {
-				showError(fmt.Sprintf("Nao foi possivel carregar %s", title), err)
-				return
+				current = field.Default
 			}
+			switch field.Type {
+			case options.TypeBool:
+				form.AddCheckbox(field.Key, current == "true", nil)
+			case options.TypeEnum:
+				selected := 0
+				for i, choice := range field.Enum {
+					if strings.EqualFold(choice, current) {
+						selected = i
+					}
+				}
+				form.AddDropDown(field.Key, field.Enum, selected, nil)
+			case options.TypeInt:
+				form.AddInputField(field.Key, current, 20, tview.InputFieldInteger, nil)
+			default: // options.TypeString
+				form.AddInputField(field.Key, current, 30, nil, nil)
+			}
+		}
 
-			form := tview.NewForm()
-			form.SetBorder(true).SetBorderColor(colors.border)
-			chrome.WindowChrome(form.Box, chrome.IconSetup, title, colors.dialogFg)
-			form.SetBackgroundColor(colors.dialogBg)
-			form.SetFieldBackgroundColor(tcell.ColorWhite)
-			form.SetFieldTextColor(tcell.ColorBlack)
-			form.SetLabelColor(colors.dialogFg)
-			form.SetButtonBackgroundColor(colors.highlight)
-			form.SetButtonTextColor(colors.desktopFg)
-
+		form.AddButton("Apply", func() {
 			for _, field := range fields {
-				current, ok := values[field.Key]
-				if !ok {
-					current = field.Default
+				var raw string
+				switch widget := form.GetFormItemByLabel(field.Key).(type) {
+				case *tview.Checkbox:
+					raw = strconv.FormatBool(widget.IsChecked())
+				case *tview.DropDown:
+					_, raw = widget.GetCurrentOption()
+				case *tview.InputField:
+					raw = widget.GetText()
 				}
-				switch field.Type {
-				case options.TypeBool:
-					form.AddCheckbox(field.Key, current == "true", nil)
-				case options.TypeEnum:
-					selected := 0
-					for i, choice := range field.Enum {
-						if strings.EqualFold(choice, current) {
-							selected = i
-						}
-					}
-					form.AddDropDown(field.Key, field.Enum, selected, nil)
-				case options.TypeInt:
-					form.AddInputField(field.Key, current, 20, tview.InputFieldInteger, nil)
-				default: // options.TypeString
-					form.AddInputField(field.Key, current, 30, nil, nil)
+				var applyErr error
+				if project == "" {
+					applyErr = store.SetOption(category, field.Key, raw)
+				} else {
+					applyErr = store.SetProjectOption(project, category, field.Key, raw)
+				}
+				if applyErr != nil {
+					showError(fmt.Sprintf("Opcao invalida: %s", field.Key), applyErr)
+					return
 				}
 			}
-
-			closeDialog := func() {
-				pages.RemovePage("options-panel")
-				dialogOpen = false
-				dialogFocus = nil
-				app.SetFocus(pages)
-			}
-			form.AddButton("Apply", func() {
+			closeDialog()
+		})
+		if project != "" {
+			form.AddButton("Reverter", func() {
 				for _, field := range fields {
-					var raw string
-					switch widget := form.GetFormItemByLabel(field.Key).(type) {
-					case *tview.Checkbox:
-						raw = strconv.FormatBool(widget.IsChecked())
-					case *tview.DropDown:
-						_, raw = widget.GetCurrentOption()
-					case *tview.InputField:
-						raw = widget.GetText()
-					}
-					if err := store.SetOption(category, field.Key, raw); err != nil {
-						showError(fmt.Sprintf("Opcao invalida: %s", field.Key), err)
+					if err := store.ClearProjectOption(project, category, field.Key); err != nil {
+						showError(fmt.Sprintf("Nao foi possivel reverter %s", field.Key), err)
 						return
 					}
 				}
 				closeDialog()
+				openOptionsPanel(category, title, project)
 			})
-			form.AddButton("Cancel", closeDialog)
-			form.SetCancelFunc(closeDialog)
-			form.SetButtonsAlign(tview.AlignRight)
-
-			// Tall enough to fit every field without scrolling for the
-			// smaller panels (ZX81 has 4), capped for the larger ones
-			// (MSX/Basic Dignified have 14) - tview.Form scrolls its own
-			// focused item into view automatically past that cap (ver
-			// form.go's Draw, "Determine vertical offset").
-			rows := max(min(len(fields)+5, 22), 10)
-			// See the IMPORTANT comment on showThemePicker's own
-			// identical window construction above - SetBackgroundColor
-			// must stay on its own statement here too.
-			window := tview.NewGrid().SetRows(0, rows, 0).SetColumns(0, 64, 0).
-				AddItem(form, 1, 1, 1, 1, 0, 0, true)
-			window.SetBackgroundColor(colors.desktopBg)
-			dialogOpen = true
-			dialogFocus = form
-			pages.AddPage("options-panel", window, true, true)
-			app.SetFocus(form)
 		}
+		form.AddButton("Cancel", closeDialog)
+		form.SetCancelFunc(closeDialog)
+		form.SetButtonsAlign(tview.AlignRight)
+
+		// Tall enough to fit every field without scrolling for the
+		// smaller panels (ZX81 has 4), capped for the larger ones
+		// (MSX/Basic Dignified have 14) - tview.Form scrolls its own
+		// focused item into view automatically past that cap (ver
+		// form.go's Draw, "Determine vertical offset"). +1 when the
+		// scope dropdown is itself present.
+		rows := max(min(len(fields)+5, 22), 10)
+		if len(scopeProjects) > 1 {
+			rows++
+		}
+		// See the IMPORTANT comment on showThemePicker's own
+		// identical window construction above - SetBackgroundColor
+		// must stay on its own statement here too.
+		window := tview.NewGrid().SetRows(0, rows, 0).SetColumns(0, 64, 0).
+			AddItem(form, 1, 1, 1, 1, 0, 0, true)
+		window.SetBackgroundColor(colors.desktopBg)
+		dialogOpen = true
+		dialogFocus = form
+		pages.AddPage("options-panel", window, true, true)
+		app.SetFocus(form)
+	}
+	showOptionsPanel := func(category, title string) func() {
+		return func() { openOptionsPanel(category, title, "") }
 	}
 	menus[0].items[0].action = openFileManager
 	menus[1].items[0].action = func() { editorReturnPage = "app"; openEditor() }

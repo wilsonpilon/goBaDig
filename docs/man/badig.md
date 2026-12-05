@@ -100,6 +100,61 @@ CAPITALIZE_ALL/VERBOSE_LEVEL/os relatórios, e quase tudo fora de
 "core"/"msx") ainda é só configuração sem efeito na conversão -
 próximos passos documentados no `OUTLINE.md`, Bloco 5.
 
+# projectset
+
+## SINOPSE
+
+```
+projectset <projeto> <OPCAO> [VALOR]
+```
+
+## DESCRIÇÃO
+
+A versão por projeto de "set" (ver "man set"): sem VALOR, mostra o
+valor EFETIVO da opção para aquele projeto - a própria opção
+("override do projeto") se houver uma, senão o valor global herdado
+("herdado do global"). Com VALOR, grava um override que vale só para
+aquele projeto, sem alterar o valor global nem o de nenhum outro
+projeto.
+
+Um projeto compilado automaticamente usa o override de qualquer
+arquivo que esteja dentro da sua própria pasta (a mesma pasta
+registrada ao criar o projeto, "Ctrl+N" no gerenciador de arquivos da
+TUI) - não é preciso escolher o projeto manualmente na hora de
+compilar, em nenhuma das três interfaces (CLI/console/TUI).
+
+Desde a "v1.60.0" (OUTLINE.md, Bloco 6, "override de opção por
+projeto"), fecha o único gap real que faltava na paridade TUI/CLI/
+console - antes disso só existia configuração global.
+
+# projectclear
+
+## SINOPSE
+
+```
+projectclear <projeto> <OPCAO>
+```
+
+## DESCRIÇÃO
+
+Remove o override de "projeto" para "OPCAO", se houver um - a partir
+daí a opção volta a herdar o valor global pra aquele projeto. Não é
+erro chamar isso numa opção que já não tinha override.
+
+# projectsettings
+
+## SINOPSE
+
+```
+projectsettings <projeto>
+```
+
+## DESCRIÇÃO
+
+Lista só os overrides que "projeto" tem de verdade (não os valores
+herdados do global) nas opções comuns (Basic Dignified) e no dialeto
+atual da sessão de console.
+
 # settings
 
 ## SINOPSE
