@@ -44,19 +44,19 @@ bloco:
   (config comum/MSX, `STRIP_SPACES`/`CAPITALIZE_ALL`, os 5 relatórios
   `LABEL_REPORT`/`LINE_REPORT`/`VARIABLE_REPORT`/`LEXER_REPORT`/
   `PARSER_REPORT`, `VERBOSE_LEVEL`) chega de verdade no CLI/console/
-  TUI, com override de uma chamada só pro CLI direto. Falta só
-  `--version` (item pequeno, ver Bloco 5 abaixo) e o sistema de
-  remtags/composição dinâmica de flags (substituído por design pelo
-  catálogo SQLite, não um gap de funcionalidade).
+  TUI, com override de uma chamada só pro CLI direto. `--version`
+  (`v1.61.0`, 2026-12-05) fechou o último item pequeno. Falta só o
+  sistema de remtags/composição dinâmica de flags (substituído por
+  design pelo catálogo SQLite, não um gap de funcionalidade).
 - **Bloco 6** (TUI): editor WibEdit completo (destaque de sintaxe
   pros 3 dialetos + `.asm` Z80/asMSX, autocomplete, manual/ajuda
   embutidos via `Shift+F1`), gerenciador de arquivos de dois painéis
   como centro de controle (compila/executa/cria/move), 4 painéis de
-  config (`Setup`). Auditoria de paridade TUI/CLI (2026-11-29, ver
-  Bloco 6 abaixo): 2 gaps reais confirmados - pré-processamento em
-  lote (só compila 1 arquivo por vez, sem seleção múltipla) e
-  override de opção por projeto (só existe config global hoje); mais
-  "copiar diretório" no gerenciador de arquivos (só move, não copia).
+  config (`Setup`) com override de opção por projeto (`v1.62.0`,
+  2026-12-05 - ver Bloco 6 abaixo). Auditoria de paridade TUI/CLI
+  (2026-11-29): 2 gaps restantes - pré-processamento em lote (só
+  compila 1 arquivo por vez, sem seleção múltipla) e "copiar
+  diretório" no gerenciador de arquivos (só move, não copia).
 - **Bloco 7** (GUI): não avançou - ainda só abre/fecha, sem nenhum
   comando de conversão real.
 
@@ -3904,13 +3904,12 @@ ainda não chamam nenhum desses comandos.
   (`CompileByExtension`/`RunInEmulatorByExtension`/`EmulatorBackends`/
   `ResolveBackend`) — preparação direta pro gerenciador de arquivos,
   ver Bloco 6 abaixo.
-- [ ] **`--version`** (achado em 2026-11-29, auditoria de paridade
-  TUI/CLI): não existe essa flag - `internal/cli/cli.go`'s `Parse()`
-  só reconhece `-h/-help/--help`/`-man/--man`/`-tui/--tui`/
-  `-gui/--gui`/`-cli/--cli`/`-incfile/--incfile`. A versão já aparece
-  no banner/`--help` (`version.Version`), então é baixo risco/baixo
-  esforço - só falta a flag dedicada pra scripts que só querem a
-  versão. — **B**, **3**
+- [x] **`--version`** (achado em 2026-11-29, auditoria de paridade
+  TUI/CLI; implementado em 2026-12-05, `v1.61.0`): novo `ModeVersion`
+  em `internal/cli/cli.go`, reconhecido por `-version`/`--version`;
+  nova `VersionText()` compartilhada pelo CLI direto e pelo comando
+  `version` do console (que antes duplicava o mesmo texto formatado à
+  mão). — **B**, **3**
 
 ### Bloco 6 — TUI (tview/tcell)
 
@@ -3979,16 +3978,26 @@ ainda não chamam nenhum desses comandos.
   Basic Dignified/MSX/ZX81/ZX Spectrum - lendo/gravando
   `internal/config.Store`, SQLite real, `settings.db`). Este item
   estava marcado `[ ]` desde antes dos painéis existirem - achado de
-  auditoria igual aos já corrigidos antes no Bloco 2. **Mas a parte
-  "/projeto" continua faltando de verdade**: `internal/config/
-  projects.go` só guarda nome/caminho/dialeto do projeto, nenhuma
-  opção pode ser sobrescrita por projeto hoje - ver item novo abaixo.
-- [ ] **Override de opção POR PROJETO** (achado em 2026-11-29, ao
-  verificar o item acima): hoje só existe config GLOBAL
-  (`internal/config.Store`); a tabela de projetos (`projects.go`) não
-  tem nenhuma coluna/tabela de opções próprias. Precisa de desenho
-  (herda do global + sobrescreve só o que o projeto define?) antes de
-  implementar. — **M**, **2**
+  auditoria igual aos já corrigidos antes no Bloco 2. A parte
+  "/projeto" fechou em `v1.62.0` - ver item abaixo.
+- [x] **Override de opção POR PROJETO** (achado em 2026-11-29, ao
+  verificar o item acima; implementado em 2026-12-05, `v1.62.0`): nova
+  tabela `project_options` (`internal/config/project_options.go`) -
+  `SetProjectOption`/`GetProjectOption`/`ClearProjectOption`/
+  `ListProjectOptions`, mais `Store.ResolveOption(project, category,
+  key)` (override do projeto vence; sem um, cai pro valor global - o
+  desenho "herda do global + sobrescreve só o que o projeto define"
+  que este item já previa). `Store.ProjectForPath(caminho)` liga a
+  opção ao projeto automaticamente pelo caminho do arquivo compilado -
+  os 3 pontos reais de compilação (CLI `runCompile`, console
+  `executeCompile`, TUI `compileSelected`) resolvem o projeto assim
+  antes de chamar `dialect.ResolveCompileInputs` (que ganhou o mesmo
+  parâmetro `project`, `""` = só global). Console ganha `projectset`/
+  `projectclear`/`projectsettings`; TUI: cada painel de `Setup` ganha
+  um dropdown "Projeto" (só aparece com pelo menos um projeto salvo da
+  categoria), `Apply` grava o override, botão "Reverter" limpa todos
+  de uma vez - sem projetos salvos, o painel fica idêntico a antes. —
+  **M**, **2**
 - [ ] Tela de pré-processamento em lote (escolher arquivos, plataforma,
   opções, rodar e ver log/erros). — **M**, **2**. **Confirmado em
   2026-11-29 (ainda é gap real)**: `internal/filemanager` só compila
