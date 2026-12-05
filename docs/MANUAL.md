@@ -256,7 +256,9 @@ goBaDig --cli                  # abre o console interativo (prompt "goBaDig>")
 
 No modo `--cli`, o prompt aceita `help`, `man [tópico]`, `about`,
 `version`, `theme [nome]`, `set <opção> [valor]`, `settings`,
-`dialect [nome]` e `exit`/`quit` (ou `Ctrl-D` para sair) — os comandos
+`projectset <projeto> <opção> [valor]`, `projectclear <projeto>
+<opção>`, `projectsettings <projeto>`, `dialect [nome]` e
+`exit`/`quit` (ou `Ctrl-D` para sair) — os comandos
 não diferenciam maiúsculas de minúsculas (`SET` funciona igual a
 `set`). `man` sem tópico lista os disponíveis; `man compile` (por
 exemplo) mostra a referência daquele comando — mesmo conteúdo de
@@ -300,6 +302,18 @@ conversão (0 silencioso a 5 detalhado, default 3), tanto a cascata de
 progresso quanto os 5 avisos não-fatais do `DECLARE` (nível 2, nunca
 impressos antes). Com o default de fábrica, toda compilação passa a
 mostrar 2 linhas de progresso que antes não apareciam.
+
+Desde a `v1.62.0`, qualquer uma dessas opções pode ter um **valor
+diferente por projeto** (um projeto salvo com `Ctrl+N` no gerenciador
+de arquivos da TUI, ou `set`/`projectset` no console): `projectset
+<projeto> <opção> [valor]` mostra/grava o override daquele projeto
+("herdado do global" quando não há override próprio); `projectclear
+<projeto> <opção>` remove o override; `projectsettings <projeto>`
+lista só os overrides reais. Compilar um arquivo que esteja dentro da
+pasta de um projeto salvo já usa os overrides dele automaticamente, em
+qualquer interface (CLI/console/TUI) — não precisa escolher o projeto
+na hora de compilar. Na TUI, cada painel de `Setup` (ver abaixo) ganha
+um dropdown "Projeto" pra editar o mesmo override visualmente.
 
 Na TUI, o menu **`Editor > Open`** abre o editor de texto/código
 **WibEdit** (estilo WordStar/Norton Editor 2, portado do projeto
@@ -400,7 +414,16 @@ do comando `set` do CLI, ver seção 5 acima): checkbox para opção
 verdadeiro/falso, lista suspensa para opção de escolha fixa, campo
 numérico ou de texto livre para o resto, com os valores atuais já
 preenchidos. `Apply` valida e grava no mesmo SQLite do tema; `Cancel`
-ou `Esc` descarta sem gravar nada. Desde a `v1.54.0`, as opções
+ou `Esc` descarta sem gravar nada. Desde a `v1.62.0`, quando existe
+pelo menos um projeto salvo daquela categoria (`Ctrl+N` no
+gerenciador de arquivos), o formulário ganha um dropdown **"Projeto"**
+no topo: trocar pra um projeto mostra os valores EFETIVOS daquele
+projeto (o próprio override, se tiver um, senão o valor global
+herdado); `Apply` grava como override só daquele projeto; um botão
+**"Reverter"** (só aparece com um projeto selecionado) limpa todos os
+overrides da categoria pra ele de uma vez, voltando a herdar do
+global. Sem nenhum projeto salvo pra aquela categoria, o formulário
+continua idêntico a antes - sem o dropdown. Desde a `v1.54.0`, as opções
 `INITIAL_LINE`/`LINE_INCREMENT`/`TAB_SIZE`/`REM_HEADER`/
 `TRANSLATE_UNICODE` (comuns) e `CONVERT_PRINT`/`STRIP_THEN_GOTO` (MSX)
 já são lidas de verdade por um comando de conversão real - ver "6.

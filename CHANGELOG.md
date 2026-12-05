@@ -35,6 +35,49 @@ exata do pacote.
 
 ---
 
+## [1.62.0] — 2026-12-05 — bloco **NEW**, feature **project-options** (build 0)
+
+Override de opção por projeto (`OUTLINE.md`, Bloco 6) - achado na
+auditoria de paridade TUI/CLI de 2026-11-29: até agora só existia
+configuração global, um projeto salvo (`Ctrl+N` no gerenciador de
+arquivos) não tinha como ter seus próprios valores de `INITIAL_LINE`,
+`CONVERT_PRINT`, etc.
+
+Nova tabela `project_options` (`internal/config/project_options.go`):
+`SetProjectOption`/`GetProjectOption`/`ClearProjectOption`/
+`ListProjectOptions`, mais `Store.ResolveOption(project, category,
+key)` - um projeto com override vence; sem um, cai pro valor global
+(`GetOption`), sem precisar de nenhuma lógica própria em cada caller.
+`Store.ProjectForPath(caminho)` liga a opção ao projeto automática e
+silenciosamente: um arquivo compilado que esteja dentro da pasta de um
+projeto salvo já usa os overrides daquele projeto, sem escolher nada
+na hora de compilar.
+
+`CompileSettings`/`ReportSettings`/`MSXParserOptions`/
+`TranslateUnicode` (`internal/config`) e `dialect.ResolveCompileInputs`
+ganham o parâmetro `project` ("" = só global, compatível com o
+comportamento de sempre). Os 3 pontos reais de compilação - CLI direto
+(`runCompile`), console (`executeCompile`) e o gerenciador de arquivos
+da TUI (`compileSelected`) - resolvem o projeto pelo caminho do
+arquivo antes de chamar `ResolveCompileInputs`.
+
+Console (`--cli`) ganha 3 comandos novos: `projectset <projeto>
+<opção> [valor]` (mostra/grava um override - sem valor, mostra se é
+override do projeto ou herdado do global), `projectclear <projeto>
+<opção>` (remove o override) e `projectsettings <projeto>` (lista só
+os overrides reais daquele projeto). TUI: cada painel de `Setup`
+(Basic Dignified/MSX/ZX81/ZX Spectrum) ganha um dropdown "Projeto"
+quando há pelo menos um projeto salvo daquela categoria - trocar pra
+um projeto mostra os valores efetivos dele (override ou herdado),
+`Apply` grava como override desse projeto, e um botão "Reverter"
+limpa todos os overrides da categoria pra aquele projeto de uma vez.
+Sem nenhum projeto salvo, o painel continua idêntico a antes.
+
+Novos tópicos `projectset`/`projectclear`/`projectsettings` em
+`docs/man/badig.md`. Ver `docs/releases/v1.62.0.md`.
+
+---
+
 ## [1.61.0] — 2026-12-05 — bloco **NEW**, feature **cli-version-flag** (build 0)
 
 `goBaDig --version`/`-version` (CLI direto): mostra a versão (bloco/
