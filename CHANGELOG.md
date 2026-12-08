@@ -35,6 +35,39 @@ exata do pacote.
 
 ---
 
+## [1.63.0] — 2026-12-08 — bloco **NEW**, feature **batch-compile** (build 0)
+
+Pré-processamento em lote no gerenciador de arquivos da TUI
+(`OUTLINE.md`, Bloco 6) - o primeiro dos 2 gaps reais confirmados pela
+auditoria de paridade TUI/CLI de 2026-11-29 (o outro, "copiar
+diretório", segue pendente). Até agora o gerenciador só compilava 1
+arquivo por vez, sem seleção múltipla e sem nenhuma tela de log
+combinado.
+
+`Insert` marca/desmarca (estilo Norton Commander) o arquivo em foco -
+novo `panel.marked` (`internal/filemanager/panel.go`), por nome, não
+por path: sobrevive a um `reload()` da mesma pasta (qualquer operação
+de arquivo já recarrega o painel), mas é descartado ao navegar pra uma
+pasta diferente. Entrada marcada ganha um ícone (`✓`, novo
+`chrome.IconMarked`) e negrito no painel; marcar é um no-op em `..` e
+em diretórios (não há operação em lote que valha pra eles ainda).
+
+`F2` agora compila todos os arquivos marcados de uma vez (`panel.
+markedPaths()`) - um por um, sem parar no primeiro erro, já que o
+ponto de um lote é descobrir todos os problemas de uma vez, não só o
+primeiro - e abre uma janela rolável (`showBatchLog`,
+`internal/filemanager/dialogs.go`) com uma linha de resultado por
+arquivo (`arquivo.dmx: compilado: ...` ou `arquivo.dmx: erro: ...`).
+Sem nenhum marcado, continua compilando só o arquivo selecionado,
+comportamento idêntico a antes (a lógica de dispatch por extensão -
+dialeto vs. ASMSX - foi extraída pra `compileOneFile`, reaproveitada
+pelos dois caminhos). Marcação é limpa automaticamente depois do
+lote.
+
+Ver `docs/releases/v1.63.0.md`.
+
+---
+
 ## [1.62.0] — 2026-12-05 — bloco **NEW**, feature **project-options** (build 0)
 
 Override de opção por projeto (`OUTLINE.md`, Bloco 6) - achado na

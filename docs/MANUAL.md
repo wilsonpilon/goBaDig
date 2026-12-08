@@ -375,8 +375,13 @@ e, desde a `v1.42.0`, pensado como o **centro de controle do
 programa**: dá pra criar, editar, compilar e executar um programa
 inteiro sem sair dele. Navegação local e os atalhos (mostrados na
 própria barra de status): `Tab` troca o painel ativo; `Enter`/
-`Backspace` entra/sai de um diretório; `F2` **compila** o arquivo
-selecionado (mesmo dispatch por extensão do CLI); `F3` cria um
+`Backspace` entra/sai de um diretório; `Insert` **marca/desmarca**
+(estilo Norton Commander) o arquivo selecionado pra uma operação em
+lote - desde a `v1.63.0`, `F2` **compila** todos os arquivos marcados
+de uma vez (um por um, sem parar no primeiro erro) e abre uma janela
+com o log combinado do resultado de cada um; sem nenhum marcado,
+continua compilando só o arquivo selecionado (mesmo dispatch por
+extensão do CLI, comportamento de sempre). `F3` cria um
 **arquivo** vazio no painel ativo (a extensão escolhe o dialeto) e já
 abre no WibEdit; `F4` abre o arquivo selecionado no WibEdit; `F5`
 copia e `F6` move (arquivo ou diretório) pro painel oposto (`F6` pede
