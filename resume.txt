@@ -4821,3 +4821,25 @@ projeto e o Bloco 7 (GUI, ainda stub) e os itens documentados como
 "nao portado" na auditoria de paridade de 2026-11-28 (DignifieR,
 monitoramento de erro em tempo real no emulador, etc. - ver secao de
 estado de compatibilidade do OUTLINE.md).
+
+FIM DE SESSAO 2026-12-08
+-------------------------------------------------------------------
+v1.63.0 (batch-compile) publicado e sincronizado com o GitHub (push +
+tag v1.63.0 + release, ver MARCO acima). Repositorio limpo (git status
+sem pendencias), main local = origin/main. current/goBaDig.exe na
+versao v1.63.0.
+
+Nota de ambiente: o push/tag avisou que o remote mudou pra
+git@github.com:wilsonpilon/goBaDig.git (o remote local hoje aponta pro
+alias github.com-pessoal:wilsonpilon/gobadig.git, maiuscula diferente)
+- o redirect do GitHub funcionou normalmente, so fica registrado aqui
+caso valha atualizar a URL do remote numa sessao futura.
+
+PROXIMO PASSO (ainda de pe, nao mudou): "copiar diretorio" no
+gerenciador de arquivos - unico gap real restante do Bloco 6 (so move
+diretorio, nao copia; internal/filemanager/actions.go, copySelected ja
+sinaliza isso: "copiar diretorios ainda nao e suportado (use mover)").
+Depois disso, Bloco 6 fica essencialmente fechado - o que resta de
+maior porte e o Bloco 7 (GUI, stub) e os itens "nao portado" da
+auditoria de 2026-11-28 (DignifieR, monitoramento de erro em tempo
+real no emulador).
