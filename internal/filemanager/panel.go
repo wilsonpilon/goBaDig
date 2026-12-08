@@ -67,6 +67,15 @@ type panel struct {
 	entries []entry
 	table   *tview.Table
 	colors  Colors
+
+	// marked holds the names (not full paths - always joined against
+	// dir when read) the user tagged with Insert for a batch operation
+	// (currently just F2's batch compile - see FileManager.compileSelected).
+	// Keyed by name rather than carried on the entry struct itself so a
+	// reload() of the SAME directory (any file op's own refresh) doesn't
+	// lose it, while navigating to a DIFFERENT directory (load) does -
+	// see the dir-changed check in load below.
+	marked map[string]bool
 }
 
 func newPanel(colors Colors) *panel {
@@ -107,6 +116,9 @@ func (p *panel) load(dir string) error {
 	osEntries, err := os.ReadDir(abs)
 	if err != nil {
 		return err
+	}
+	if abs != p.dir {
+		p.marked = nil
 	}
 	entries := make([]entry, 0, len(osEntries)+1)
 	if parent := filepath.Dir(abs); parent != abs {
@@ -155,7 +167,14 @@ func (p *panel) render() {
 	// practice (directory names silently vanishing).
 	p.table.SetTitle(" " + tview.Escape(p.dir) + " ")
 	for row, e := range p.entries {
+		marked := p.marked[e.name]
 		name := entryLabel(e)
+		if marked {
+			// chrome.IconMarked never contains '[', so prepending it
+			// to the already-tview.Escape'd label from entryLabel is
+			// safe without re-escaping.
+			name = chrome.IconMarked + " " + name
+		}
 		size := ""
 		if !e.isDir {
 			size = fmt.Sprintf("%d", e.size)
@@ -183,6 +202,9 @@ func (p *panel) render() {
 		// reads cell.Style's own fg/bg fields after render, not a
 		// rendered screen, to catch this precisely).
 		style := tcell.StyleDefault.Foreground(p.entryColor(e)).Background(p.colors.PanelBackground)
+		if marked {
+			style = style.Bold(true)
+		}
 		p.table.SetCell(row, 0, tview.NewTableCell(name).SetExpansion(1).SetStyle(style))
 		p.table.SetCell(row, 1, tview.NewTableCell(size).SetAlign(tview.AlignRight).SetStyle(style))
 		p.table.SetCell(row, 2, tview.NewTableCell(date).SetStyle(style))
@@ -264,4 +286,62 @@ func (p *panel) selectedPath() (string, bool) {
 // changed its contents.
 func (p *panel) reload() error {
 	return p.load(p.dir)
+}
+
+// toggleMark implements Insert (Norton-Commander-style tagging): flips
+// the highlighted entry's marked state and moves the selection down
+// one row, so repeatedly pressing Insert tags a run of files without
+// needing the arrow keys in between. A no-op on ".." and on
+// directories - there's currently only one batch operation (F2
+// compile), and a directory can't be compiled.
+func (p *panel) toggleMark() {
+	e, ok := p.selected()
+	if !ok || e.isParent() || e.isDir {
+		return
+	}
+	row, col := p.table.GetSelection()
+	if p.marked == nil {
+		p.marked = make(map[string]bool)
+	}
+	if p.marked[e.name] {
+		delete(p.marked, e.name)
+	} else {
+		p.marked[e.name] = true
+	}
+	// render() always re-selects row 0 (see its own final lines) -
+	// restore the pre-toggle row (advanced by one, Norton-Commander
+	// style) explicitly afterward rather than relying on whatever
+	// render() left selected.
+	p.render()
+	if row+1 < len(p.entries) {
+		row++
+	}
+	p.table.Select(row, col)
+}
+
+// markedPaths returns the absolute paths of every tagged entry, in
+// listing order. nil when nothing is tagged - callers use that to
+// fall back to the single highlighted entry instead.
+func (p *panel) markedPaths() []string {
+	if len(p.marked) == 0 {
+		return nil
+	}
+	paths := make([]string, 0, len(p.marked))
+	for _, e := range p.entries {
+		if p.marked[e.name] {
+			paths = append(paths, filepath.Join(p.dir, e.name))
+		}
+	}
+	return paths
+}
+
+// clearMarks untags everything in the panel - called after a batch
+// operation consumes the tagged set, so it doesn't linger across
+// unrelated later actions.
+func (p *panel) clearMarks() {
+	if len(p.marked) == 0 {
+		return
+	}
+	p.marked = nil
+	p.render()
 }

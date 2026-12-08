@@ -229,3 +229,82 @@ func TestFileCategoriesGetTheirOwnColorAndIcon(t *testing.T) {
 		}
 	}
 }
+
+// TestToggleMarkTagsAndUntagsAFileAndAdvancesSelection covers the
+// Insert-to-tag mechanic batch pre-processing is built on (see
+// FileManager.compileSelected/compileBatch, actions.go): tagging shows
+// up both in markedPaths() and as a rendered indicator (chrome.
+// IconMarked), toggling again untags, and a directory/".." can never
+// be tagged.
+func TestToggleMarkTagsAndUntagsAFileAndAdvancesSelection(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.dmx", "b.dmx"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := newPanel(DefaultColors())
+	if err := p.load(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	rowA := -1
+	for i, e := range p.entries {
+		if e.name == "a.dmx" {
+			rowA = i
+		}
+	}
+	p.table.Select(rowA, 0)
+	p.toggleMark()
+
+	if paths := p.markedPaths(); len(paths) != 1 || filepath.Base(paths[0]) != "a.dmx" {
+		t.Fatalf("markedPaths() = %v, want just a.dmx", paths)
+	}
+	if label := p.table.GetCell(rowA, 0).Text; !strings.Contains(label, chrome.IconMarked) {
+		t.Errorf("rendered label = %q, want it to contain the marked icon", label)
+	}
+	if row, _ := p.table.GetSelection(); row != rowA+1 {
+		t.Errorf("selection after toggleMark = %d, want it to have advanced to %d", row, rowA+1)
+	}
+
+	p.table.Select(rowA, 0)
+	p.toggleMark()
+	if paths := p.markedPaths(); paths != nil {
+		t.Fatalf("markedPaths() after a second toggle = %v, want nil (untagged)", paths)
+	}
+
+	// Navigating to a different directory drops the tag; reload()-ing
+	// the SAME directory (any file operation's own refresh) must not.
+	p.table.Select(rowA, 0)
+	p.toggleMark()
+	if err := p.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if paths := p.markedPaths(); len(paths) != 1 {
+		t.Fatalf("markedPaths() after reload() = %v, want the tag to survive", paths)
+	}
+	other := t.TempDir()
+	if err := p.load(other); err != nil {
+		t.Fatal(err)
+	}
+	if paths := p.markedPaths(); paths != nil {
+		t.Fatalf("markedPaths() after navigating to a different directory = %v, want nil", paths)
+	}
+}
+
+func TestToggleMarkIsANoOpOnTheParentEntry(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p := newPanel(DefaultColors())
+	if err := p.load(sub); err != nil {
+		t.Fatal(err)
+	}
+	p.table.Select(0, 0) // ".." is always row 0 when present
+	p.toggleMark()
+	if paths := p.markedPaths(); paths != nil {
+		t.Fatalf("markedPaths() = %v, want nil (\"..\" can't be tagged)", paths)
+	}
+}

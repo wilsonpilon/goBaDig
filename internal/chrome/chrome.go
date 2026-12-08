@@ -50,6 +50,11 @@ const (
 	IconListing = "≡" // ≡ IDENTICAL TO - a classic ASCII listing (.amx/.azx/.azs).
 	IconBinary  = "▣" // ▣ WHITE SQUARE CONTAINING BLACK SMALL SQUARE - a packaged/compiled artifact (.bmx/.p/.tap/.tzx/.dsk).
 
+	// IconMarked flags a file the user tagged (Insert, Norton-Commander
+	// style) in internal/filemanager for a batch operation (F2 compiles
+	// every tagged file at once instead of just the cursor's).
+	IconMarked = "✓" // ✓ CHECK MARK.
+
 	DesktopShade = '▒' // ▒ MEDIUM SHADE - the classic dithered desktop texture.
 	BannerRule   = '═' // ═ BOX DRAWINGS DOUBLE HORIZONTAL - a decorative banner rule.
 )

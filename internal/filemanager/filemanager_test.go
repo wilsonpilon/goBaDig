@@ -470,3 +470,64 @@ func TestSelectingADifferentRowResetsTheStatusBar(t *testing.T) {
 		t.Fatalf("status after moving the selection = %q, want it reset to the shortcut list %q", status, statusHelp)
 	}
 }
+
+// TestInsertTagsTwoFilesAndF2CompilesBothInOneBatch is the batch
+// pre-processing feature itself (OUTLINE.md, Bloco 6 - the gap
+// confirmed by the 2026-11-29 TUI/CLI parity audit: "só compila 1
+// arquivo por vez, sem seleção múltipla, sem tela de log combinado").
+// Tags two files with Insert, then confirms F2 compiles BOTH (not
+// just the highlighted one) and opens the combined log window.
+func TestInsertTagsTwoFilesAndF2CompilesBothInOneBatch(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.dmx", "b.dmx"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("print 1\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fm := NewFileManager(tview.NewApplication(), newTestStore(t), DefaultColors(), nil, nil)
+	if err := fm.current().load(dir); err != nil {
+		t.Fatal(err)
+	}
+	fm.current().table.Select(indexOf(t, fm.current(), "a.dmx"), 0)
+	fm.Capture(keyEvent(tcell.KeyInsert))
+	fm.current().table.Select(indexOf(t, fm.current(), "b.dmx"), 0)
+	fm.Capture(keyEvent(tcell.KeyInsert))
+
+	fm.Capture(keyEvent(tcell.KeyF2))
+
+	if _, err := os.Stat(filepath.Join(dir, "a.bmx")); err != nil {
+		t.Fatalf("expected a.bmx to exist after the batch: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "b.bmx")); err != nil {
+		t.Fatalf("expected b.bmx to exist after the batch: %v", err)
+	}
+	if !fm.HasPage("batch-log") {
+		t.Fatal("expected the batch compile to open the combined log window")
+	}
+	status := fm.status.GetText(true)
+	if !strings.Contains(status, "lote") {
+		t.Fatalf("status = %q, want it to mention the batch result", status)
+	}
+	if marks := fm.current().markedPaths(); marks != nil {
+		t.Fatalf("expected marks to be cleared after the batch, got %v", marks)
+	}
+}
+
+// TestInsertIsANoOpOnADirectory confirms tagging only applies to
+// files - there's no batch operation a directory could join yet.
+func TestInsertIsANoOpOnADirectory(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fm := NewFileManager(tview.NewApplication(), newTestStore(t), DefaultColors(), nil, nil)
+	if err := fm.current().load(dir); err != nil {
+		t.Fatal(err)
+	}
+	fm.current().table.Select(indexOf(t, fm.current(), "sub"), 0)
+	fm.Capture(keyEvent(tcell.KeyInsert))
+
+	if marks := fm.current().markedPaths(); marks != nil {
+		t.Fatalf("expected a directory to never be taggable, got marks %v", marks)
+	}
+}

@@ -11,57 +11,94 @@ import (
 	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
 )
 
-// compileSelected dispatches by extension: the three Dignified
+// compileSelected implements F2: compiles every entry tagged with
+// Insert in the active panel (batch pre-processing - OUTLINE.md,
+// Bloco 6, gap confirmed in the 2026-11-29 TUI/CLI parity audit), or
+// just the highlighted entry when nothing is tagged - the single-file
+// behavior this command always had.
+func (fm *FileManager) compileSelected() {
+	paths := fm.current().markedPaths()
+	if len(paths) == 0 {
+		path, ok := fm.current().selectedPath()
+		if !ok {
+			fm.setStatus(" selecione um arquivo pra compilar")
+			return
+		}
+		paths = []string{path}
+	}
+	if len(paths) > 1 {
+		fm.compileBatch(paths)
+		return
+	}
+	msg, err := fm.compileOneFile(paths[0])
+	if err != nil {
+		fm.setStatus(fmt.Sprintf(" erro ao compilar: %v", err))
+		return
+	}
+	_ = fm.current().reload()
+	fm.setStatus(" " + msg)
+}
+
+// compileBatch runs compileOneFile over every tagged path in order -
+// one file's error doesn't stop the rest, since the whole point of
+// batch pre-processing is to find out about every problem in one go,
+// not just the first one. Results go to a scrollable log window
+// (showBatchLog, dialogs.go) instead of the single status line, which
+// can only ever hold one file's outcome.
+func (fm *FileManager) compileBatch(paths []string) {
+	lines := make([]string, 0, len(paths))
+	ok, failed := 0, 0
+	for _, path := range paths {
+		base := filepath.Base(path)
+		msg, err := fm.compileOneFile(path)
+		if err != nil {
+			failed++
+			lines = append(lines, fmt.Sprintf("%s: erro: %v", base, err))
+			continue
+		}
+		ok++
+		lines = append(lines, fmt.Sprintf("%s: %s", base, msg))
+	}
+	fm.current().clearMarks()
+	_ = fm.current().reload()
+	_ = fm.other().reload()
+	fm.setStatus(fmt.Sprintf(" lote: %d compilado(s), %d erro(s)", ok, failed))
+	fm.showBatchLog(fmt.Sprintf("Compilacao em lote (%d arquivos)", len(paths)), lines)
+}
+
+// compileOneFile dispatches by extension: the three Dignified
 // dialects go through dialect.CompileByExtension, and ".asm" goes
 // through ASMSX instead (Fase 4 of the autocomplete+man/help+ASMSX
 // plan, ver OUTLINE.md) - not part of dialect.CompileByExtension's
 // own switch, since ASMSX is an MSX-specific tool, not a Dignified
-// dialect.
-func (fm *FileManager) compileSelected() {
-	path, ok := fm.current().selectedPath()
-	if !ok {
-		fm.setStatus(" selecione um arquivo pra compilar")
-		return
-	}
+// dialect. Returns a short success message (no leading space/framing -
+// callers add their own) shared by both the single-file F2 path and
+// compileBatch above.
+func (fm *FileManager) compileOneFile(path string) (string, error) {
 	if strings.EqualFold(filepath.Ext(path), ".asm") {
-		fm.compileAsmSelected(path)
-		return
+		asmsxExe, err := msx.ResolveAsmsxPath(fm.store)
+		if err != nil {
+			return "", err
+		}
+		binPath, _, err := msx.CompileAsm(path, asmsxExe)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("compilado: %s", filepath.Base(binPath)), nil
 	}
 	project, err := fm.store.ProjectForPath(path)
 	if err != nil {
-		fm.setStatus(fmt.Sprintf(" erro ao ler opções: %v", err))
-		return
+		return "", err
 	}
 	settings, msxParser, reports, err := dialect.ResolveCompileInputs(fm.store, project)
 	if err != nil {
-		fm.setStatus(fmt.Sprintf(" erro ao ler opções: %v", err))
-		return
+		return "", err
 	}
 	classicPath, binaryPath, err := dialect.CompileByExtension(path, settings, msxParser, reports)
 	if err != nil {
-		fm.setStatus(fmt.Sprintf(" erro ao compilar: %v", err))
-		return
+		return "", err
 	}
-	_ = fm.current().reload()
-	fm.setStatus(fmt.Sprintf(" compilado: %s + %s", filepath.Base(classicPath), filepath.Base(binaryPath)))
-}
-
-// compileAsmSelected resolves the asMSX executable (internal/options'
-// ASMSX_PATH, via the file manager's own settings store - ver
-// internal/platforms/msx's ResolveAsmsxPath) and compiles path with it.
-func (fm *FileManager) compileAsmSelected(path string) {
-	asmsxExe, err := msx.ResolveAsmsxPath(fm.store)
-	if err != nil {
-		fm.setStatus(fmt.Sprintf(" erro ao compilar: %v", err))
-		return
-	}
-	binPath, _, err := msx.CompileAsm(path, asmsxExe)
-	if err != nil {
-		fm.setStatus(fmt.Sprintf(" erro ao compilar: %v", err))
-		return
-	}
-	_ = fm.current().reload()
-	fm.setStatus(fmt.Sprintf(" compilado: %s", filepath.Base(binPath)))
+	return fmt.Sprintf("compilado: %s + %s", filepath.Base(classicPath), filepath.Base(binaryPath)), nil
 }
 
 // executeSelected uses the platform's default emulator (empty

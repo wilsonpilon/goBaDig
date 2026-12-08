@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
@@ -268,4 +269,41 @@ func (fm *FileManager) promptProjectList() {
 		AddItem(list, 1, 1, 1, 1, 0, 0, true)
 	window.SetBackgroundColor(tcell.ColorBlue)
 	fm.openDialog("project-list", window, list)
+}
+
+// showBatchLog displays compileBatch's per-file results (actions.go):
+// a scrollable, read-only window, since a batch can easily produce
+// more lines than the single status bar line every other action here
+// uses. Closed with Esc or Enter - unlike the Form-based dialogs
+// above (which get that for free from tview.Form's own
+// SetCancelFunc), a bare TextView needs an explicit SetInputCapture.
+func (fm *FileManager) showBatchLog(title string, lines []string) {
+	colors := fm.colors
+	escaped := make([]string, len(lines))
+	for i, line := range lines {
+		// tview.Escape: each line embeds a filename and/or an error
+		// message, both arbitrary/uncontrolled text - see entryLabel
+		// in panel.go for the bug this exact pattern caused when left
+		// unescaped.
+		escaped[i] = tview.Escape(line)
+	}
+	view := tview.NewTextView().SetDynamicColors(true).SetScrollable(true)
+	view.SetText(strings.Join(escaped, "\n") + "\n\n(Esc/Enter fecha)")
+	view.SetBorder(true)
+	view.SetBorderColor(colors.DialogBorder)
+	view.SetBackgroundColor(colors.DialogBackground)
+	view.SetTextColor(colors.DialogText)
+	chrome.WindowChrome(view.Box, chrome.IconFolder, title, colors.DialogText)
+	view.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
+		if event.Key() == tcell.KeyEsc || event.Key() == tcell.KeyEnter {
+			fm.closeDialog("batch-log")
+			return nil
+		}
+		return event
+	})
+	rows := min(len(lines)+6, 24)
+	window := tview.NewGrid().SetRows(0, rows, 0).SetColumns(0, 70, 0).
+		AddItem(view, 1, 1, 1, 1, 0, 0, true)
+	window.SetBackgroundColor(tcell.ColorBlue)
+	fm.openDialog("batch-log", window, view)
 }
