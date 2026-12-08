@@ -19,8 +19,8 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.60.0`** (bloco `NEW`, feature
-`verbose-level`) — 2026-11-29. **Blocos 0-5 completos** (fundamentos,
+**Versão publicada mais recente: `v1.63.0`** (bloco `NEW`, feature
+`batch-compile`) — 2026-12-08. **Blocos 0-5 completos** (fundamentos,
 núcleo do motor, MSX, ZX81, ZX Spectrum, CLI); **Bloco 6 (TUI)
 avançado mas não fechado**; **Bloco 7 (GUI) ainda é só um stub**
 (`File > Exit`/`Help > About`, nenhum comando real). Resumo por
@@ -53,10 +53,11 @@ bloco:
   embutidos via `Shift+F1`), gerenciador de arquivos de dois painéis
   como centro de controle (compila/executa/cria/move), 4 painéis de
   config (`Setup`) com override de opção por projeto (`v1.62.0`,
-  2026-12-05 - ver Bloco 6 abaixo). Auditoria de paridade TUI/CLI
-  (2026-11-29): 2 gaps restantes - pré-processamento em lote (só
-  compila 1 arquivo por vez, sem seleção múltipla) e "copiar
-  diretório" no gerenciador de arquivos (só move, não copia).
+  2026-12-05), e desde `v1.63.0` (2026-12-08) pré-processamento em
+  lote (`Insert` marca arquivos no gerenciador, `F2` compila todos de
+  uma vez com log combinado - ver Bloco 6 abaixo). Auditoria de
+  paridade TUI/CLI (2026-11-29): 1 gap restante - "copiar diretório"
+  no gerenciador de arquivos (só move, não copia).
 - **Bloco 7** (GUI): não avançou - ainda só abre/fecha, sem nenhum
   comando de conversão real.
 
@@ -3998,12 +3999,19 @@ ainda não chamam nenhum desses comandos.
   categoria), `Apply` grava o override, botão "Reverter" limpa todos
   de uma vez - sem projetos salvos, o painel fica idêntico a antes. —
   **M**, **2**
-- [ ] Tela de pré-processamento em lote (escolher arquivos, plataforma,
-  opções, rodar e ver log/erros). — **M**, **2**. **Confirmado em
-  2026-11-29 (ainda é gap real)**: `internal/filemanager` só compila
-  UM arquivo por vez (`F2` no selecionado, `compileSelected` em
-  `actions.go`) - não existe seleção múltipla/marcação de arquivos em
-  `panel.go`, nem uma tela dedicada de log/erros combinado.
+- [x] Tela de pré-processamento em lote (escolher arquivos, plataforma,
+  opções, rodar e ver log/erros). — **M**, **2**. **Fechado em
+  2026-12-08 (`v1.63.0`)**: `Insert` marca/desmarca arquivos no painel
+  ativo do gerenciador de arquivos (`panel.marked`/`toggleMark`/
+  `markedPaths`, `internal/filemanager/panel.go`, ícone `✓` +
+  negrito na linha, no-op em `..`/diretórios); `F2` agora compila
+  TODOS os marcados de uma vez (sem parar no primeiro erro) e abre
+  uma janela rolável com o log combinado (`showBatchLog`,
+  `internal/filemanager/dialogs.go`); sem nada marcado, continua
+  compilando só o selecionado, idêntico a antes (`compileOneFile`
+  extraída de `compileSelected`/antiga `compileAsmSelected` pra
+  reaproveitar o mesmo dispatch por extensão nos dois caminhos). Ver
+  `docs/releases/v1.63.0.md`.
 - [ ] **Copiar diretório no gerenciador de arquivos** (achado em
   2026-11-29, auditoria de paridade TUI/CLI): já sinalizado no próprio
   código - `internal/filemanager/actions.go:102`, mensagem "copiar

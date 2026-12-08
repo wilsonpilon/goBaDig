@@ -4747,3 +4747,77 @@ COMO RETOMAR NA MAQUINA NOVA (ou com outra IA, sem este arquivo):
    override de opcao por projeto, pre-processamento em lote na TUI,
    --version no CLI, copiar diretorio no gerenciador de arquivos -
    todos pequenos/medios, nenhum bloqueia nada.
+
+MARCO 2026-12-08: BLOCO 6 - PRE-PROCESSAMENTO EM LOTE (v1.63.0)
+-------------------------------------------------------------------
+Usuario pediu pra ler OUTLINE.md + resume.txt, ver onde a sessao
+anterior parou e sugerir o proximo passo. Achado no caminho: o commit
+"Venice" (2026-12-07, fora desta sessao) tinha versionado resume.txt e
+images/erro-filemanager.png junto com um pacote venice/ (copia dos
+fontes + VENICE.md) preparado pra uma IA externa (Venice.AI) construir
+um plugin de menu/editor na TUI - achado reportado ao usuario, que
+confirmou ser proposital (troca muito de maquina, resume.txt versionado
+ajuda a nao se perder; Venice e um projeto separado que pode se
+integrar a este). Nao mexido/revertido.
+
+Dos 2 gaps reais do Bloco 6 confirmados na auditoria de 2026-11-29
+(pre-processamento em lote + copiar diretorio), usuario escolheu seguir
+por pre-processamento em lote.
+
+IMPLEMENTADO: internal/filemanager ganhou marcacao de arquivos estilo
+Norton Commander. panel.go: novo campo panel.marked (map[string]bool,
+por NOME nao por path - sobrevive a reload() da mesma pasta, mas e
+limpo quando load() navega pra uma pasta DIFERENTE - checado comparando
+abs != p.dir antes de reatribuir); toggleMark() (tecla Insert, no-op em
+".."/diretorios, avanca a selecao - achado/corrigido num teste: render()
+sempre reseleciona a linha 0 no fim, entao toggleMark precisa ler a
+linha ANTES de chamar render() e reaplicar a selecao depois, nao usar o
+GetSelection() pos-render que já vinha zerado); markedPaths() (ordem de
+listagem); clearMarks(). render() ganha um icone (chrome.IconMarked,
+"✓", novo em internal/chrome/chrome.go) + negrito na linha marcada -
+sem mexer nas assinaturas de entryLabel/entryColor (evita quebrar os
+testes existentes que chamam as duas com 1 argumento so).
+
+actions.go: compileSelected (F2) agora: se o painel ativo tem arquivos
+marcados (>1), chama compileBatch; com exatamente 1 (marcado ou so
+selecionado), comportamento identico a sempre. A logica de dispatch por
+extensao (3 dialetos via dialect.CompileByExtension vs .asm via ASMSX,
+que antes vivia espalhada entre compileSelected e a funcao separada
+compileAsmSelected) foi extraida pra uma funcao so, compileOneFile(path)
+(string, error), reaproveitada pelos dois caminhos - compileAsmSelected
+foi removida, nao existe mais. compileBatch roda compileOneFile sobre
+cada marcado, SEM parar no primeiro erro (ponto de um lote e achar todos
+os problemas de uma vez), monta uma linha de log por arquivo, limpa a
+marcacao, recarrega os 2 paineis, e abre internal/filemanager/
+dialogs.go:showBatchLog - janela TextView rolavel (fecha com Esc/Enter
+via SetInputCapture proprio, diferente dos dialogos de Form que ganham
+isso de graca do SetCancelFunc) com o resultado de cada arquivo.
+
+filemanager.go: statusHelp ganhou "Insert Marca"; Capture ganhou o case
+tcell.KeyInsert.
+
+Testes novos: panel_test.go (toggleMark marca/desmarca e avanca
+selecao, no-op em "..", marcacao sobrevive a reload() mas nao a um
+load() de pasta diferente, icone aparece renderizado de verdade);
+filemanager_test.go (Insert em 2 arquivos + F2 compila os 2 e abre
+"batch-log", status menciona "lote", marcacao limpa depois; marcar
+diretorio nao produz markedPath nenhum). go build/go vet/go test ./...
+(suite inteira, nao so o pacote) limpos.
+
+Release v1.63.0 (bloco NEW, feature batch-compile, build 0),
+2026-12-08: version.go, CHANGELOG.md, docs/releases/v1.63.0.md (novo),
+docs/MANUAL.md (paragrafo do gerenciador de arquivos, secao 4),
+OUTLINE.md (item do Bloco 6 marcado [x], banner do topo "Estado atual"
+atualizado pra v1.63.0 - estava desatualizado em v1.60.0 mesmo DEPOIS
+dos releases v1.61.0/v1.62.0 da sessao anterior, corrigido de
+passagem). current/goBaDig.exe recompilado.
+
+PROXIMOS PASSOS SUGERIDOS: o unico gap real restante do Bloco 6 e
+"copiar diretorio" no gerenciador de arquivos (so move, nao copia -
+internal/filemanager/actions.go, copySelected ja sinaliza isso hoje:
+"copiar diretorios ainda nao e suportado (use mover)"). Fora isso,
+Bloco 6 fica essencialmente fechado; o que resta de maior porte no
+projeto e o Bloco 7 (GUI, ainda stub) e os itens documentados como
+"nao portado" na auditoria de paridade de 2026-11-28 (DignifieR,
+monitoramento de erro em tempo real no emulador, etc. - ver secao de
+estado de compatibilidade do OUTLINE.md).
