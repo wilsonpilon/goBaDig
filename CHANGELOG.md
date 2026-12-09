@@ -35,6 +35,75 @@ exata do pacote.
 
 ---
 
+## [1.68.0] — 2026-12-09 — bloco **NEW**, feature **ai-agent-venice** (build 0)
+
+Primeira entrega do agente de IA embutido na TUI (`OUTLINE.md`,
+ideia do próprio usuário - "Venice"): uma janela de chat onde o
+usuário conversa com um modelo de IA que pode listar, ler e escrever
+arquivos do projeto - leitura/listagem encadeiam livremente, toda
+escrita (criar ou alterar um arquivo) sempre pausa pedindo aprovação
+explícita antes de gravar no disco. Primeiro provedor: Venice AI
+(API compatível com o formato OpenAI); a interface interna já é
+agnóstica de provedor - Claude e Gemini ficam para próximos ciclos de
+release, um por vez, mesmo padrão já usado nos 3 DignifieRs.
+
+Existia um `VENICE.md`/`venice/` na raiz do projeto, escrito ANTES
+desta sessão para outro objetivo (dar contexto a uma IA externa,
+Venice.AI, gerar por fora um plugin pontual) - essa tarefa nunca foi
+executada (nenhum código foi gerado a partir dela). Essa entrega é
+diferente: o agente roda de verdade dentro do programa, em Go,
+chamando a API do provedor a cada interação.
+
+- Novo pacote `internal/agent`, independente de provedor e de UI:
+  `Provider`/`Message`/`Tool`/`ToolCall`/`Response` genéricos,
+  `Agent.UserTurn` dirige o loop de múltiplos passos (até 12 por
+  turno) - chama o provedor, executa cada ferramenta que o modelo
+  pedir, devolve o resultado como mensagem, repete até a resposta
+  final em texto. `OnEvent` expõe cada passo (texto do assistente,
+  chamada de ferramenta, resultado) pra quem desenha a UI.
+- `internal/agent/tools.go`: as 3 ferramentas fixas desta primeira
+  versão - `list_files`/`read_file`/`write_file` -, todas sandboxed
+  a uma raiz (nunca saem dela via `..`, nunca tocam em `.git/`).
+  `write_file` chama um `Confirm` injetado de fora e bloqueia ali até
+  a resposta - é assim que a aprovação de escrita se encaixa no loop
+  sem o pacote `agent` saber nada de UI.
+- `internal/agent/providers/venice`: primeiro `Provider`, sobre
+  `net/http` puro (nenhuma biblioteca de rede existia no `go.mod`
+  antes desta release). `Send` fala o formato de chat/completions
+  compatível com OpenAI que a Venice AI usa; `ListFunctionModels`
+  busca os modelos com suporte a function calling (`GET /models`),
+  usado só pela tela de configuração.
+- `internal/config/ai.go`: duas tabelas novas (`ai_providers`,
+  `ai_active_provider`), mesmo molde de `options.go` (`CREATE TABLE
+  IF NOT EXISTS` + Get/Set) - chave de API e modelo por provedor,
+  qual provedor está ativo.
+- Novo item de menu "Agent" na TUI (`internal/tui/agentpanel.go`),
+  entre "Editor" e "Setup": janela de chat de página cheia, mesmo
+  contrato de `Editor`/`FileManager` (`Capture`/`SetColors`). Alt+P
+  configura o provedor (chave + modelo, com busca de modelos via
+  Venice), Alt+R troca a raiz sandboxed (padrão: diretório de
+  trabalho do processo). Toda chamada de rede roda numa goroutine
+  própria com `app.QueueUpdateDraw` pra atualizar a tela - primeiro
+  uso desse padrão de concorrência no projeto.
+
+### Fora de escopo (deliberado)
+
+- Streaming (SSE) - espera a resposta completa, mostra "Pensando..."
+  enquanto isso.
+- Histórico de conversa persistido entre sessões (fica só em memória
+  enquanto o painel está aberto).
+- Diff de verdade na confirmação de escrita - mostra conteúdo antigo/
+  proposto lado a lado, sem biblioteca de diff.
+- Ferramenta de apagar arquivo - só leitura/listagem/escrita.
+- Claude, Gemini, ChatGPT, Copilot como provedores (a interface já
+  está pronta pra eles - Copilot em particular não tem API pública
+  viável pra um cliente terceiro).
+- GUI (Fyne) - só a TUI por enquanto.
+
+Ver `docs/releases/v1.68.0.md`.
+
+---
+
 ## [1.67.0] — 2026-12-09 — bloco **NEW**, feature **dignifier-msx** (build 0)
 
 Terceiro e último `DignifieR` do projeto: conversão REVERSA pro MSX,

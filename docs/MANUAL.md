@@ -446,6 +446,32 @@ Monokai, Nord, Solarized Light e Gruvbox Dark. A escolha da GUI também é
 aplicada na hora e persistida em SQLite no diretório de configuração do
 usuário.
 
+### O agente de IA (menu `Agent`, TUI, desde a `v1.68.0`)
+
+Na TUI, entre os menus `Editor` e `Setup`, o menu **`Agent > Open`**
+abre uma janela de chat de página cheia: digite um pedido e um modelo
+de IA responde, podendo listar, ler e - com sua aprovação explícita -
+criar ou alterar arquivos do projeto. Leitura e listagem de arquivos
+encadeiam livremente (o agente pode ler vários arquivos antes de
+responder, sem perguntar a cada um); toda escrita (criar um arquivo
+novo ou substituir o conteúdo de um existente) sempre abre uma janela
+mostrando o conteúdo proposto (e o atual, se já existir) com botões
+`Aprovar`/`Rejeitar` - nada é gravado no disco sem essa confirmação.
+
+`Alt+P` (de qualquer lugar dentro do painel) abre a configuração do
+provedor de IA: chave de API e modelo, com um botão `Buscar Modelos`
+que consulta o provedor e deixa escolher de uma lista em vez de
+digitar o ID do modelo de memória. `Alt+R` troca a raiz a partir da
+qual o agente pode listar/ler/escrever (por padrão, o diretório de
+onde o goBaDig foi iniciado) - trocar a raiz reinicia a conversa.
+`Esc`/`F10` fecha o painel e volta pro desktop.
+
+Primeiro provedor suportado: **Venice AI**. A arquitetura interna já
+é agnóstica de provedor (Claude e Gemini estão planejados para
+próximos releases, ChatGPT depois disso) mas, por ora, só a Venice AI
+está de fato conectada. Conversa e histórico não são persistidos
+entre sessões - fecham junto com o painel.
+
 O menu `Setup` da GUI também tem os mesmos 4 itens de configuração da
 TUI (desde a `v1.24.0`): **Basic Dignified**, **MSX**, **ZX81** e
 **ZX Spectrum** — cada um abre um formulário com as opções daquela
