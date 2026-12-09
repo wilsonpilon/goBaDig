@@ -128,24 +128,38 @@ func (fm *FileManager) editSelected() {
 	fm.onOpenInEditor(path)
 }
 
-// copySelected copies the active panel's selected FILE into the
-// other panel's current directory. Copying a directory would need
-// recursion, which this round deliberately doesn't implement (see
-// the plan's "Fora de escopo" - local<->local file ops only, kept
-// simple); moveSelected below covers directories instead, since
-// os.Rename needs no recursion.
+// copySelected copies the active panel's selected entry into the
+// other panel's current directory - a file via copyFile, or (since
+// v1.64.0, closing the last gap the 2026-11-29 TUI/CLI parity audit
+// found in Bloco 6) a whole directory tree via copyDir. Unlike
+// moveSelected/promptDelete, this doesn't ask for confirmation - it
+// never touches the source, so there's nothing destructive to
+// confirm - but a directory copy DOES refuse outright when something
+// already sits at the destination path, rather than silently merging
+// into or overwriting it (a single file copy already overwrote
+// silently before this round; left as is - the blast radius of one
+// file is small, a whole tree's isn't).
 func (fm *FileManager) copySelected() {
 	e, ok := fm.current().selected()
 	if !ok || e.isParent() {
 		fm.setStatus(" selecione um arquivo pra copiar")
 		return
 	}
-	if e.isDir {
-		fm.setStatus(" copiar diretorios ainda nao e suportado (use mover)")
-		return
-	}
 	src := filepath.Join(fm.current().dir, e.name)
 	dest := filepath.Join(fm.other().dir, e.name)
+	if e.isDir {
+		if _, err := os.Stat(dest); err == nil {
+			fm.setStatus(fmt.Sprintf(" erro ao copiar: %q ja existe no destino", e.name))
+			return
+		}
+		if err := copyDir(src, dest); err != nil {
+			fm.setStatus(fmt.Sprintf(" erro ao copiar diretorio: %v", err))
+			return
+		}
+		_ = fm.other().reload()
+		fm.setStatus(fmt.Sprintf(" diretorio copiado para %s", dest))
+		return
+	}
 	if err := copyFile(src, dest); err != nil {
 		fm.setStatus(fmt.Sprintf(" erro ao copiar: %v", err))
 		return
@@ -204,6 +218,40 @@ func (fm *FileManager) mkdir(name string) {
 	}
 	_ = fm.current().reload()
 	fm.setStatus(fmt.Sprintf(" diretorio criado: %s", name))
+}
+
+// copyDir recursively copies src's entire tree into dest (dest itself
+// is created, along with every subdirectory, via os.MkdirAll). The
+// "already exists" guard lives in copySelected, not here, so a nested
+// subdirectory that legitimately doesn't exist yet is just created
+// without complaint - only the top-level destination's pre-existence
+// is treated as an error.
+func copyDir(src, dest string) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dest, info.Mode().Perm()); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		srcPath := filepath.Join(src, entry.Name())
+		destPath := filepath.Join(dest, entry.Name())
+		if entry.IsDir() {
+			if err := copyDir(srcPath, destPath); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := copyFile(srcPath, destPath); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func copyFile(src, dest string) error {

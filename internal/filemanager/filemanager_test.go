@@ -228,6 +228,93 @@ func TestCopySelectedCopiesAFileToTheOtherPanel(t *testing.T) {
 	}
 }
 
+// TestCopySelectedCopiesADirectoryRecursively is the Bloco 6 gap
+// closed this round (OUTLINE.md - "copiar diretorio no gerenciador de
+// arquivos", the last one left from the 2026-11-29 TUI/CLI parity
+// audit): F5 on a directory used to refuse outright ("use mover").
+// Builds a small nested tree (a file at the top + a subdirectory with
+// its own file) to confirm the recursion actually descends, not just
+// copies the top level.
+func TestCopySelectedCopiesADirectoryRecursively(t *testing.T) {
+	dirA := t.TempDir()
+	dirB := t.TempDir()
+	proj := filepath.Join(dirA, "proj")
+	sub := filepath.Join(proj, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(proj, "main.dmx"), []byte("print 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "lib.dmx"), []byte("print 2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	fm := NewFileManager(tview.NewApplication(), newTestStore(t), DefaultColors(), nil, nil)
+	if err := fm.panels[0].load(dirA); err != nil {
+		t.Fatal(err)
+	}
+	if err := fm.panels[1].load(dirB); err != nil {
+		t.Fatal(err)
+	}
+	fm.panels[0].table.Select(indexOf(t, fm.panels[0], "proj"), 0)
+	fm.copySelected()
+
+	copiedProj := filepath.Join(dirB, "proj")
+	if _, err := os.Stat(filepath.Join(copiedProj, "main.dmx")); err != nil {
+		t.Fatalf("expected proj/main.dmx to have been copied: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(copiedProj, "sub", "lib.dmx")); err != nil {
+		t.Fatalf("expected the nested proj/sub/lib.dmx to have been copied: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sub, "lib.dmx")); err != nil {
+		t.Fatalf("expected the original nested file to remain after copy: %v", err)
+	}
+}
+
+// TestCopySelectedRefusesADirectoryWhenTheDestinationAlreadyExists
+// confirms the safety guard: unlike a single file (which this
+// component has always overwritten silently), a directory copy must
+// not merge into or overwrite something already at the destination.
+func TestCopySelectedRefusesADirectoryWhenTheDestinationAlreadyExists(t *testing.T) {
+	dirA := t.TempDir()
+	dirB := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dirA, "proj"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirA, "proj", "main.dmx"), []byte("print 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	existingDest := filepath.Join(dirB, "proj")
+	if err := os.Mkdir(existingDest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(existingDest, "keep.txt"), []byte("do not touch"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	fm := NewFileManager(tview.NewApplication(), newTestStore(t), DefaultColors(), nil, nil)
+	if err := fm.panels[0].load(dirA); err != nil {
+		t.Fatal(err)
+	}
+	if err := fm.panels[1].load(dirB); err != nil {
+		t.Fatal(err)
+	}
+	fm.panels[0].table.Select(indexOf(t, fm.panels[0], "proj"), 0)
+	fm.copySelected()
+
+	if _, err := os.Stat(filepath.Join(existingDest, "main.dmx")); err == nil {
+		t.Fatal("expected the copy to be refused, but main.dmx was copied into the existing destination")
+	}
+	if _, err := os.Stat(filepath.Join(existingDest, "keep.txt")); err != nil {
+		t.Fatalf("expected the pre-existing destination content to survive the refused copy: %v", err)
+	}
+	status := fm.status.GetText(true)
+	if !strings.Contains(status, "ja existe") {
+		t.Fatalf("status = %q, want it to mention the destination already existing", status)
+	}
+}
+
 func TestMoveSelectedMovesAFileAfterConfirmation(t *testing.T) {
 	dirA := t.TempDir()
 	dirB := t.TempDir()
