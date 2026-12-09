@@ -5270,3 +5270,184 @@ formato de cada). ChatGPT e trivial depois (mesmo formato OpenAI do
 Venice) mas fora de escopo por ora; Copilot nao tem API publica
 viavel pra terceiro. Bloco 7 (GUI) continua como a outra opcao grande
 nao escolhida.
+
+MARCO 2026-12-09: AGENTE DE IA NA TUI - SEGUNDO PROVEDOR, CLAUDE
+(v1.69.0)
+
+Pedido do usuario na sequencia direta da v1.68.0: "Pode gerar o
+Claude, e na sequencia o Gemini, um release por vez como combinado".
+Implementado internal/agent/providers/claude, mesmo contrato
+agent.Provider da Venice, nenhuma mudanca em internal/agent.
+
+- Antes de escrever qualquer coisa, usei a skill claude-api (disponivel
+  nesta sessao) pra verificar o formato de fio atual da API de
+  Mensagens da Anthropic em vez de confiar em memoria - API muda
+  bastante (ver tabela de "API Drift" da skill). Confirmado: endpoint
+  POST /v1/messages, header Authorization: Bearer <chave> (NAO
+  x-api-key como eu esperava de memoria - confirmado contra o codigo
+  fonte do SDK, option.WithAPIKey seta Authorization: Bearer mesmo),
+  header anthropic-version enviado automaticamente pelo SDK, tools
+  com input_schema (nao parameters), resposta com blocos de conteudo
+  tool_use (input e um objeto JSON de verdade, nao uma string como a
+  Venice/OpenAI), resultado de ferramenta volta como mensagem
+  role=user com bloco tool_result (Claude NAO tem role=tool nativo).
+- DECISAO: usar o SDK Go oficial da Anthropic
+  (github.com/anthropics/anthropic-sdk-go/v2) em vez de net/http puro
+  como a Venice - a skill claude-api instrui usar o SDK oficial quando
+  ele existe pra linguagem (so cai pra HTTP cru se o usuario pedir
+  explicitamente ou a linguagem nao tiver SDK). E a primeira
+  dependencia de rede externa do projeto; go mod tidy trouxe os deps
+  transitivos do SDK (jsonschema, gjson/sjson, opentelemetry-api,
+  etc.) - crescimento esperado e contido, sem AWS/GCP (esses sao
+  so pros clientes Bedrock/Vertex que no uso de net/http, go.sum
+  cresceu ~130 linhas mas nada alem do que o anthropic-sdk-go
+  realmente usa).
+- Usei o loop MANUAL de uso de ferramenta do SDK (nao o Tool Runner
+  automatico, toolrunner.BetaToolRunner) - a propria documentacao do
+  SDK recomenda loop manual quando uma chamada de ferramenta precisa
+  de aprovacao humana antes de continuar, que e exatamente o caso do
+  write_file aqui.
+- Tradução principal que exigiu cuidado: Claude exige que TODOS os
+  tool_result respondendo as chamadas de ferramenta de um MESMO turno
+  do assistente venham numa UNICA mensagem role=user (a doc da
+  Anthropic avisa que separar isso em mensagens diferentes "treina"
+  o modelo a parar de pedir ferramentas em paralelo) - mas
+  agent.Agent (pacote generico) acrescenta uma agent.Message
+  role=tool POR chamada de ferramenta, uma por uma. Resolvido dentro
+  de toClaudeMessages (so no provedor claude, nao mudou agent.go):
+  agrupa entradas RoleTool consecutivas numa unica mensagem com
+  varios blocos tool_result antes de seguir pra proxima mensagem.
+  Testado explicitamente (TestSendCoalescesConsecutiveToolResultsIntoOneUserMessage).
+- internal/agent/providers/claude/claude_test.go: httptest.Server
+  (sem rede real, sem chave de API), confirmando pela primeira vez
+  via teste de verdade (nao documentacao) que o SDK manda
+  Authorization: Bearer + anthropic-version automaticamente, o shape
+  do corpo (model/messages/tools com input_schema), parse de
+  tool_use, agrupamento de tool_result, erro HTTP sem panic.
+- internal/tui/agentpanel.go generalizado: antes so existia Venice
+  (activeProviderName fixo), agora supportedProviders []providerInfo
+  (id/label/defaultModel/canListModels) + providerByID. Alt+P abre
+  promptPickProvider (lista Venice AI/Claude) ANTES do formulario de
+  chave+modelo; promptProviderSetup/saveProvider/promptPickModel
+  virar parametrizados por providerID em vez de fixos em "venice".
+  "Buscar Modelos" so aparece pra provedores com canListModels=true
+  (so a Venice - Claude usa um modelo padrao sugerido,
+  claude-opus-5-5, sem busca via API).
+- TestAgentPanelWithNoProviderPromptsSetupOnFirstMessage precisou de
+  2 ajustes: (1) o fluxo agora abre o picker de provedor antes do
+  formulario, entao o teste primeiro confirma "Escolha o Provedor",
+  aperta Enter pra escolher o primeiro da lista, so entao confirma
+  "Provedor de IA"; (2) descobri que o settings.db REAL desta maquina
+  (run() usa config.OpenDefault(), no diretorio de config do usuario,
+  nao um isolado de teste) JA tinha um provedor Venice configurado de
+  teste manual anterior - o teste assumia ambiente limpo e estava
+  quebrando por causa disso, nao por causa da minha mudanca. Corrigido
+  salvando o provedor ativo original no inicio do teste, apontando
+  pra um sentinela inexistente durante o teste, e restaurando no
+  t.Cleanup - sem destruir a chave/modelo real ja configurados nas
+  tabelas ai_providers (so o ponteiro ai_active_provider e tocado).
+  Confirmei com um teste temporario (removido depois) que o provedor
+  ativo real (venice) ficou intacto apos rodar a suite inteira.
+
+go build/go vet/go test ./... limpos (suite inteira, incluindo
+build.ps1 que roda tudo de novo). current/goBaDig.exe recompilado 3x
+(antes do go mod tidy, depois dele, e depois do bump de versao).
+
+Release v1.69.0 (bloco NEW, feature ai-agent-claude, build 0),
+2026-12-09: version.go, CHANGELOG.md, docs/releases/v1.69.0.md
+(novo), docs/MANUAL.md (subsecao "O agente de IA" atualizada pra
+mencionar Claude), OUTLINE.md (banner do topo). Faltam ainda: este
+commit de OUTLINE.md/resume.txt, tag/push/release do GitHub (pedir
+confirmacao do usuario antes do push/publish, mesma politica da
+v1.68.0 - aprovacao anterior nao vale pra este release tambem).
+
+PROXIMOS PASSOS: Gemini e o unico provedor planejado que falta - mesmo
+padrao (pesquisar formato de fio atual antes de escrever, SDK oficial
+se existir pra Go, loop manual se a API tiver tool use, testes com
+httptest.Server, generalizar agentpanel.go que ja esta pronto pra
+qualquer provedor via supportedProviders, release propria). ChatGPT
+e Copilot continuam fora de escopo pelos mesmos motivos ja registrados.
+Bloco 7 (GUI) continua como a outra opcao grande nao escolhida.
+
+MARCO 2026-12-09: AGENTE DE IA NA TUI - TERCEIRO PROVEDOR, GEMINI
+(v1.70.0) - FECHA OS 3 PROVEDORES PLANEJADOS
+
+Pedido do usuario na sequencia direta da v1.69.0 ("go for it", depois
+de eu ter entregue o Claude). Implementado
+internal/agent/providers/gemini, mesmo contrato agent.Provider das
+duas releases anteriores, nenhuma mudanca em internal/agent.
+
+- Nao existe skill "gemini-api" nesta sessao (so a claude-api), entao
+  pesquisei o formato de fio atual via WebSearch + subagentes
+  web-fetch em vez de uma skill dedicada. Primeira tentativa (pagina
+  ai.google.dev/gemini-api/docs/function-calling/go) redirecionou pra
+  uma "Interactions API" nova (client.Interactions.Create,
+  interactions.NewTool, FunctionCallStep) que e OUTRA API, nao a
+  classica GenerateContent - nao o que eu queria documentar. Resolvido
+  verificando direto contra o CODIGO FONTE baixado do SDK
+  (google.golang.org/genai v1.81.0, via go get + leitura de
+  types.go/models.go/client.go no module cache), igual fiz com o SDK
+  da Anthropic - mais confiavel que a doc paginada/redirecionada.
+  Confirmado no codigo: client.Models.GenerateContent(ctx, model,
+  []*Content, *GenerateContentConfig) ainda existe e funciona do jeito
+  classico; resp.Text()/resp.FunctionCalls() sao helpers prontos;
+  FunctionDeclaration.ParametersJsonSchema aceita `any` direto (nao
+  precisa montar um *Schema struct); ClientConfig.HTTPOptions.BaseURL
+  + HTTPClient permitem testar contra httptest.Server igual fiz pro
+  Claude; header de autenticacao e x-goog-api-key (confirmado em
+  api_client.go, bate com o que a doc dizia).
+- Tambem pesquisei (WebSearch + outro subagente web-fetch, pagina
+  aistudio.google.com/docs/models) qual e o modelo atual recomendado
+  - achados confusos entre snapshots de busca (gemini-3-pro-preview
+  shut down, gemini-2.5-pro/gemini-2.5-flash deprecados e redirecionados
+  automaticamente). Fetch direto da pagina de modelos resolveu: linha
+  "Gemini 4" com gemini-4-carbon ("nosso modelo de raciocinio mais
+  forte, construido pra complex software engineering...") e
+  gemini-4-neon (mais rapido); linha mais barata e gemini-4-hydrogen/
+  gemini-3.5-flash-lite. Escolhi gemini-4-carbon como DefaultModel -
+  mesma logica do Claude (default pro nivel mais capaz, nao o mais
+  barato), e a descricao da Google bate exatamente com o uso deste
+  agente (ler/escrever codigo de um projeto).
+- Traducao principal que exigiu cuidado (diferente do Claude): o
+  FunctionResponse do Gemini exige o campo Name (ID e opcional e nem
+  sempre volta do modelo), mas agent.Message do tipo RoleTool (pacote
+  generico internal/agent) so carrega ToolCallID, nunca o nome da
+  ferramenta. Resolvido SO dentro do provedor gemini (toGeminiContents):
+  monta um mapa ID->Name varrendo as ToolCalls das mensagens
+  RoleAssistant anteriores na mesma conversa, antes de traduzir cada
+  mensagem RoleTool - agent.go nao mudou nada.
+- internal/agent/providers/gemini/gemini_test.go: httptest.Server (sem
+  rede real, sem chave de API), confirmando x-goog-api-key, shape do
+  corpo (contents/tools com functionDeclarations/parametersJsonSchema),
+  parse de functionCall com e sem id do modelo (sintetiza um quando
+  falta, testado explicitamente), construcao do functionResponse a
+  partir do mapa ID->Name, erro HTTP sem panic.
+- internal/tui/agentpanel.go: terceira entrada em supportedProviders
+  (gemini, defaultModel: gemini.DefaultModel) + terceiro case no switch
+  de buildAgent - a lista de escolha de provedor em Alt+P (desde a
+  v1.69.0) ja era generica, so precisou do registro novo, nenhuma outra
+  funcao do painel mudou.
+- go mod tidy precisou rodar de novo depois do go get do genai (foi
+  rodado tambem depois do Claude, na v1.69.0) - os dois SDKs (Anthropic
+  e Google) pedem versoes diferentes de go.opentelemetry.io/otel
+  internamente; go mod tidy reconciliou pra uma versao comum
+  (v1.43.0) que atende os dois. go.sum cresceu mais que o esperado
+  (client Go do Google carrega bastante coisa de auth/oauth2/grpc
+  mesmo so usando o backend Gemini API, nao o Vertex AI) mas nada alem
+  do que o modulo genai realmente declara como dependencia.
+
+go build/go vet/go test ./... (suite inteira, incluindo build.ps1)
+limpos. current/goBaDig.exe recompilado.
+
+Release v1.70.0 (bloco NEW, feature ai-agent-gemini, build 0),
+2026-12-09: version.go, CHANGELOG.md, docs/releases/v1.70.0.md (novo),
+docs/MANUAL.md (subsecao "O agente de IA" atualizada pra mencionar
+Gemini), OUTLINE.md (banner do topo). Com esta release os 3 provedores
+planejados desde a v1.68.0 (Venice AI, Claude, Gemini) estao todos
+conectados.
+
+PROXIMOS PASSOS: nenhum provedor de IA planejado continua pendente.
+ChatGPT/Copilot continuam fora de escopo pelos mesmos motivos ja
+registrados. Bloco 7 (GUI) continua como a outra opcao grande nao
+escolhida - e a unica frente grande sem dono agora que o agente de IA
+fechou o ciclo dos 3 provedores.
