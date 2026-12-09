@@ -18,6 +18,7 @@ import (
 	"github.com/wilsonpilon/goBaDig/internal/dialect"
 	"github.com/wilsonpilon/goBaDig/internal/man"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
+	"github.com/wilsonpilon/goBaDig/internal/platforms/zx81"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/zxspectrum"
 	"github.com/wilsonpilon/goBaDig/internal/version"
 )
@@ -269,6 +270,9 @@ func runCompile(path string, overrides compileOverrides) int {
 	if strings.EqualFold(filepath.Ext(path), ".azs") {
 		return runDignifyZxSpectrum(path)
 	}
+	if strings.EqualFold(filepath.Ext(path), ".azx") {
+		return runDignifyZx81(path)
+	}
 	store, err := config.OpenDefault()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
@@ -311,6 +315,22 @@ func runDignifyZxSpectrum(path string) int {
 		return 1
 	}
 	fmt.Fprintf(os.Stdout, "Convertido: %s\n  -> %s\n", path, dzsPath)
+	return 0
+}
+
+// runDignifyZx81 implements `goBaDig <arquivo.azx>`: the reverse
+// direction of runCompile for ZX81 - a numbered Classic listing going
+// BACK to Dignified source, via zx81.DignifyFile (ver internal/
+// platforms/zx81/dignify.go). Same reasoning as
+// runDignifyZxSpectrum just above: no persisted settings apply here,
+// so no store/project lookup at all.
+func runDignifyZx81(path string) int {
+	dzxPath, err := zx81.DignifyFile(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(os.Stdout, "Convertido: %s\n  -> %s\n", path, dzxPath)
 	return 0
 }
 

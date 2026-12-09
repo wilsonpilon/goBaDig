@@ -104,3 +104,39 @@ func CompileFile(dzxPath string, settings *core.CompileSettings, reports *core.R
 	}
 	return azxPath, pPath, nil
 }
+
+// DignifyFile reads a numbered Classic ZX81 listing (azxPath) and
+// writes its Dignified equivalent next to it, under the same base
+// name with a ".dzx" extension - the reverse direction of CompileFile
+// (badig/zx81/zx81bader.py's own CLI, ported as Dignify above).
+//
+// Overwrites an existing destination silently, same as every other
+// write in this package (CompileFile included) - the Python CLI
+// instead appends "_dig" to the name when source and destination
+// would collide, since it never takes an explicit output path from
+// goBaDig's own callers to begin with (not relevant here: azxPath's
+// own extension always differs from ".dzx", so the two paths can
+// never collide in the first place).
+//
+// Writes a bare "\n" line ending (not "\r\n") - mirrors
+// zx81bader.py's own save_file, which opens with newline='\n'
+// explicitly, overriding Python's platform-default text-mode
+// translation. That is the opposite of azxPath's own "\r\n" above
+// (mirroring IO.save_file's own platform-default text-mode write) -
+// two different writers in the Python original, each kept as it is.
+func DignifyFile(azxPath string) (dzxPath string, err error) {
+	source, err := os.ReadFile(azxPath)
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", azxPath, err)
+	}
+	result, err := Dignify(string(source))
+	if err != nil {
+		return "", fmt.Errorf("dignify %s: %w", azxPath, err)
+	}
+	base := strings.TrimSuffix(azxPath, filepath.Ext(azxPath))
+	dzxPath = base + ".dzx"
+	if err := os.WriteFile(dzxPath, []byte(result), 0o644); err != nil {
+		return "", fmt.Errorf("write %s: %w", dzxPath, err)
+	}
+	return dzxPath, nil
+}
