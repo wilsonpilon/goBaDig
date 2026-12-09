@@ -19,11 +19,14 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.70.0`** (bloco `NEW`, feature
-`ai-agent-gemini`) — 2026-12-09. **Blocos 0-6 completos**
+**Versão publicada mais recente: `v1.71.0`** (bloco `NEW`, feature
+`gui-filemanager`) — 2026-12-09. **Blocos 0-6 completos**
 (fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI);
-**Bloco 7 (GUI) ainda é só um stub** (`File > Exit`/`Help > About`,
-nenhum comando real). Além dos blocos planejados, o projeto entregou o
+**Bloco 7 (GUI) ganhou seu primeiro comando real** - um FileManager de
+duas colunas (navegar/compilar/executar/copiar/mover/criar pasta/
+apagar), ver abaixo - mas ainda é a maior parte stub (`File > Exit`/
+`Help > About` sem mudança). Além dos blocos planejados, o projeto
+entregou o
 **agente de IA embutido na TUI** (ideia do usuário; existia um
 `VENICE.md`/`venice/` com outro objetivo - dar contexto a uma IA
 externa pra gerar um plugin por fora, nunca executado - esta entrega é
@@ -77,8 +80,18 @@ registrados nas releases anteriores. Resumo por bloco:
   vez com log combinado) e cópia recursiva de diretório (`v1.64.0`,
   2026-12-09 - fechou o último gap real da auditoria de paridade
   TUI/CLI de 2026-11-29; ver Bloco 6 abaixo).
-- **Bloco 7** (GUI): não avançou - ainda só abre/fecha, sem nenhum
-  comando de conversão real.
+- **Bloco 7** (GUI): **primeiro comando real em `v1.71.0`**
+  (2026-12-09) - FileManager de duas colunas (`internal/gui/
+  filemanager.go`), mesma função de "centro de controle" da TUI:
+  navegar, Compilar, Executar, Copiar, Mover, Nova pasta, Apagar -
+  reaproveitando as mesmas funções de `internal/dialect`/`internal/
+  platforms/*` que a TUI já usa, sem lógica de conversão nova. Marcar
+  arquivos (lote) e Novo Projeto/Lista de Projetos ficaram de fora
+  deste primeiro corte, de propósito (ver `CHANGELOG.md`/`docs/
+  releases/v1.71.0.md`). Editor GUI com paridade de tecla com o
+  WibEdit da TUI: pesquisa de viabilidade feita e documentada (ver a
+  entrada detalhada no backlog do Bloco 7 abaixo), implementação
+  adiada por pedido do usuário - decidiu-se começar pelo FileManager.
 
 Estado anterior (histórico, mantido abaixo sem apagar): CLI/TUI/GUI com temas
 persistidos, TUI no visual retrô MS-DOS (ver Bloco 6), editor WibEdit
@@ -5085,7 +5098,22 @@ ainda não chamam nenhum desses comandos.
 
 - [x] **Stub** (release 1.1.2): janela com menu `File > Exit` e
   `Help > About` (diálogo nativo Fyne). Código em `internal/gui`. — 2026-11-05.
-- [ ] Janela principal com gerenciador de projetos/arquivos. — **M**, **2**
+- [x] **Janela principal com gerenciador de arquivos** de duas
+  colunas (`internal/gui/filemanager.go`) — navegar (clique simples
+  seleciona, clique duplo numa pasta/`..` navega), Compilar, Executar,
+  Copiar →, Mover →, Nova pasta, Apagar — reaproveitando as mesmas
+  funções de `internal/dialect`/`internal/platforms/*` que
+  `internal/filemanager` (TUI) já usa, sem lógica de conversão nova.
+  Bug de duplo clique encontrado no teste manual do usuário e
+  corrigido: `widget.List.Select` do Fyne nunca dispara `OnSelected`
+  numa segunda seleção do item já selecionado, então a detecção de
+  duplo clique original (via `OnSelected` repetido) nunca disparava;
+  corrigido com um widget próprio por linha (`fileRow`) implementando
+  `fyne.Tappable`/`fyne.DoubleTappable` diretamente, que o driver de
+  desktop do Fyne já distingue por tempo sem temporizador manual. Fora
+  deste primeiro corte, de propósito: marcar arquivos pra compilação
+  em lote (`Insert`+`F2` na TUI) e Novo Projeto/Lista de Projetos
+  (`Ctrl+N`/`Ctrl+P` na TUI) — `v1.71.0`, 2026-12-09.
 - [x] Catálogo inicial de seis temas coloridos para GUI, com seleção
   pelo menu `Setup > Install`; a seleção ativa é gravada no SQLite e o
   tema é aplicado imediatamente e restaurado na próxima inicialização.
@@ -5100,6 +5128,54 @@ ainda não chamam nenhum desses comandos.
   Editor 2 já pronto no projeto `msxide`** do usuário como editor de
   texto integrado (ver seção 10.7) — ainda fora de escopo de
   implementação, só registrado como opção futura. — **A**, **3**
+- [ ] **Editor da GUI com paridade de função/tecla com o WibEdit da TUI
+  (`internal/editor`, pacote `edit`)** — pedido explícito do usuário em
+  2026-12-09, **documentado aqui pra retomar depois**; decidido começar
+  o Bloco 7 pelo FileManager primeiro, não pelo editor. Pesquisa de
+  viabilidade já feita nesta sessão, plano completo preservado em
+  `resume.txt` (seção "EDITOR DA GUI COM PARIDADE DE TECLA" de
+  2026-12-09) — resumo:
+  - **Viável sem reescrever a lógica de edição**: `internal/editor`
+    (pacote `edit`) já separa modelo puro (sem tview/tcell) de view -
+    `document.go` ("This model has no terminal dependency"),
+    `syntax.go`, `search.go`, `block_operations.go`,
+    `file_browser.go`, lógica de `pdf_export.go`/`printer.go` são
+    reaproveitáveis como estão; o despachante central
+    `func (d *document) edit(id string, over bool) (...)` já recebe
+    comandos por id string, os MESMOS ids de `commands.go`
+    (`neMenus`/`neKeyCommands`/`commandForKey`) — só a view/tradução
+    de tecla (acoplada a tview/tcell em `document_view.go`,
+    `editor.go`, `dialog.go`, `view_man.go`, `view_outline.go`) precisa
+    de uma versão nova em Fyne.
+  - Peças do Fyne confirmadas lendo o código fonte
+    (`fyne.io/fyne/v2@v2.8.2`): `widget.TextGrid` (grade de células com
+    estilo por célula, mesmo modelo do tview/tcell), `fyne.Focusable`+
+    `desktop.Keyable` pra widget próprio recebendo tecla a tecla,
+    combinações Ctrl/Alt via `desktop.CustomShortcut`+
+    `canvas.AddShortcut` (diferente do hook único do tcell, mas sem
+    mudar os DADOS do atalho), `fyne.NewMainMenu` (já o padrão em
+    `internal/gui/gui.go`) pros menus File/Block/Text-layout/Search/
+    Print/View/Manual - decisão: não replicar abertura por F10/Alt
+    solo (convenção só de terminal, sem ganho na GUI).
+  - **Decisão de pacote**: arquivos novos da view Fyne entram DENTRO do
+    pacote `edit` existente (`internal/editor/gui_*.go`), não um
+    pacote/subpacote novo - menor raio de mudança.
+  - **Checado e descartado como atalho**: `E:\paleobasic` (editor
+    `BadigEditor.pb`, PureBasic + `ScintillaGadget`) tem um editor de
+    código real, com abas, autocomplete e realce de sintaxe via
+    styling do Scintilla - mas keybindings convencionais (Ctrl-N/O/S/
+    F/H/G, F3/F5-F9), não o esquema Norton Editor 2/WibEdit (Ctrl-W/
+    Alt-W apagar palavra, Alt-K apagar linha, F10+Alt-letra pra menu,
+    etc.) - nem "Norton"/"NE2"/"wibedit" aparecem no `CLAUDE.md`/
+    `outline.md` daquele projeto. Útil como referência de arquitetura
+    (grade de célula com estilo = o papel do `TextGrid` do Fyne), mas
+    não dá paridade de tecla de graça - código também não é
+    reaproveitável (PureBasic, não Go).
+  - Fases propostas pra quando for retomado: 1) edição de janela única
+    com as teclas de `neKeyCommands` + realce de sintaxe; 2) busca/
+    substituição + bloco; 3) autocomplete + colchete; 4) impressão/
+    PDF; 5) manual/outline/2ª janela (split). Cada fase candidata a
+    release própria.
 
 ### Bloco 8 — Suporte a editores
 

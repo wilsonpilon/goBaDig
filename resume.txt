@@ -5451,3 +5451,263 @@ ChatGPT/Copilot continuam fora de escopo pelos mesmos motivos ja
 registrados. Bloco 7 (GUI) continua como a outra opcao grande nao
 escolhida - e a unica frente grande sem dono agora que o agente de IA
 fechou o ciclo dos 3 provedores.
+
+MARCO 2026-12-09: EDITOR DA GUI COM PARIDADE DE TECLA - PESQUISA FEITA,
+IMPLEMENTACAO ADIADA, FILEMANAGER ESCOLHIDO COMO PONTO DE PARTIDA REAL
+DO BLOCO 7
+
+Depois de fechar a v1.70.0 (Gemini), perguntei ao usuario qual a melhor
+porta de entrada pro Bloco 7 (GUI, ainda so um stub com File>Exit/
+Help>About + os 4 paineis de Setup). Recomendei FileManager primeiro
+(no TUI ele virou o "centro de controle" que alimenta Editor e
+compilar/executar; Setup/Configuracoes ja esta funcionalmente completo
+na GUI, Help e minimo). O usuario entao perguntou algo diferente antes
+de decidir: "Antes de iniciar pelo File Manager, eu gostaria que o
+editor GUI fosse o mais proximo possivel do editor TUI, mesmas funcoes
+e teclas, voce consegue replicar isso?" - uma pergunta de viabilidade,
+nao ainda uma ordem pra comecar por ali.
+
+Investiguei a fundo antes de responder (tudo leitura, nenhum arquivo
+mudado):
+
+- internal/editor (pacote `edit`, apelido WibEdit) tem 14.242 linhas,
+  ~65 arquivos. Achado chave: o pacote JA separa logica pura (sem
+  dependencia de tview/tcell) da view/entrada:
+  - PURO, reaproveitavel como esta: document.go (comentario do proprio
+    arquivo: "This model has no terminal dependency"), syntax.go
+    (deteccao de dialeto + realce, so depende de internal/man),
+    search.go, block_operations.go, file_browser.go, a logica de
+    pdf_export.go/printer.go (usa internal/printpdf direto, sem tview/
+    tcell). O despachante central e
+    `func (d *document) edit(id string, over bool) (changed bool,
+    notice string, handled bool)` - ja recebe o comando como uma
+    STRING de id ("cursor.left", "edit.backspace", "block.copy", ...),
+    exatamente os mesmos ids que ja existem em commands.go (neMenus,
+    neKeyCommands, commandForKey). Ou seja, a logica de edicao em si
+    pra praticamente todo comando ja esta pronta e e agnostica de
+    toolkit - nao precisa ser reescrita.
+  - Acoplado a tview/tcell (precisa de versao nova pra Fyne):
+    document_view.go, editor.go (menus, split de janela), dialog.go,
+    view_man.go, view_outline.go, partes de autocomplete.go/
+    editing.go.
+  - commands.go: neMenus (8 menus: File/Block/Text-layout/Search/
+    Print/View/Options/Manual, ~50 comandos com atalho) + neKeyCommands
+    (~25 teclas de edicao direta: setas, Home/End/PgUp/PgDn, Ctrl+seta,
+    Ctrl/Alt+Home/End, Backspace/Delete, Ctrl-W/Alt-W apagar palavra,
+    Ctrl-L/Alt-L apagar at inicio/fim de linha, Alt-K apagar linha,
+    Ctrl-U undelete, Ctrl-A/Alt-A flip de case, Ctrl-P insercao
+    literal, Ctrl-Enter nova linha com indentacao, Tab/Backtab,
+    Insert=toggle Insert/Overwrite, Ctrl-2/Alt-2 mover divisor de
+    janela).
+  - editor.go linhas ~700-900: a funcao de despacho de tecla principal
+    - prioridade: popup de autocomplete > Escape global > Shift+F1
+    (ajuda contextual, com workaround documentado pro tcell reportar
+    Shift+F1 como KeyF13 no Windows) > F1 (Help) > F10 (abre/fecha menu
+    File) > Alt+letra (abre o menu correspondente) > Left/Right com
+    menu aberto (navega) > commandForKey (tabela de 50) > aviso de
+    "tecla nao disponivel".
+
+- Do lado Fyne (ja dependencia do projeto via internal/gui), confirmado
+  lendo o codigo fonte de verdade em
+  C:\Users\barney\go\pkg\mod\fyne.io\fyne\v2@v2.8.2 (nao documentacao,
+  o mesmo metodo usado pros SDKs Claude/Gemini):
+  - widget.TextGrid (fyne.io/fyne/v2/widget/textgrid.go): grade de
+    celulas com SetCell/SetStyle/SetStyleRange/SetRune - o MESMO modelo
+    de desenho por celula que tview/tcell ja usa. Otimo substrato pra
+    realce de sintaxe/cursor/marcacao de bloco.
+  - fyne.Focusable (FocusGained/FocusLost/TypedRune/TypedKey) +
+    desktop.Keyable (KeyDown/KeyUp) - dá pra construir um widget
+    proprio, focavel, recebendo tecla a tecla. fyne.KeyEvent so tem
+    {Name, Physical} - SEM bits de modificador (diferente do
+    tcell.EventKey, que tem Modifiers). Combinacoes Ctrl/Alt no Fyne
+    vao por um mecanismo separado: desktop.CustomShortcut{KeyName,
+    Modifier} registrado via canvas.AddShortcut - muda COMO registrar,
+    nao os DADOS do atalho (ainda sao as mesmas ~15 combinacoes).
+  - fyne.NewMainMenu: ja e o padrao usado hoje em internal/gui/gui.go
+    (File/Setup/Help, menu nativo do SO). Decisao: estender com os
+    mesmos rotulos/mnemonicos de neMenus (Block/Text-layout/Search/
+    Print/View/Manual) em vez de tentar replicar abertura por F10/Alt
+    solo - essa e uma convencao SO de terminal (sem affordance visual
+    de "aperte F10"), na GUI a barra nativa ja fica um clique/Alt de
+    distancia, entao mimicar o F10 seria regressao de usabilidade, nao
+    paridade de verdade.
+  - fyne.io/fyne/v2/test (test.NewApp(), test.Type(obj, chars)) ja e o
+    padrao de teste deste pacote (internal/gui/options_panel_test.go) -
+    um widget proprio pode ser dirigido direto por TypedKey/TypedRune/
+    KeyDown em teste, no mesmo espirito do sendEditorKey/
+    tcell.NewEventKey que internal/editor/editor_test.go ja usa pro
+    editor da TUI.
+
+- Decisao de pacote: os arquivos novos da view Fyne entrariam DENTRO do
+  pacote `edit` existente (internal/editor/gui_*.go: gui_view.go com um
+  tipo GUIEditorView embutindo *widget.TextGrid; gui_keys.go com a
+  funcao fyneKeyName equivalente ao keyName/commandForKey do tcell;
+  gui_editor.go com um tipo GUIEditor analogo ao Editor do tview), nao
+  um pacote/subpacote novo - o pacote ja se chama so "editor" (nao "tui
+  editor"), e dividir 14k linhas testadas em subpacotes agora seria
+  refactor arriscado e desnecessario so pra abrir espaco. Custo: um
+  import novo de fyne.io/fyne/v2 dentro de internal/editor (ja e
+  dependencia do projeto via internal/gui).
+
+- Escrevi um plano faseado completo (EnterPlanMode) com 5 fases (1:
+  edicao de janela unica com as teclas de neKeyCommands + realce de
+  sintaxe; 2: busca/substituicao + bloco; 3: autocomplete + colchete;
+  4: impressao/PDF; 5: manual/outline/2a janela split), cada fase
+  candidata a release propria. Apresentei via ExitPlanMode.
+
+- O USUARIO REJEITOU o plano - nao porque estivesse errado, mas porque
+  nao era a hora: "Nao precisa iniciar pelo editor, so quero que fique
+  documentado como ele deve ser, entao so escreva isso em OUTLINE ou
+  resume ou ambos para fazermos isso depois, por hoje pode iniciar com
+  o FileManager mesmo." Licao: responder "e viavel, aqui esta como"
+  nao e o mesmo que "comece agora" - sequenciamento e uma decisao
+  separada do usuario, mesmo quando a pergunta de viabilidade leva a um
+  plano detalhado. Guardado como memoria de feedback
+  (feedback_gui_editor_sequencing, memoria auto-persistente) pra nao
+  repetir a suposicao.
+
+- O usuario tambem pediu pra eu checar E:\paleobasic, outro projeto
+  dele, como possivel referencia de um editor GUI "proximo o bastante
+  do NE usado neste projeto". Chequei: o editor de lá
+  (src/editor/BadigEditor.pb, projeto PaleoBasic) e PureBasic, usa
+  ScintillaGadget (componente real de edicao de codigo, estilo
+  Notepad++/Sublime por baixo) - tem abas, autocomplete, realce de
+  sintaxe via SCI_SETSTYLING por byte, mas os atalhos de teclado la sao
+  CONVENCIONAIS (Ctrl-N/O/S/W, Ctrl-F find, F3 find-next, Ctrl-H
+  replace, Ctrl-G goto-line, F5 run, Ctrl-F5 assemble, F6 renumber, F7
+  hex editor, F8 console MSX, F9 ver .md) - NAO o esquema Norton Editor
+  2/WibEdit (Ctrl-W/Alt-W apagar palavra, Alt-K apagar linha, F10+Alt-
+  letra pra menu, etc.). Nem "Norton"/"NE2"/"wibedit" aparecem no
+  CLAUDE.md/outline.md daquele projeto - nunca foi construido visando
+  paridade com o Norton Editor 2. Util como referencia de arquitetura
+  (grade/componente com estilo por celula/byte = o mesmo papel que o
+  TextGrid do Fyne faria aqui), mas NAO da paridade de tecla de graca,
+  e o codigo em si nao e reaproveitavel (PureBasic, nao Go). Reportado
+  ao usuario com essa ressalva, nao assumido como "already there".
+
+Com o plano do editor documentado (acima e em OUTLINE.md, Bloco 7) pra
+retomar quando o usuario decidir, a sessao segue pro FileManager da GUI
+como ponto de partida real do Bloco 7.
+
+MARCO 2026-12-09: FILEMANAGER DA GUI (v1.71.0) - PRIMEIRO COMANDO REAL
+DO BLOCO 7, COM UM BUG DE DUPLO CLIQUE ENCONTRADO E CORRIGIDO NO TESTE
+MANUAL DO USUARIO
+
+Investiguei internal/filemanager (TUI) antes de escrever qualquer
+coisa: 1271 linhas nao-teste em 5 arquivos (filemanager.go, panel.go,
+actions.go, dialogs.go, colors.go), TOTALMENTE acoplado a tview/tcell
+(diferente de internal/editor - aqui nao ha um "modelo puro"
+separado). Achado chave mesmo assim: as chamadas de negocio dentro de
+actions.go (compileOneFile, executeSelected, copySelected/moveSelected
+via copyFile/copyDir) sao elas mesmas puras - so chamam
+internal/dialect (CompileByExtension, RunInEmulatorByExtension,
+ResolveCompileInputs), internal/platforms/{msx,zx81,zxspectrum}
+(CompileAsm, DignifyFile) e internal/config (Store.ProjectForPath) -
+nenhuma delas toca tview/tcell. Ou seja: a logica de negocio inteira e
+reaproveitavel direto num pacote novo da GUI, so a camada de
+widget/tela precisa ser escrita do zero (diferente do editor, onde a
+logica de edicao MESMA e reaproveitavel; aqui e so a logica de
+compilar/executar/copiar que e).
+
+Decisao de escopo (comunicada ao usuario antes de escrever o codigo,
+nao silenciosa): construi um primeiro corte menor que o FileManager
+completo da TUI - navegar, Compilar, Executar, Copiar, Mover, Nova
+pasta, Apagar - deixando de fora, de proposito, marcar arquivos pra
+compilacao em lote (Insert+F2 na TUI) e os dialogos de Novo
+Projeto/Lista de Projetos (Ctrl+N/Ctrl+P na TUI), pra manter a entrega
+revisavel em vez de crescer indefinidamente numa sessao so.
+
+Implementacao: internal/gui/filemanager.go (novo). Dois paineis lado a
+lado (cada um um fmEntry/fileRow por linha), toolbar com os 8 botoes
+acima, barra de status. Reusa literalmente o mesmo switch de extensao
+de compileOneFile (actions.go da TUI) e os mesmos categorizadores de
+arquivo (fmCategorize, duplicando os 3 mapas de extensao do panel.go
+da TUI - pequeno o bastante, e proprio o bastante da renderizacao
+desta tela, pra nao compensar exportar de um pacote acoplado a tview
+so por isso). Reusa os icones de internal/chrome (IconSource/
+IconListing/IconBinary/IconFolder) - sao strings Unicode puras, sem
+acoplamento a tcell, entao continuam a mesma linguagem visual da TUI.
+
+Fiei em internal/gui/gui.go: a janela principal passou a mostrar o
+FileManager como conteudo (antes eram so 3 labels de placeholder) -
+w.SetContent(container.NewBorder(activeThemeLabel, nil, nil, nil,
+fileManager.Content())), janela redimensionada pra 900x560 (era
+480x240).
+
+BUG ENCONTRADO NO TESTE MANUAL DO USUARIO (nao em teste automatizado -
+o usuario abriu o goBaDig.exe --gui de verdade e reportou "o programa
+nao esta abrindo pastas ou navegando"):
+
+A primeira versao usava widget.List do Fyne pra cada painel, com
+deteccao de duplo clique feita a mao: um callback OnSelected que
+comparava o id selecionado e o timestamp contra a selecao anterior, e
+se bateu dentro de 400ms chamava enterSelected(). Parecia razoavel,
+mas tinha um defeito fatal que so apareceu no uso real: fui ler o
+codigo-fonte de verdade do Fyne (C:\Users\barney\go\pkg\mod\fyne.io\
+fyne\v2@v2.8.2\widget\list.go) e confirmei que List.Select tem um
+early-return explicito - "if len(l.selected) > 0 && id == l.selected[0]
+{ return }" - ANTES de disparar OnSelected. Ou seja: clicar duas vezes
+na MESMA linha ja selecionada nunca dispara OnSelected a segunda vez,
+nao importa o timing - minha deteccao de duplo clique nunca tinha a
+menor chance de rodar. E a listItem interna do List (o wrapper que
+realmente recebe o Tapped do ponteiro) SEMPRE chama list.Select(id)
+incondicionalmente, sem nenhum outro hook alternativo que dispare a
+cada toque independente de selecao repetida - confirmado lendo
+list.go por completo (Tapped da listItem, o fechamento onTapped
+montado no updateItem da listLayout).
+
+Corrigido abandonando widget.List pros paineis e escrevendo um widget
+proprio por linha (fileRow, embute widget.BaseWidget, implementa
+fyne.Tappable + fyne.DoubleTappable direto). Confirmado lendo o driver
+de desktop (internal/driver/glfw/window.go, mouseClickedHandleTapDoubleTap/
+waitForDoubleTap) que o PROPRIO Fyne, no nivel do driver, ja sabe
+distinguir um clique simples de um duplo clique por tempo (usa
+DoubleTapDelay()) e despacha pro metodo certo (Tapped ou
+DoubleTapped) - nao precisei de nenhum temporizador manual, bastou
+implementar os dois metodos. Filepanel passou a guardar um
+*fyne.Container (box, um VBox) com um fileRow por entrada, reconstruido
+inteiro a cada load()/reload() (aceitavel pra diretorios de tamanho
+normal; sem a virtualizacao que widget.List dava de graca, mas o
+FileManager da TUI tambem nao virtualiza, entao nao e uma regressao
+real). Selecao (qual linha fica destacada) agora e gerenciada a mao
+via filePanel.selectRow/FileManager.selectRow, com o retangulo de fundo
+de cada fileRow mudando de cor (theme.Color(theme.ColorNameSelection))
+em vez de depender do highlight automatico (e quebrado) do List.
+
+Teste de regressao novo especificamente pra esse bug
+(TestFileRowDoubleTappedNavigatesEvenWhenAlreadySelected): chama
+row.Tapped(nil) (seleciona, nao navega) e depois row.DoubleTapped(nil)
+no MESMO item ja selecionado (exatamente o caso que widget.List
+silenciava) e confirma que isso navega. Mais os testes que ja existiam
+desde a primeira versao (fmCategorize por extensao, ordenacao de
+listagem, enterSelected/goUp, copyFile/copyDir incluindo o caso de
+destino ja existente).
+
+go build/go vet/go test ./... (suite inteira) limpos nas duas
+versoes - antes e depois do fix do duplo clique. Nao tenho ferramenta
+de screenshot neste ambiente (sem mcp__computer-use__* carregado nesta
+sessao) - verificacao visual do layout e da navegacao foi feita pelo
+PROPRIO usuario rodando current/goBaDig.exe --gui na maquina dele, nao
+por mim; falei isso explicitamente antes de perguntar se cortava a
+release, em vez de so assumir que "deve estar certo" porque os testes
+passaram.
+
+Perguntei ao usuario (AskUserQuestion) se cortava a release ja ou
+esperava ele olhar primeiro - ele pediu pra olhar primeiro, e foi ai
+que reportou o bug do duplo clique. Depois do fix, ele pediu pra
+encerrar o dia: "atualize toda a documentacao, o resume e o OUTLINE
+para continuarmos amanha, sincronize tudo com o github". Perguntei de
+novo (AskUserQuestion) se isso significava release completa
+versionada ou so commit+push - ele confirmou release completa.
+
+Release v1.71.0 (bloco NEW, feature gui-filemanager, build 0),
+2026-12-09: version.go, CHANGELOG.md, docs/releases/v1.71.0.md (novo),
+docs/MANUAL.md (nova subsecao "O gerenciador de arquivos (GUI, desde a
+v1.71.0)"), OUTLINE.md (banner do topo + checklist do Bloco 7).
+
+PROXIMOS PASSOS: Bloco 7 continua em aberto - marcar arquivos em lote
+e Novo Projeto/Lista de Projetos na GUI ficaram de fora deste corte;
+o editor GUI com paridade de tecla com o WibEdit (pesquisa ja feita,
+ver OUTLINE.md/secao do editor acima) continua adiado, esperando o
+usuario decidir retomar. Setup/Configuracoes continua funcionalmente
+completo na GUI (nao mudou nesta release); Help continua minimo.
