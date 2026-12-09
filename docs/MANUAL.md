@@ -51,8 +51,9 @@ validado byte a byte contra saída real do `badig.py`. Desde então
 abaixo. O que falta de verdade hoje é o sistema de "remtags"
 (configuração embutida no código-fonte, substituído por design pelo
 catálogo SQLite + flags de CLI) - não falha de fidelidade do dialeto
-em si. `DignifieR` (conversão reversa) e monitoramento de erro em
-tempo real no emulador continuam fora de escopo nas 3 plataformas.
+em si. `DignifieR` (conversão reversa) já está disponível pras 3
+plataformas (ver seção 6 abaixo); monitoramento de erro em tempo real
+no emulador continua fora de escopo.
 
 ## 2. Requisitos
 
@@ -631,49 +632,61 @@ automaticamente pela extensão do arquivo (`internal/cli/dialect.go`)
 — nenhuma flag `-id` ainda, mas também não precisa de uma, já que a
 extensão já diz tudo.
 
-### Convertendo de volta: o DignifieR (ZX Spectrum, desde a `v1.65.0`; ZX81, desde a `v1.66.0`)
+### Convertendo de volta: o DignifieR (ZX Spectrum, desde a `v1.65.0`; ZX81, desde a `v1.66.0`; MSX, desde a `v1.67.0`)
 
 O caminho inverso do acima: um listado Classic numerado (`.AZS` pro
-ZX Spectrum, `.AZX` pro ZX81 — digitado à mão, recebido de outra
-pessoa, ou extraído de uma máquina real) de volta pro formato
-Dignified (`.DZS`/`.DZX`). Mesmo comando `compile`/`goBaDig`, só
-trocando a extensão de entrada:
+ZX Spectrum, `.AZX` pro ZX81, `.AMX` pro MSX — digitado à mão,
+recebido de outra pessoa, ou extraído de uma máquina real) de volta
+pro formato Dignified (`.DZS`/`.DZX`/`.DMX`). Mesmo comando
+`compile`/`goBaDig`, só trocando a extensão de entrada:
 
 ```console
 goBaDig programa.azs              # linha de comando direta (ZX Spectrum)
 compile programa.azs              # console (--cli)
 goBaDig programa.azx              # linha de comando direta (ZX81)
 compile programa.azx              # console (--cli)
+goBaDig programa.amx              # linha de comando direta (MSX)
+compile programa.amx              # console (--cli)
 ```
 
-No gerenciador de arquivos da TUI, `F2` sobre um `.AZS`/`.AZX`
+No gerenciador de arquivos da TUI, `F2` sobre um `.AZS`/`.AZX`/`.AMX`
 selecionado faz o mesmo (inclusive dentro do pré-processamento em
-lote — ver seção 7). Gera `programa.dzs`/`programa.dzx` ao lado,
-sempre sobrescrevendo em silêncio. Remove os números de linha reais,
-convertendo em labels (`{line_N}` no Spectrum, `{l_N}` no ZX81) só os
-destinos de salto REAIS do programa (`GOTO`/`GOSUB`/`RUN`/`RESTORE`/
-`LIST`/`LLIST`/`SAVE ... LINE` no Spectrum; `GOTO`/`GOSUB`/`RUN`/
-`LIST`/`LLIST` no ZX81, que não tem `RESTORE`/`SAVE ... LINE`); o
-resto do texto é normalizado pra minúsculas, e no ZX81 `PRINT AT
-r,c;` também é convertido pra `[?](r,c)`.
+lote — ver seção 7). Gera `programa.dzs`/`programa.dzx`/`programa.dmx`
+ao lado, sempre sobrescrevendo em silêncio. Remove os números de
+linha reais, convertendo em labels (`{line_N}` no Spectrum, `{l_N}`
+no ZX81 e no MSX) só os destinos de salto REAIS do programa
+(`GOTO`/`GOSUB`/`RUN`/`RESTORE`/`LIST`/`LLIST`/`SAVE ... LINE` no
+Spectrum; `GOTO`/`GOSUB`/`RUN`/`LIST`/`LLIST` no ZX81; `GOTO`/`GOSUB`/
+`RUN`/`RESTORE`/`LIST`/`LLIST`/`RENUM`/`DELETE`/`AUTO`/`ERL`/`RESUME`/
+`THEN`/`ELSE` no MSX) - o resto do texto é normalizado pra minúsculas,
+e no ZX81 `PRINT AT r,c;` também é convertido pra `[?](r,c)`. No MSX,
+`FOR`/`NEXT` com `:` entre eles (e só eles - `IF`/`THEN`/`ELSE` ficam
+numa linha só por padrão) são desenrolados em linhas próprias
+indentadas, igual ao estilo do `FOR`/`NEXT` escrito à mão no
+Dignified.
 
 Um salto que não seja um número de linha literal (uma variável ou
-expressão) se comporta diferente nas duas plataformas: no Spectrum é
+expressão) se comporta diferente em cada plataforma: no Spectrum é
 aceito quando a numeração original tinha um passo constante, e
 rejeitado com erro quando não tinha (o número original não sobrevive
-pra apontar pro lugar certo depois da renumeração); no ZX81 nunca é
-erro — fica como estava, já que o ZX81 não tem esse conceito de
-numeração regular/irregular. Pela mesma razão, um destino de salto
-além do fim do programa é erro no Spectrum, mas no ZX81 só gera um
-label sem linha correspondente (fica "pendurado", mas não trava a
-conversão). O ZX81 também tem seu próprio atalho: um `GOTO`/`GOSUB`
-que aponta pra sua PRÓPRIA linha vira `{@}` em vez de um label de
-verdade.
+pra apontar pro lugar certo depois da renumeração); no ZX81 e no MSX
+nunca é erro — fica como estava. Pela mesma razão, um destino de
+salto além do fim do programa é erro no Spectrum, mas no ZX81 e no
+MSX só gera um label sem linha correspondente (fica "pendurado", mas
+não trava a conversão). O ZX81 e o MSX resolvem isso de dois jeitos
+diferentes, aliás: o ZX81 resolve um salto pra uma linha que não
+existe pra PRÓXIMA linha real do programa (igual a ROM faz); o MSX
+nunca resolve - o número que estava no código fonte vira o label,
+exista a linha ou não (ex.: um `ON ERROR GOTO 0` de um programa real
+que nunca tem linha 0 vira um `{l_0}` pendurado). Os dois também têm o
+mesmo atalho: um `GOTO`/`GOSUB` (ou, no MSX, também um `IF...THEN`/
+`ELSE`) que aponta pra sua PRÓPRIA linha vira `{@}` em vez de um label
+de verdade.
 
-Disponível só pra ZX Spectrum e ZX81 por enquanto — MSX ainda não tem
-seu próprio DignifieR portado (`OUTLINE.md`, Bloco 2), por precisar
-de um parser manual (o original usa lookahead de regex que o RE2 do
-Go não suporta).
+Disponível pras 3 plataformas desde a `v1.67.0` - nenhuma das flags
+de linha de comando dos 3 conversores originais está exposta em
+nenhuma interface do goBaDig ainda, só os padrões de fábrica de cada
+um.
 
 ### Escolhendo outro emulador
 

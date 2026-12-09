@@ -35,6 +35,70 @@ exata do pacote.
 
 ---
 
+## [1.67.0] — 2026-12-09 — bloco **NEW**, feature **dignifier-msx** (build 0)
+
+Terceiro e último `DignifieR` do projeto: conversão REVERSA pro MSX,
+de um listado Classic numerado (`.AMX`) de volta pro formato
+Dignified (`.DMX`) - `OUTLINE.md`, Bloco 2, item pendente desde a
+auditoria de compatibilidade de 2026-11-28 (os outros dois, ZX
+Spectrum e ZX81, fecharam em `v1.65.0`/`v1.66.0`, mais cedo nesta
+mesma sessão). Fecha os 3 DignifieRs do projeto.
+
+De longe o mais trabalhoso dos 3 (`badig/msx/msxbader.py`, 654 linhas
+- peso **A** no `OUTLINE.md`, contra **M** dos outros dois): seu
+scanner de elementos usa lookahead de regex ((?=...)) em vários
+pontos que o RE2 do Go não suporta, então o novo `Dignify`
+(`internal/platforms/msx/dignify.go`) refaz o scanner inteiro do
+zero, reescrevendo cada lookahead como uma checagem comum (não-
+consumidora) em vez de regex. Duas diferenças estruturais em relação
+aos outros dois: (1) o MSX é a única das 3 plataformas cujos padrões
+de fábrica do Python já ligam a "unraveling" de verdade
+(`unravel_for='f'` - `FOR`/`NEXT` sempre desenrola `:` em linhas
+próprias), então a máquina de estados de quebra de linha (`do_lines`)
+teve que ser portada de verdade, não pôde ser pulada como aconteceu
+com os outros dois; (2) ao contrário do ZX81/Spectrum, o MSX NUNCA
+resolve um salto pra "próxima linha existente" - um `GOTO`/`GOSUB`/etc.
+literal sempre vira `{l_N}` com o `N` exato do código fonte, exista a
+linha ou não (confirmado no próprio exemplo real: `ON ERROR GOTO 0`
+vira um `{l_0}` pendurado, já que a linha 0 nunca existe).
+
+Confirmado e replicado de propósito (não corrigido) um bug real do
+próprio `msxbader.py` na ordem de alternativas do scanner: palavra-
+chave é tentada antes de variável, então um identificador como
+`MAXFILES` sai como `max files` (o prefixo "MAX" é uma keyword real e
+vence antes do nome completo ser visto como variável).
+
+Hardcoded nos padrões de fábrica do `msxbader.py` (minúsculas, FOR/
+NEXT desenrolado, `REM`/DATA mantidos como estão, sem quebra de linha
+em `THEN`/`ELSE`) - mesma decisão de escopo dos outros dois: nenhuma
+das flags do CLI original exposta em nenhuma interface ainda.
+`conv_locprt=True` (padrão de fábrica, converteria `LOCATE`+`PRINT`
+pra `[?](r,c)`) não foi implementado porque sua única implementação no
+Python está inteiramente comentada no fonte publicado - não há nada
+pra portar.
+
+Vetor de teste golden principal: o único exemplo real do projeto,
+`examples/msx/CGK173.amx` (~558 linhas, de um jogo real), comparado
+byte a byte contra a saída do `msxbader.py` real rodando nesta máquina
+(Python 3.15) - incluindo bytes latin1 altos dentro de literais de
+string, que exigiram reinterpretar a entrada como latin1 (igual ao
+próprio `load_file` do Python) em vez de só repassar os bytes puros.
+Mais ~50 casos sintéticos (`dignify_test.go`) cobrindo o bug de
+prefixo de keyword, números/expoente, `DATA` com `:` dentro de string,
+espaço forçado em operadores aritméticos, `FOR`/`NEXT` aninhado, e
+rótulos/auto-salto/alvo pendurado. Novo `DignifyFile` (`compile.go`):
+grava o `.dmx` com `\r\n` - mirror direto do próprio `save_file` do
+Python (modo texto, sem `newline` explícito, ao contrário do ZX81) -
+mesmo padrão que o `amxPath` do caminho de ida. `.amx` ganhou um
+branch dedicado nos 3 pontos reais de compilação - `cli.go:
+runCompile`, `console.go:executeCompile`,
+`filemanager/actions.go:compileOneFile` -, mesmo padrão que
+`.asm`/`.azs`/`.azx` já tinham.
+
+Ver `docs/releases/v1.67.0.md`.
+
+---
+
 ## [1.66.0] — 2026-12-09 — bloco **NEW**, feature **dignifier-zx81** (build 0)
 
 Segundo `DignifieR` do projeto: conversão REVERSA pro ZX81, de um
@@ -81,9 +145,7 @@ reais de compilação - `cli.go:runCompile`, `console.go:
 executeCompile`, `filemanager/actions.go:compileOneFile` -, mesmo
 padrão que `.asm`/`.azs` já tinham.
 
-MSX DignifieR continua pendente (peso **A** - precisa de parser
-manual, o original usa lookahead de regex que o RE2 do Go não
-suporta).
+MSX DignifieR fechou a seguir, na `v1.67.0` (mesma sessão).
 
 Ver `docs/releases/v1.66.0.md`.
 
