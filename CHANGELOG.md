@@ -35,6 +35,60 @@ exata do pacote.
 
 ---
 
+## [1.65.0] — 2026-12-09 — bloco **NEW**, feature **dignifier-spectrum** (build 0)
+
+Primeiro `DignifieR` do projeto: conversão REVERSA, de um listado
+Classic numerado (`.AZS`) de volta pro formato Dignified (`.DZS`) -
+`OUTLINE.md`, Bloco 4, item pendente desde a auditoria de
+compatibilidade de 2026-11-28. Até agora um `.AZS` não tinha caminho
+de volta no goBaDig - só podia ser gerado, nunca lido como entrada.
+
+Novo `Dignify` (`internal/platforms/zxspectrum/dignify.go`), port de
+`dignify()` (`badig/zxspectrum/dignifier.py`) quase linha a linha,
+reaproveitando sem exportar as peças que `tokenizer.go` (caminho
+normal Classic→binário) já tinha - `sourceTokens`/`lineRe`/
+`splitLines`/`statements`/`model128Statements`/`Tokenize` (chamado só
+pra validar a entrada) -, sem precisar portar nenhum lexer/parser
+novo. Remove números de linha reais, cria labels `{line_N}` só pros
+destinos de salto REAIS (`GOTO`/`GOSUB`/`RUN`/`RESTORE`/`LIST`/
+`LLIST`/`SAVE ... LINE`), normaliza pra minúsculas e converte `REM`
+pra `\{EA}payload`. Numeração regular preserva o start/step original
+no remtag `##BB:arguments`; numeração irregular cai pra `-ls 1 -lp 1`
+e rejeita qualquer salto computado (variável/expressão) que não seja
+um literal decimal, já que o número original não sobrevive pra
+resolver o destino certo sob numeração nova. 9 vetores de teste golden
+(`dignify_test.go`) gerados rodando o `dignifier.py` real (Python 3.15
+nesta máquina) contra todo `examples/zxspectrum`, mais os casos de
+erro/borda confirmados interativamente contra o mesmo Python.
+
+Novo `DignifyFile` (`internal/platforms/zxspectrum/compile.go`): lê
+`.azs`, escreve `.dzs` ao lado (mesmo nome base) - sempre com `\n`
+puro, não `\r\n` (achado lendo `write_output`, que abre em modo
+binário no Python original - diferente do caminho de ida, que usa
+`\r\n` de propósito), e sobrescreve em silêncio (diferente do
+`--force` do Python), consistente com todo outro compile/escrita
+deste projeto.
+
+`.azs` ganhou um branch dedicado nos 3 pontos reais de compilação -
+`cli.go:runCompile`, `console.go:executeCompile`, `filemanager/
+actions.go:compileOneFile` (este último cobre F2 sozinho, incluindo o
+pré-processamento em lote da `v1.63.0`, sem mudança adicional ali) -,
+mesmo padrão que `.asm`/ASMSX já tinha: `goBaDig arquivo.azs`,
+`compile arquivo.azs` no console, ou `F2` sobre um `.AZS` na TUI agora
+convertem pra Dignified em vez de tentar compilar.
+
+Fora de escopo: `-tl`/`--sp_model`/`-tr` não expostos em nenhuma
+interface ainda (sempre minúsculas/48K); a verificação extra do
+Python (rodar o resultado pelo conversor de verdade antes de salvar,
+pra checar o limite de 256 caracteres pós-label) não foi portada - um
+`.dzs` que estoure esse limite só falha na hora de uma compilação
+normal de volta, não antes de salvar. MSX e ZX81 DignifieR continuam
+pendentes.
+
+Ver `docs/releases/v1.65.0.md`.
+
+---
+
 ## [1.64.0] — 2026-12-09 — bloco **NEW**, feature **copy-dir** (build 0)
 
 Cópia de diretório no gerenciador de arquivos da TUI (`OUTLINE.md`,

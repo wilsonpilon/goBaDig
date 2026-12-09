@@ -631,6 +631,33 @@ automaticamente pela extensão do arquivo (`internal/cli/dialect.go`)
 — nenhuma flag `-id` ainda, mas também não precisa de uma, já que a
 extensão já diz tudo.
 
+### Convertendo de volta: o DignifieR (ZX Spectrum, desde a `v1.65.0`)
+
+O caminho inverso do acima: um listado Classic numerado (`.AZS` —
+digitado à mão, recebido de outra pessoa, ou extraído de um Spectrum
+real) de volta pro formato Dignified (`.DZS`). Mesmo comando
+`compile`/`goBaDig`, só trocando a extensão de entrada:
+
+```console
+goBaDig programa.azs              # linha de comando direta
+compile programa.azs              # console (--cli)
+```
+
+No gerenciador de arquivos da TUI, `F2` sobre um `.AZS` selecionado
+faz o mesmo (inclusive dentro do pré-processamento em lote — ver
+seção 7). Gera `programa.dzs` ao lado, sempre sobrescrevendo em
+silêncio. Remove os números de linha reais, convertendo em labels
+(`{line_N}`) só os destinos de salto REAIS do programa (`GOTO`/
+`GOSUB`/`RUN`/`RESTORE`/`LIST`/`LLIST`/`SAVE ... LINE`); o resto do
+texto é normalizado pra minúsculas. Um salto que não seja um número
+de linha literal (uma variável ou expressão) é aceito quando a
+numeração original tinha um passo constante, e rejeitado com erro
+quando não tinha — nesse segundo caso, o número original não
+sobrevive pra apontar pro lugar certo depois da renumeração.
+
+Disponível só pro ZX Spectrum por enquanto — MSX e ZX81 ainda não têm
+seu próprio DignifieR portado (`OUTLINE.md`, Blocos 2 e 3).
+
 ### Escolhendo outro emulador
 
 Cada plataforma tem um emulador padrão (openMSX, EightyOne), mas
