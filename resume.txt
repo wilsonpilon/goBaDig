@@ -4903,3 +4903,73 @@ resta de maior porte no projeto e:
 Nenhum desses 3 foi escolhido ainda - perguntar ao usuario na proxima
 sessao por onde seguir (provavelmente Bloco 7/GUI, ja que Blocos 0-6
 estao todos fechados).
+
+MARCO 2026-12-09: DIGNIFIER ZX SPECTRUM - CONVERSAO REVERSA (v1.65.0)
+-------------------------------------------------------------------
+Usuario pediu "Vamos fazer o DignifieR por agora" (um dos 3 itens
+pendentes listados no MARCO anterior). Perguntado por qual plataforma
+comecar (MSX/ZX81/ZX Spectrum, Spectrum recomendado por ser o menor
+em codigo real: dignifier.py tem 145 linhas contra 418 do ZX81 e 654
+do MSX, que exige parser manual por causa de lookahead de regex que o
+RE2 do Go nao suporta) - usuario escolheu ZX Spectrum.
+
+PESQUISA: li por completo badig/zxspectrum/dignifier.py (145 linhas) e
+badig/documentation/DIGNIFIER.md. Gerei vetores golden reais rodando
+o dignifier.py de verdade (Python 3.15 instalado nesta maquina) contra
+os 9 exemplos de examples/zxspectrum, incluindo casos de borda via
+probes interativos (numeracao irregular + salto computado -> erro
+"dynamic line reference cannot be safely renumbered"; destino alem do
+fim do programa -> erro "destination N is after the program";
+numeracao irregular SEM salto computado -> sem erro, cai pra -ls 1 -lp
+1). Achado principal: tokenizer.go (caminho normal Classic->binario) ja
+tinha, sem exportar, quase toda peca que dignifier.py importa do MESMO
+modulo Python (lineRe/splitLines/sourceTokens/statements/
+model128Statements/Tokenize) - nao precisou portar nenhum lexer/parser
+novo, so a funcao Dignify que orquestra.
+
+IMPLEMENTADO (plano aprovado via EnterPlanMode antes de codar, como
+sempre): novo internal/platforms/zxspectrum/dignify.go com Dignify
+(source, lowercase, model) - valida via Tokenize, calcula numeracao
+regular/irregular, por linha escaneia tokens via sourceTokens
+rastreando a statement atual (resetada em ":" e em THEN), resolve
+destino de salto por busca binaria (sort.SearchInts, equivalente a
+bisect_left do Python) nos numeros de linha reais, rejeita salto
+computado so quando a numeracao e irregular. Novo DignifyFile
+(compile.go) le .azs e escreve .dzs ao lado - duas divergencias
+deliberadas do Python: sobrescreve em silencio (Python exige --force)
+e grava \n puro, nao \r\n (achado lendo write_output do Python, que
+abre em modo binario - diferente do IO.save_file em modo texto que o
+caminho de ida usa). .azs ganhou um branch dedicado, igual .asm/ASMSX
+ja tinha, nos 3 pontos reais: cli.go:runCompile, console.go:
+executeCompile, filemanager/actions.go:compileOneFile (cobre F2 da TUI
+sozinho, incluindo o lote da v1.63.0, sem mudanca adicional ali).
+
+Testes novos em dignify_test.go: os 9 vetores golden (colours, data,
+fn, functions, graphics, hello, native, play128, streams) embutidos
+como literais Go, comparados byte a byte contra a saida real do
+Python; mais os 3 casos de erro/borda. go build/go vet/go test ./...
+(suite inteira) limpos. Smoke-test manual do CLI real (fora do
+current/resource/, que e workspace do usuario - nao se deve criar
+arquivo la sem pedido) confirmou saida identica ao vetor golden.
+
+Fora de escopo deliberado: -tl/--sp_model/-tr nao expostos em nenhuma
+interface ainda (sempre minusculas/48K); verificacao extra do Python
+(rodar resultado pelo conversor de verdade antes de salvar, pra
+checar limite de 256 caracteres pos-label) nao portada - um .dzs que
+estoure esse limite so falha numa compilacao normal de volta depois,
+nao antes de salvar. MSX e ZX81 DignifieR continuam pendentes.
+
+Release v1.65.0 (bloco NEW, feature dignifier-spectrum, build 0),
+2026-12-09: version.go, CHANGELOG.md, docs/releases/v1.65.0.md (novo),
+docs/MANUAL.md (nova secao "Convertendo de volta: o DignifieR"),
+OUTLINE.md (checkbox do Bloco 4 marcado [x] com nota detalhada, banner
+do topo atualizado pra v1.65.0 - Bloco 4 continua NAO fechado, sobram
+REMX fill/128K/ZRCP/etc.). current/goBaDig.exe recompilado. build.ps1
+gerou dist/goBaDig-v1.65.0.zip limpo (go vet/go test embutidos no
+script passaram). Commit ainda nao feito nem tag/push/release do
+GitHub - proximo passo imediato desta mesma sessao.
+
+PROXIMOS PASSOS: MSX e ZX81 DignifieR continuam na lista (MSX e o mais
+trabalhoso - parser manual por causa do lookahead de regex). Bloco 7
+(GUI) e a integracao Venice seguem como as outras 2 opcoes grandes
+nao escolhidas ainda.

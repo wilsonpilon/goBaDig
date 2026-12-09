@@ -19,11 +19,11 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.64.0`** (bloco `NEW`, feature
-`copy-dir`) — 2026-12-09. **Blocos 0-6 completos** (fundamentos,
-núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI); **Bloco 7 (GUI)
-ainda é só um stub** (`File > Exit`/`Help > About`, nenhum comando
-real). Resumo por bloco:
+**Versão publicada mais recente: `v1.65.0`** (bloco `NEW`, feature
+`dignifier-spectrum`) — 2026-12-09. **Blocos 0-6 completos**
+(fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI);
+**Bloco 7 (GUI) ainda é só um stub** (`File > Exit`/`Help > About`,
+nenhum comando real). Resumo por bloco:
 
 - **Blocos 0-1** (fundamentos + núcleo `internal/core`): completos.
   Pipeline Lex→Parse→Generate genérico, DEFINE/FUNC/RET/DECLARE/KEEP/
@@ -35,8 +35,10 @@ real). Resumo por bloco:
   Auditoria de compatibilidade com o `badig.py` original (2026-11-28,
   ver seção 7): ~75-85% do comportamento do original portado e
   testado byte a byte; o que falta é sobretudo `DignifieR` (conversão
-  reversa), monitoramento de erro em tempo real no emulador, e alguns
-  itens menores por plataforma - não fidelidade do dialeto em si.
+  reversa - ZX Spectrum fechado em `v1.65.0`, 2026-12-09, MSX e ZX81
+  ainda pendentes), monitoramento de erro em tempo real no emulador, e
+  alguns itens menores por plataforma - não fidelidade do dialeto em
+  si.
 - **Bloco 5** (CLI, parser de argumentos real): **fechado por
   completo** em 2026-11-29 (Fases 1-4, `v1.54.0`-`v1.60.0`) - toda
   opção do catálogo SQLite que faz sentido numa compilação real
@@ -3370,7 +3372,38 @@ ainda não chamam nenhum desses comandos.
   v1.34.0, junto com o tokenizer acima — sem motivo pra separar numa
   Etapa própria, é mecânico de verdade: checksum XOR, header/data block,
   TZX só reempacota os mesmos blocos do TAP).
-- [ ] Portar DignifieR Spectrum (AZS→DZS). — **M**, **2**
+- [x] Portar DignifieR Spectrum (AZS→DZS). — **M**, **2**
+  — **feito em 2026-12-09 (`v1.65.0`)**. `Dignify` (novo
+  `internal/platforms/zxspectrum/dignify.go`) porta `dignify()`
+  (`badig/zxspectrum/dignifier.py`) quase linha a linha, reaproveitando
+  sem exportar as peças que `tokenizer.go` (caminho normal
+  Classic→binário) já tinha: `lineRe`/`splitLines`/`sourceTokens`/
+  `statements`/`model128Statements`/`Tokenize` (chamado só para
+  validar a entrada, igual o Python faz no topo de `dignify()`) - não
+  precisou nenhum lexer/parser novo, só a orquestração. 9 vetores de
+  teste golden (`dignify_test.go`) gerados rodando o `dignifier.py`
+  real (Python 3.15 nesta máquina) contra todo `examples/zxspectrum`,
+  mais os 3 casos de erro/borda confirmados interativamente (salto
+  computado sob numeração irregular → erro; destino após o fim do
+  programa → erro; numeração irregular SEM salto computado → cai pra
+  `-ls 1 -lp 1` sem erro). `DignifyFile` (`compile.go`) grava o `.dzs`
+  com `\n` puro (não `\r\n`) - achado lendo `write_output`
+  (`tokenizer_interface.py`), que abre em modo binário, diferente do
+  `IO.save_file` em modo texto que o caminho de ida usa - e sobrescreve
+  em silêncio, ao contrário do `--force` do Python, pra ficar
+  consistente com todo outro compile/escrita deste projeto. `.azs`
+  ganhou um branch dedicado (antes do dispatch normal, igual `.asm`/
+  ASMSX já tinha) nos 3 pontos reais - `cli.go:runCompile`,
+  `console.go:executeCompile`, `filemanager/actions.go:
+  compileOneFile` (este último cobre F2 sozinho, incluindo o
+  pré-processamento em lote da `v1.63.0`, sem mudança adicional ali).
+  Fora de escopo deliberado: `-tl`/`--sp_model`/`-tr` não expostos em
+  nenhuma interface ainda (sempre minúsculas/48K); a verificação extra
+  do Python (rodar o resultado pelo conversor de verdade antes de
+  salvar) não foi portada - um `.dzs` gerado que estoure o limite de
+  256 caracteres pós-label só falha na hora de uma compilação normal
+  de volta, não antes de salvar. MSX e ZX81 DignifieR continuam
+  pendentes (próximas etapas deste mesmo item).
 - [x] Integração EightyOne 48K básica — **feito em 2026-11-26**
   (Etapa 5, `internal/platforms/zxspectrum/run.go`'s `RunInEmulator`,
   v1.38.0 — ver acima). Spectaculator continua fora (nenhum pedido do
