@@ -19,12 +19,11 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.63.0`** (bloco `NEW`, feature
-`batch-compile`) — 2026-12-08. **Blocos 0-5 completos** (fundamentos,
-núcleo do motor, MSX, ZX81, ZX Spectrum, CLI); **Bloco 6 (TUI)
-avançado mas não fechado**; **Bloco 7 (GUI) ainda é só um stub**
-(`File > Exit`/`Help > About`, nenhum comando real). Resumo por
-bloco:
+**Versão publicada mais recente: `v1.64.0`** (bloco `NEW`, feature
+`copy-dir`) — 2026-12-09. **Blocos 0-6 completos** (fundamentos,
+núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI); **Bloco 7 (GUI)
+ainda é só um stub** (`File > Exit`/`Help > About`, nenhum comando
+real). Resumo por bloco:
 
 - **Blocos 0-1** (fundamentos + núcleo `internal/core`): completos.
   Pipeline Lex→Parse→Generate genérico, DEFINE/FUNC/RET/DECLARE/KEEP/
@@ -48,16 +47,17 @@ bloco:
   (`v1.61.0`, 2026-12-05) fechou o último item pequeno. Falta só o
   sistema de remtags/composição dinâmica de flags (substituído por
   design pelo catálogo SQLite, não um gap de funcionalidade).
-- **Bloco 6** (TUI): editor WibEdit completo (destaque de sintaxe
-  pros 3 dialetos + `.asm` Z80/asMSX, autocomplete, manual/ajuda
-  embutidos via `Shift+F1`), gerenciador de arquivos de dois painéis
-  como centro de controle (compila/executa/cria/move), 4 painéis de
-  config (`Setup`) com override de opção por projeto (`v1.62.0`,
-  2026-12-05), e desde `v1.63.0` (2026-12-08) pré-processamento em
-  lote (`Insert` marca arquivos no gerenciador, `F2` compila todos de
-  uma vez com log combinado - ver Bloco 6 abaixo). Auditoria de
-  paridade TUI/CLI (2026-11-29): 1 gap restante - "copiar diretório"
-  no gerenciador de arquivos (só move, não copia).
+- **Bloco 6** (TUI): **fechado por completo** em 2026-12-09. Editor
+  WibEdit completo (destaque de sintaxe pros 3 dialetos + `.asm` Z80/
+  asMSX, autocomplete, manual/ajuda embutidos via `Shift+F1`),
+  gerenciador de arquivos de dois painéis como centro de controle
+  (compila/executa/cria/move/copia, arquivo OU diretório), 4 painéis
+  de config (`Setup`) com override de opção por projeto (`v1.62.0`,
+  2026-12-05), pré-processamento em lote (`v1.63.0`, 2026-12-08 -
+  `Insert` marca arquivos no gerenciador, `F2` compila todos de uma
+  vez com log combinado) e cópia recursiva de diretório (`v1.64.0`,
+  2026-12-09 - fechou o último gap real da auditoria de paridade
+  TUI/CLI de 2026-11-29; ver Bloco 6 abaixo).
 - **Bloco 7** (GUI): não avançou - ainda só abre/fecha, sem nenhum
   comando de conversão real.
 
@@ -4012,11 +4012,16 @@ ainda não chamam nenhum desses comandos.
   extraída de `compileSelected`/antiga `compileAsmSelected` pra
   reaproveitar o mesmo dispatch por extensão nos dois caminhos). Ver
   `docs/releases/v1.63.0.md`.
-- [ ] **Copiar diretório no gerenciador de arquivos** (achado em
-  2026-11-29, auditoria de paridade TUI/CLI): já sinalizado no próprio
-  código - `internal/filemanager/actions.go:102`, mensagem "copiar
-  diretorios ainda nao e suportado (use mover)". Copiar ARQUIVO
-  funciona; copiar diretório inteiro, não. — **B**, **3**
+- [x] **Copiar diretório no gerenciador de arquivos** (achado em
+  2026-11-29, auditoria de paridade TUI/CLI). — **B**, **3**.
+  **Fechado em 2026-12-09 (`v1.64.0`)**: `F5` sobre um diretório agora
+  copia a árvore inteira recursivamente (novo `copyDir`,
+  `internal/filemanager/actions.go` - `os.MkdirAll` + `copyFile` por
+  entrada, descendo em subdiretórios), em vez de recusar ("use
+  mover"). Recusa (sem sobrescrever/mesclar nada) se já existir algo
+  com aquele nome no destino - diferente da cópia de arquivo única,
+  que sempre sobrescreveu em silêncio e continua assim. Ver
+  `docs/releases/v1.64.0.md`.
 - [x] Navegação entre MSX/ZX81/Spectrum sem reiniciar o programa. —
   **B**, **2**. **Verificado em 2026-11-29**: nunca foi um problema
   de verdade - `internal/dialect.CompileByExtension`/

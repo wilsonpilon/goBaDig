@@ -4843,3 +4843,63 @@ Depois disso, Bloco 6 fica essencialmente fechado - o que resta de
 maior porte e o Bloco 7 (GUI, stub) e os itens "nao portado" da
 auditoria de 2026-11-28 (DignifieR, monitoramento de erro em tempo
 real no emulador).
+
+MARCO 2026-12-09: BLOCO 6 FECHADO POR COMPLETO - COPIA DE DIRETORIO (v1.64.0)
+-------------------------------------------------------------------
+Usuario perguntou "qual o proximo passo" no inicio da sessao - resposta
+direto do resume.txt (unico gap real restante do Bloco 6: copiar
+diretorio no gerenciador de arquivos). Usuario confirmou ("sim") e a
+feature foi implementada e lancada na mesma sessao.
+
+IMPLEMENTADO: internal/filemanager/actions.go ganhou copyDir(src, dest
+string) error - recursivo, os.MkdirAll no destino com a mesma
+permissao da origem, copyFile (ja existente) por entrada, descendo em
+subdiretorios via chamada recursiva. copySelected (F5) despacha por
+e.isDir: arquivo unico continua identico a sempre (sobrescreve em
+silencio, sem checagem nenhuma); diretorio ganha uma checagem de
+seguranca que arquivo nao tinha - os.Stat(dest) == nil (ja existe algo
+com aquele nome) recusa a copia inteira, SEM mesclar ou sobrescrever
+nada (diferente de arquivo unico, que continua sobrescrevendo). Sem
+dialogo de confirmacao (igual copia de arquivo ja nao tinha) - copiar
+nao mexe na origem, diferente de mover/apagar que pedem confirm().
+
+Testes novos em filemanager_test.go: copia recursiva de uma arvore com
+subdiretorio aninhado (confirma que desce de verdade - nao so copia o
+nivel superior - preservando o original), recusa quando ja existe algo
+no destino SEM tocar no conteudo que ja estava la (status menciona "ja
+existe"). go build/go vet/go test ./... (suite inteira) limpos.
+
+Com esse item fechado, o Bloco 6 (TUI) nao tem mais NENHUM checkbox
+"[ ]" pendente na secao 7 do OUTLINE.md - confirmado varrendo o range
+inteiro da secao do Bloco 6 (so um "[ ]" solto dentro de um
+comentario/prosa histórica, nao um item de verdade). Bloco 6 declarado
+fechado por completo no banner "Estado atual" do OUTLINE.md.
+
+Release v1.64.0 (bloco NEW, feature copy-dir, build 0), 2026-12-09:
+version.go, CHANGELOG.md, docs/releases/v1.64.0.md (novo), docs/
+MANUAL.md (paragrafo do gerenciador de arquivos atualizado pra F5/F6
+valendo os dois pra arquivo OU diretorio), OUTLINE.md (checkbox do
+Bloco 6 marcado [x], banner do topo "Blocos 0-6 completos", Bloco 7
+sendo o unico que falta de verdade). current/goBaDig.exe recompilado.
+Commitado em 2 partes (codigo+testes, depois version+CHANGELOG+release
+notes+MANUAL) + OUTLINE/resume separados, igual sempre.
+
+PROXIMOS PASSOS: com Bloco 5 e Bloco 6 fechados por completo, o que
+resta de maior porte no projeto e:
+- Bloco 7 (GUI, Fyne) - ainda so abre/fecha + seletor de tema + 4
+  paineis de config, NENHUM comando de compilacao/execucao real, sem
+  editor de texto nem gerenciador de arquivos proprios. E o bloco
+  maior/mais trabalhoso que resta.
+- Itens "nao portado" da auditoria de paridade com o badig.py original
+  (2026-11-28, ver secao de estado de compatibilidade do OUTLINE.md):
+  DignifieR (conversao reversa) em todas as 3 plataformas, monitoramento
+  de erro em tempo real no emulador, alguns itens menores por
+  plataforma (renumeracao de listagem ZX81, 128K ZX Spectrum ponta a
+  ponta, etc.) - nao sao bloqueadores, sao trabalho de fidelidade
+  adicional.
+- O item "Venice" (plugin externo, ver VENICE.md) segue como projeto
+  separado que PODE se integrar a este - sem acao daqui enquanto a
+  Venice.AI nao entregar algo pra revisar/integrar.
+Nenhum desses 3 foi escolhido ainda - perguntar ao usuario na proxima
+sessao por onde seguir (provavelmente Bloco 7/GUI, ja que Blocos 0-6
+estao todos fechados).
