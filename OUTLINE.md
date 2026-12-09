@@ -19,11 +19,22 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.67.0`** (bloco `NEW`, feature
-`dignifier-msx`) — 2026-12-09. **Blocos 0-6 completos**
+**Versão publicada mais recente: `v1.68.0`** (bloco `NEW`, feature
+`ai-agent-venice`) — 2026-12-09. **Blocos 0-6 completos**
 (fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI);
 **Bloco 7 (GUI) ainda é só um stub** (`File > Exit`/`Help > About`,
-nenhum comando real). Resumo por bloco:
+nenhum comando real). Além dos blocos planejados, a `v1.68.0` entrega
+a primeira fatia do **agente de IA embutido na TUI** (ideia do
+usuário; existia um `VENICE.md`/`venice/` com outro objetivo - dar
+contexto a uma IA externa pra gerar um plugin por fora, nunca
+executado - esta entrega é um agente de verdade rodando dentro do
+programa): novo pacote
+`internal/agent` independente de provedor, primeiro `Provider`
+(Venice AI) sobre `net/http`, menu `Agent` na TUI com confirmação
+obrigatória antes de qualquer escrita em arquivo - ver
+`CHANGELOG.md`/`docs/releases/v1.68.0.md` para o detalhamento
+completo. Claude e Gemini como provedores seguem pendentes, um
+release por vez (mesmo padrão dos 3 DignifieRs). Resumo por bloco:
 
 - **Blocos 0-1** (fundamentos + núcleo `internal/core`): completos.
   Pipeline Lex→Parse→Generate genérico, DEFINE/FUNC/RET/DECLARE/KEEP/

@@ -5139,3 +5139,134 @@ PROXIMOS PASSOS: os 3 DignifieRs estao fechados. Bloco 7 (GUI) e a
 integracao Venice seguem como as 2 opcoes grandes nao escolhidas
 ainda; monitoramento de erro em tempo real no emulador tambem
 continua fora de escopo nas 3 plataformas.
+
+MARCO 2026-12-09: AGENTE DE IA NA TUI - PRIMEIRA FATIA, VENICE (v1.68.0)
+------------------------------------------------------------------------
+Usuario perguntou "quais os proximos passos agora?" apos v1.67.0 -
+respondi citando Bloco 7 (GUI) e "Venice" (o item pendente acima,
+plugin externo via VENICE.md) como as 2 opcoes grandes nao escolhidas.
+Usuario explicou que "Venice" era uma ideia DELE, diferente do que
+VENICE.md documenta: nao "pedir pra Venice.AI gerar um plugin por
+fora" (isso nunca foi executado - VENICE.md/venice/ sao so o material
+preparado pra essa tarefa, sem codigo gerado a partir dela), mas um
+AGENTE DE IA DE VERDADE embutido no proprio goBaDig - uma janela onde
+o usuario conversa com uma IA que pode ler os fontes do projeto e
+criar/alterar arquivos (codigo, documentacao) - "como um agente/plugin
+do VSCode" - suportando varios provedores: Venice AI e ChatGPT
+(parecidos, API compativel OpenAI), tambem Copilot, Gemini e Claude.
+Perguntei quao trabalhoso seria; respondi que Copilot provavelmente
+nao tem API de terceiro viavel, que ChatGPT e so troca de provedor
+depois do Venice, e recomendei comecar por UM provedor (Venice) pra
+provar o loop do agente + UI, generalizando depois. Usuario confirmou:
+"sim, estude melhor, e sim, vamos comecar com Venice e expandir para
+Claude e Gemini".
+
+PESQUISA (Venice AI): API compativel com o formato OpenAI -
+POST https://api.venice.ai/api/v1/chat/completions, auth Bearer,
+tools como function-calling padrao OpenAI (tool_calls na resposta,
+role=tool pro resultado), GET /models?type=text filtrado por
+model_spec.capabilities.supportsFunctionCalling pra saber quais
+modelos aceitam ferramenta. 2 subagentes Explore em paralelo (Plan
+Mode) confirmaram: nenhuma lib de HTTP/JSON-schema/SSE no go.mod
+ainda (so stdlib disponivel); config.Store (SQLite puro-Go) segue
+sempre o mesmo molde CREATE TABLE IF NOT EXISTS + Get/Set
+(options.go) pra qualquer tabela nova; padrao de "escrita com
+confirmacao" mais proximo no projeto e editor/files.go (atomicWriteFile,
+confirmOverwriteAction) + virtual.go (VirtualDocument com Read/Save
+customizados). Descoberta importante: ja existia VENICE.md (427
+linhas, raiz do repo) + venice/ (copia so dos fontes), escritos ANTES
+desta sessao - mas pra outro objetivo (contexto pra Venice.AI gerar
+um plugin TUI-only por fora). Li o arquivo inteiro pra confirmar: a
+tarefa nunca foi executada (sem codigo gerado), mas o mapeamento dos
+pontos de extensao da TUI (menu principal tui.go, WibEdit/editor,
+FileManager, chrome.WindowChrome, theme/palette, config SQLite) e
+diretamente util pra ESTA entrega tambem.
+
+DECISOES CONFIRMADAS COM O USUARIO (AskUserQuestion, apos expor a
+descoberta do VENICE.md): (1) TUI primeiro, com desenho pensado pra
+um dia caber na GUI Fyne tambem (GUI ainda e stub, sem editor nem
+gerenciador de arquivos - construir isso do zero so pro agente seria
+bem mais trabalhoso); (2) toda escrita de arquivo (criar OU alterar)
+sempre pede confirmacao explicita antes de gravar - diferente do
+resto do goBaDig (compilacao sobrescreve em silencio), porque aqui o
+conteudo vem de uma IA, nao de um compilador deterministico; (3)
+agente pode agir em multiplos passos sozinho (ler varios arquivos,
+encadear chamadas de ferramenta sem perguntar a cada passo) - a
+pausa de confirmacao e SO na hora de gravar, nunca nas leituras.
+
+IMPLEMENTADO (EnterPlanMode usado desta vez, dado o tamanho/
+ineditismo - 2 Explore agents em paralelo na Fase 1, plano escrito e
+aprovado antes de codificar):
+- internal/agent (novo pacote, independente de provedor/UI):
+  Provider/Message/Tool/ToolCall/Response genericos; Agent.UserTurn
+  dirige o loop multi-passo (limite de 12), executando cada tool call
+  via Executor e realimentando o resultado como mensagem role=tool;
+  OnEvent expoe cada passo (texto do assistente/chamada/resultado)
+  pra UI mostrar progresso. tools.go: list_files/read_file/write_file,
+  todas sandboxed numa Root (rejeita ".." que escape e qualquer
+  caminho dentro de .git/); write_file chama um Confirm injetado de
+  fora e BLOQUEIA ali - e assim que a regra "escrita sempre confirma,
+  leitura encadeia livre" se encaixa sem o pacote agent saber nada de
+  UI. Testes com Provider/Confirm falsos (sem rede): loop multi-tool-
+  call, sandbox, rejeicao de escrita, limite de passos excedido.
+- internal/agent/providers/venice (primeiro Provider): Send via
+  net/http puro, fala o formato chat/completions compativel OpenAI
+  (tools/tool_calls/role=tool); ListFunctionModels (GET /models)
+  filtra por supportsFunctionCalling, usado so na tela de config.
+  Testes com httptest.Server (sem rede real, sem chave de API):
+  shape da requisicao, parse de tool_calls, encaminhamento do
+  resultado, erro HTTP tratado, filtro de ListFunctionModels.
+- internal/config/ai.go: 2 tabelas novas (ai_providers,
+  ai_active_provider), mesmo molde createXSchema+Get/Set de
+  options.go, chamadas dentro de Open() junto das outras. Testes
+  seguindo o padrao de options_test.go.
+- internal/tui/agentpanel.go (novo, dentro do PROPRIO pacote tui -
+  diferente de editor/filemanager, que sao pacotes separados - porque
+  AgentPanel nao precisa ser usado de fora, entao reusa o tipo
+  privado `palette` de tui.go direto em vez de precisar de um Colors
+  exportado proprio): pagina cheia com transcricao rolavel + campo de
+  entrada, mesmo contrato Capture/SetColors de Editor/FileManager.
+  Chamada de rede roda numa goroutine propria + app.QueueUpdateDraw -
+  PRIMEIRO uso desse padrao de concorrencia no projeto (tudo mais na
+  TUI ate aqui era rapido o bastante pra rodar sincrono). Alt+P abre
+  configuracao do provedor (chave+modelo, com busca de modelos via
+  ListFunctionModels - lista real ou digitar a mao se falhar); Alt+R
+  troca a raiz sandboxed (default: diretorio de trabalho do processo)
+  e reconstroi o agente (perde a conversa em memoria, que nao e
+  persistida mesmo). Modal de confirmacao de escrita mostra
+  caminho+conteudo atual(se existir)/proposto, A aprova / R ou Esc
+  rejeita - SO entao grava no disco.
+- internal/tui/tui.go: novo menuDef "Agent" (icone chrome.IconAgent,
+  "◉" FISHEYE) entre Editor e Setup - shiftou os indices de Setup/Help
+  pra menus[3]/menus[4], ajustado nas linhas de action= e em 4 testes
+  de navegacao por KeyRight que tinham o numero de menus hardcoded
+  (menu_colors_test.go x2, options_panel_test.go,
+  freeze_diagnosis_test.go, install_dialog_visible_test.go) - todos
+  precisaram de +1 tecla Right. Nova entrada "agent" no switch de
+  app.SetInputCapture igual editor/filemanager. SetColors do agente
+  chamado junto do fm.SetColors no Apply do seletor de tema.
+- Novo chrome.IconAgent ("◉" FISHEYE) em internal/chrome/chrome.go.
+- 2 testes novos de integracao TUI (agentpanel_menu_test.go, mesma
+  tecnica SimulationScreen dos outros): abrir/fechar o painel pelo
+  menu novo; mandar mensagem sem provedor configurado abre a tela de
+  setup em vez de travar/ignorar.
+
+go build/go vet/go test ./... (suite inteira) limpos depois de
+corrigir os 4 testes de navegacao de menu. current/goBaDig.exe
+recompilado.
+
+Release v1.68.0 (bloco NEW, feature ai-agent-venice, build 0),
+2026-12-09: version.go, CHANGELOG.md, docs/releases/v1.68.0.md
+(novo), docs/MANUAL.md (nova subsecao "O agente de IA" na secao 5),
+OUTLINE.md (banner do topo atualizado pra v1.68.0, nota sobre a
+entrega estar fora do esquema de Blocos planejados). Faltam ainda:
+este commit de OUTLINE.md/resume.txt, build.ps1, tag/push/release do
+GitHub.
+
+PROXIMOS PASSOS: Claude e Gemini seguem pendentes como provedores -
+um release por vez, mesmo padrao dos 3 DignifieRs (a interface
+Provider ja esta pronta pra eles, so falta implementar Send pro
+formato de cada). ChatGPT e trivial depois (mesmo formato OpenAI do
+Venice) mas fora de escopo por ora; Copilot nao tem API publica
+viavel pra terceiro. Bloco 7 (GUI) continua como a outra opcao grande
+nao escolhida.
