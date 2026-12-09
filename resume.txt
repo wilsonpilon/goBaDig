@@ -5042,3 +5042,100 @@ precisa de parser manual, o original usa lookahead de regex que o
 RE2 do Go nao suporta - vai ser o mais trabalhoso dos 3). Bloco 7
 (GUI) e a integracao Venice seguem como as outras 2 opcoes grandes
 nao escolhidas ainda.
+
+MARCO 2026-12-09: DIGNIFIER MSX - CONVERSAO REVERSA, FECHA OS 3 (v1.67.0)
+-------------------------------------------------------------------
+Usuario pediu "agora do msx" logo depois do commit/release do
+DignifieR ZX81 (MARCO anterior) - mesma sessao, continuacao direta.
+Terceiro e ultimo DignifieR do projeto.
+
+PESQUISA (a mais longa dos 3, confirmando o peso A): li por completo
+badig/msx/msxbader.py (654 linhas). Achados principais:
+- O scanner de elementos usa lookahead de regex ((?=...)) em varios
+  pontos (rejkwvar no fim do padrao de variavel, rejkwnum opcional nos
+  numeros) que o RE2 do Go nao suporta - teve que reescrever o scanner
+  inteiro do zero como checagens manuais, nao deu pra portar o padrao
+  "elements" como uma regex so.
+- MSX e a UNICA das 3 plataformas cujos padroes de fabrica ja ligam a
+  "unraveling" de verdade: unravel_for='f' (FOR/NEXT sempre desenrola
+  colon em linhas proprias), embora unravel_colons='c' (nao 'i'/'w')
+  e unravel_if='' deixem a indentacao por split e o IF/THEN/ELSE
+  mortos por padrao (confirmado: indent_acc nunca incrementa sob 'c' -
+  dropei esse contador do port). Isso significa a maquina de estados
+  de do_lines (a parte mais complexa do arquivo Python) teve que ser
+  portada de verdade - nao pude pular ela como aconteceu com os outros
+  2, cujos padroes de fabrica deixavam tudo isso inerte.
+- Diferente do ZX81/Spectrum: o MSX NUNCA resolve salto pra "proxima
+  linha existente" - um GOTO/GOSUB/etc. literal sempre vira {l_N} com
+  o N exato do codigo fonte, exista a linha ou nao. Confirmado contra
+  o exemplo real: "on error goto 0" vira {l_0} pendurado (so aviso nao
+  fatal no Python, sem efeito no resultado - nao portei check_labels).
+- Bug real confirmado e replicado de proposito (NAO corrigido): "key"
+  e tentado antes de "var" no scanner, entao um identificador como
+  MAXFILES sai como "max files" (prefixo MAX e keyword real e vence).
+  Testado via probe direto no Python real (python -B, importando
+  msx.msxbader direto) com 9 variacoes - totalcost->"to tal cos t",
+  forx->"for x", format$->"for mat$", endif->"end if", etc.
+- conv_locprt=True (padrao de fabrica, converteria LOCATE+PRINT pra
+  [?](r,c)) NAO foi implementado porque sua unica implementacao no
+  Python (linhas 423-434) esta inteiramente comentada no fonte
+  publicado - confirmado lendo o codigo, nao ha nada pra portar.
+- rejkwnum bug/feature sutil: "10END" (sem espaco) tem que continuar
+  lendo linha 10, nao "10E" - a keyword "END" vence o lookahead do
+  rejkwnum antes do "E" ser consumido como marcador de expoente.
+  Confirmado via probe e corrigido no port (msxDigConsumeRejkwnum
+  checa keyword-ahead ANTES de tentar consumir E/D).
+- Unico exemplo real disponivel: examples/msx/CGK173.amx (~558 linhas,
+  jogo real "Change Graph Kit") - gerei o golden rodando
+  "python -B -m msx.msxbader" de verdade (Python 3.15) sobre ele.
+  Descoberta extra ao comparar byte a byte: o arquivo tem bytes latin1
+  altos (caracteres de desenho/acentuados) dentro de literais de
+  string, e load_file do Python abre com encoding='latin1' explicito -
+  diferente de todo outro LoadFile deste projeto, que trata bytes como
+  string Go direto sem transcodificar. Sem decodificar como latin1 no
+  Go tambem, os bytes >=0x80 davam mismatch no golden (save_file do
+  Python reescreve em UTF-8, que e o default nesta maquina). Corrigido
+  com msxDigDecodeLatin1 (reinterpreta cada byte como codepoint latin1
+  e reencode como UTF-8) chamado no topo de Dignify.
+
+IMPLEMENTADO (direto, sem EnterPlanMode - mesmo padrao do MARCO
+anterior, usuario so pediu "agora do msx"): novo
+internal/platforms/msx/dignify.go com Dignify(source) - scanner
+proprio (msxDigMatchElement: lit/flo/int/key/var/glu/col/ret/spc/msc,
+na mesma ordem de alternativas do Python), msxDigLines (port quase
+linha a linha de do_lines - FOR incrementa/decrementa temp_for,
+NEXT captura lista de variaveis via scanner proprio pra get_fornv,
+REM/DATA trocam o modo do scanner pro proximo token so). Hardcoded nos
+padroes de fabrica (minusculas, FOR/NEXT desenrolado, REM/DATA mantidos,
+sem quebrar THEN/ELSE) - mesma decisao de escopo dos outros 2, nenhuma
+flag do CLI original exposta em nenhuma interface. DignifyFile
+(compile.go) grava .dmx com \r\n - mirror do save_file do Python, que
+NAO tem newline='\n' explicito (diferente do ZX81) - entao a traducao
+padrao de modo texto do Windows se aplica, igual ao amxPath do caminho
+de ida. .amx ganhou branch dedicado nos 3 pontos reais (cli.go,
+console.go, filemanager/actions.go), mesmo padrao que .asm/.azs/.azx.
+
+Testes novos em dignify_test.go: vetor golden do CGK173.amx inteiro
+(byte a byte, via go:embed - testdata/CGK173.amx e CGK173.bad.golden,
+ja que o arquivo nao e UTF-8 valido e nao pode virar literal Go
+direto), mais ~50 casos sinteticos (bug de prefixo de keyword, numero/
+expoente, DATA com : dentro de string, glu <=/=</)-( , espaco forcado
+em +-*/^\, FOR/NEXT aninhado numa linha e em linhas separadas, rotulos/
+auto-salto/alvo pendurado, rejkwnum). go build/go vet/go test ./...
+(suite inteira) limpos. Smoke-test manual do CLI real (fora de
+current/resource/) confirmou saida identica ao vetor golden.
+
+Release v1.67.0 (bloco NEW, feature dignifier-msx, build 0), 2026-12-09:
+version.go, CHANGELOG.md, docs/releases/v1.67.0.md (novo),
+docs/MANUAL.md (secao do DignifieR expandida pra cobrir as 3
+plataformas), OUTLINE.md (checkbox do Bloco 2 marcado [x] com nota
+detalhada, banner do topo atualizado pra v1.67.0 - os 3 DignifieRs
+fechados). current/goBaDig.exe recompilado. build.ps1 gerou
+dist/goBaDig-v1.67.0.zip limpo. Commits de codigo+testes e de
+versao+docs ja feitos; falta este commit de OUTLINE.md/resume.txt,
+depois tag/push/release do GitHub - proximo passo imediato.
+
+PROXIMOS PASSOS: os 3 DignifieRs estao fechados. Bloco 7 (GUI) e a
+integracao Venice seguem como as 2 opcoes grandes nao escolhidas
+ainda; monitoramento de erro em tempo real no emulador tambem
+continua fora de escopo nas 3 plataformas.

@@ -19,8 +19,8 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.66.0`** (bloco `NEW`, feature
-`dignifier-zx81`) — 2026-12-09. **Blocos 0-6 completos**
+**Versão publicada mais recente: `v1.67.0`** (bloco `NEW`, feature
+`dignifier-msx`) — 2026-12-09. **Blocos 0-6 completos**
 (fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI);
 **Bloco 7 (GUI) ainda é só um stub** (`File > Exit`/`Help > About`,
 nenhum comando real). Resumo por bloco:
@@ -34,10 +34,12 @@ nenhum comando real). Resumo por bloco:
   plataformas via CLI/console/TUI (`goBaDig <arquivo>`/`--execute`).
   Auditoria de compatibilidade com o `badig.py` original (2026-11-28,
   ver seção 7): ~75-85% do comportamento do original portado e
-  testado byte a byte; o que falta é sobretudo `DignifieR` (conversão
-  reversa - ZX Spectrum fechado em `v1.65.0` e ZX81 em `v1.66.0`,
-  ambos em 2026-12-09; só MSX ainda pendente, peso **A** por precisar
-  de parser manual), monitoramento de erro em tempo real no emulador, e
+  testado byte a byte; o que faltava era sobretudo `DignifieR`
+  (conversão reversa) - agora **os 3 fechados**: ZX Spectrum em
+  `v1.65.0`, ZX81 em `v1.66.0` e MSX em `v1.67.0` (o mais trabalhoso
+  dos 3, peso **A** - precisou de parser manual, já que o original usa
+  lookahead de regex que o RE2 do Go não suporta), todos em
+  2026-12-09. Resta monitoramento de erro em tempo real no emulador e
   alguns itens menores por plataforma - não fidelidade do dialeto em
   si.
 - **Bloco 5** (CLI, parser de argumentos real): **fechado por
@@ -2798,7 +2800,73 @@ ainda não chamam nenhum desses comandos.
   rodada (achado auditando o projeto contra o Python original) - a
   entrega já tinha acontecido, só este checklist não tinha sido
   atualizado. — **B**, **2**
-- [ ] Portar DignifieR MSX como parser manual (sem lookahead de regex). — **A**, **2**
+- [x] Portar DignifieR MSX como parser manual (sem lookahead de regex). — **A**, **2**
+  — **feito em 2026-12-09 (`v1.67.0`)**, fecha os 3 DignifieRs do
+  projeto. `Dignify` (novo `internal/platforms/msx/dignify.go`) porta
+  `dignify()`/`do_lines()`/`assemble_dignified()`
+  (`badig/msx/msxbader.py`, 654 linhas - de fato o maior e mais
+  intricado dos 3, confirmando o peso **A**): seu scanner de elementos
+  usa lookahead de regex ((?=...)) em vários pontos que o RE2 do Go
+  não suporta, então - diferente até do ZX81 (cujo scanner, embora
+  standalone, não precisava de lookahead) - este port refaz o scanner
+  do zero, reescrevendo cada lookahead como uma checagem comum
+  (não-consumidora) em vez de regex. Duas diferenças estruturais
+  importantes em relação aos outros 2: (1) o MSX é a única das 3
+  plataformas cujos padrões de fábrica do Python JÁ ligam a
+  "unraveling" de verdade (`unravel_for='f'` - FOR/NEXT sempre
+  desenrola colon, embora `unravel_colons='c'`/`unravel_if=''` deixem
+  IF/THEN/ELSE e a indentação por split mortos por padrão - confirmado
+  que `indent_acc` nunca incrementa sob esses padrões, então o próprio
+  port dropa esse contador por inteiro), então a máquina de estados de
+  `do_lines` (quebra de linha por `:`, captura de REM/DATA como um
+  token só, geração do "NEXT i _"/variável múltipla, o bug confirmado
+  de "NEXT" sem FOR ativo travando o Python real com
+  `AttributeError`) teve que ser portada de verdade, não pôde ser
+  pulada como aconteceu com os 2 outros; (2) ao contrário do ZX81/
+  Spectrum, o MSX NUNCA resolve um salto pra "próxima linha existente"
+  - um `GOTO`/`GOSUB`/etc. literal sempre vira `{l_N}` com o N exato
+  do código fonte, exista a linha ou não (confirmado contra o golden
+  vector real: `ON ERROR GOTO 0` em `CGK173.amx` vira um `{l_0}`
+  pendurado, já que a linha 0 nunca existe - só um aviso não-fatal no
+  Python, não portado, sem efeito no resultado). Também confirmado e
+  replicado de propósito (não corrigido) o bug real de "palavra-chave
+  antes de variável" na ordem de alternativas do scanner: um
+  identificador como `MAXFILES` sai como `max files` (prefixo "MAX" é
+  uma keyword real e vence antes do nome completo ser visto como
+  variável) - testado com 9 variações desse bug via probe direto no
+  Python real desta sessão. Hardcoded nos padrões de fábrica do
+  `msxbader.py` (`conv_lower=True`/`keep_spcs=False`/
+  `format_label='is'`/`format_rems=''`/`unravel_if=''`/
+  `unravel_for='f'`/`unravel_colons='c'`) - mesma decisão de escopo dos
+  outros 2, nenhuma das flags do CLI original exposta em nenhuma
+  interface ainda; `conv_locprt=True` (padrão de fábrica) não foi
+  implementado porque sua única implementação no Python
+  (`msxbader.py:423-434`) está inteiramente comentada no fonte
+  publicado - confirmado lendo o código, não há nada pra portar.
+  Vetor de teste golden principal: o único exemplo real disponível,
+  `examples/msx/CGK173.amx` (~558 linhas, de um jogo real - "Change
+  Graph Kit"), comparado byte a byte contra a saída do `msxbader.py`
+  real rodando nesta máquina (Python 3.15), incluindo bytes latin1
+  altos dentro de literais de string (confirmado: `Dignify` precisa
+  reinterpretar a entrada como latin1 - igual ao próprio `load_file`
+  do Python - e não só repassar os bytes puros, que é o que todo outro
+  leitor de arquivo deste projeto faz; sem isso os bytes >= 0x80 dentro
+  de strings não combinavam com o golden). Mais ~50 casos sintéticos
+  (`dignify_test.go`) cobrindo o bug de prefixo de keyword, números/
+  expoente, DATA com `:` dentro de string, `glu` (`<=`/`=<`/`)-(`),
+  espaço forçado em operadores aritméticos, FOR/NEXT aninhado numa
+  linha só e em linhas separadas, rótulos/auto-salto/alvo pendurado, e
+  o próprio fix do `rejkwnum` (`"10END"` tem que continuar lendo linha
+  10, não "10E" - a keyword "END" MSX vence o lookahead antes do "E"
+  virar parte do número). `DignifyFile` (`compile.go`) grava o `.dmx`
+  com `\r\n` - mirror direto do `save_file` do Python, que abre em
+  modo texto SEM `newline` explícito (ao contrário do `save_file` do
+  ZX81, que força `\n`) - então no Windows toda tradução padrão de
+  `\n` pra `\r\n` se aplica, igual ao `amxPath` do caminho de ida.
+  `.amx` ganhou um branch dedicado nos 3 pontos reais - `cli.go:
+  runCompile`, `console.go:executeCompile`,
+  `filemanager/actions.go:compileOneFile` -, mesmo padrão que
+  `.asm`/`.azs`/`.azx` já tinham. Fecha os 3 DignifieRs do projeto.
 - [ ] Integração openMSX: lançar processo + disco virtual, **sem**
   monitoramento de erro na v1 (adiar item de risco alto). — **M**, **1**
 - [ ] Monitoramento de execução em tempo real (mapeamento de erro para
