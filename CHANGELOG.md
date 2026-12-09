@@ -35,6 +35,28 @@ exata do pacote.
 
 ---
 
+## [1.64.0] — 2026-12-09 — bloco **NEW**, feature **copy-dir** (build 0)
+
+Cópia de diretório no gerenciador de arquivos da TUI (`OUTLINE.md`,
+Bloco 6) - fecha o último gap real confirmado pela auditoria de
+paridade TUI/CLI de 2026-11-29 (o outro, pré-processamento em lote,
+fechou na `v1.63.0`). **Bloco 6 (TUI) fica completo.**
+
+`F5` sobre um diretório recusava ("copiar diretorios ainda nao e
+suportado (use mover)"); agora copia a árvore inteira recursivamente.
+Novo `copyDir` (`internal/filemanager/actions.go`): `os.MkdirAll` no
+destino + `copyFile` (já existente) por entrada, descendo em
+subdiretórios. `copySelected` ganha uma checagem de segurança só pra
+diretório: se já existir algo com aquele nome no destino, recusa sem
+mesclar ou sobrescrever nada - diferente da cópia de arquivo único,
+que já sobrescrevia em silêncio antes dessa rodada e continua assim
+(blast radius bem menor). Sem confirmação (como a cópia de arquivo já
+não pedia) - copiar nunca mexe no original.
+
+Ver `docs/releases/v1.64.0.md`.
+
+---
+
 ## [1.63.0] — 2026-12-08 — bloco **NEW**, feature **batch-compile** (build 0)
 
 Pré-processamento em lote no gerenciador de arquivos da TUI

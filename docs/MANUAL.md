@@ -384,8 +384,12 @@ continua compilando só o arquivo selecionado (mesmo dispatch por
 extensão do CLI, comportamento de sempre). `F3` cria um
 **arquivo** vazio no painel ativo (a extensão escolhe o dialeto) e já
 abre no WibEdit; `F4` abre o arquivo selecionado no WibEdit; `F5`
-copia e `F6` move (arquivo ou diretório) pro painel oposto (`F6` pede
-confirmação); `F7` cria um diretório; `F8` apaga um arquivo ou
+copia e `F6` move pro painel oposto, os dois já valendo pra arquivo OU
+**diretório inteiro** (cópia de diretório recursiva desde a
+`v1.64.0` - antes só movia; `F6` pede confirmação, `F5` não, por não
+mexer no original; uma cópia de diretório é recusada, sem sobrescrever
+nada, se já existir algo com aquele nome no destino); `F7` cria um
+diretório; `F8` apaga um arquivo ou
 diretório vazio (também com confirmação); `F9` **executa** no
 emulador padrão daquela plataforma; `Ctrl+N` cria um **projeto** novo
 (nome, pasta pai - criada se não existir -, dialeto; o projeto ganha
