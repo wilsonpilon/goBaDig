@@ -1,9 +1,9 @@
 // AgentPanel is the TUI's AI agent chat window: the user types a
 // request, the agent (internal/agent) talks to the configured
-// provider (internal/agent/providers/venice, so far) and may read/
-// list/write files under Root, with every write pausing for an
-// explicit Approve/Reject (see showWriteConfirm) before anything
-// touches the disk.
+// provider (internal/agent/providers/venice and .../claude, so far)
+// and may read/list/write files under Root, with every write pausing
+// for an explicit Approve/Reject (see showWriteConfirm) before
+// anything touches the disk.
 //
 // Built on the same three-point contract as editor.Editor and
 // filemanager.FileManager (embeds *tview.Pages, NewAgentPanel(app,
@@ -24,17 +24,40 @@ import (
 	"github.com/rivo/tview"
 
 	"github.com/wilsonpilon/goBaDig/internal/agent"
+	"github.com/wilsonpilon/goBaDig/internal/agent/providers/claude"
 	"github.com/wilsonpilon/goBaDig/internal/agent/providers/venice"
 	"github.com/wilsonpilon/goBaDig/internal/chrome"
 	"github.com/wilsonpilon/goBaDig/internal/config"
 )
 
-// activeProviderName is the only provider id this v1 understands -
-// internal/agent.Provider itself is already provider-agnostic, this
-// is just how AgentPanel maps a config.Store provider name to a
-// concrete constructor. Adding Claude/Gemini later means adding a
-// case here, nothing else in this file changes.
-const activeProviderName = "venice"
+// providerInfo describes one supported provider's UI-facing bits -
+// internal/agent.Provider itself is already provider-agnostic; this
+// is just how AgentPanel maps a config.Store provider id to a label,
+// a suggested default model, and whether it has a model-listing API
+// worth offering a "Buscar Modelos" button for (Venice does; Claude's
+// model lineup is a short, well-known list, so it isn't worth one).
+// Adding Gemini later means adding an entry here plus a case in
+// buildAgent, nothing else in this file changes.
+type providerInfo struct {
+	id            string
+	label         string
+	defaultModel  string
+	canListModels bool
+}
+
+var supportedProviders = []providerInfo{
+	{id: "venice", label: "Venice AI", canListModels: true},
+	{id: "claude", label: "Claude", defaultModel: claude.DefaultModel},
+}
+
+func providerByID(id string) providerInfo {
+	for _, p := range supportedProviders {
+		if p.id == id {
+			return p
+		}
+	}
+	return providerInfo{id: id, label: id}
+}
 
 const agentStatusHelp = " Enter Envia   Esc Fecha   Alt+R Raiz   Alt+P Provedor"
 
@@ -175,7 +198,7 @@ func (p *AgentPanel) Capture(event *tcell.EventKey) *tcell.EventKey {
 			p.promptChangeRoot()
 			return nil
 		case 'p', 'P':
-			p.promptProviderSetup()
+			p.promptPickProvider()
 			return nil
 		}
 	}
@@ -205,6 +228,8 @@ func (p *AgentPanel) buildAgent(name, apiKey, model string) {
 	switch name {
 	case "venice":
 		provider = venice.New(apiKey, model)
+	case "claude":
+		provider = claude.New(apiKey, model)
 	default:
 		return
 	}
@@ -253,7 +278,7 @@ func (p *AgentPanel) send(text string) {
 		return
 	}
 	if p.ag == nil {
-		p.promptProviderSetup()
+		p.promptPickProvider()
 		return
 	}
 	p.input.SetText("")
@@ -407,25 +432,62 @@ func (p *AgentPanel) setRoot(path string) {
 	}
 }
 
-// promptProviderSetup implements Alt+P (and is also what send() opens
+// promptPickProvider implements Alt+P (and is also what send() opens
 // the first time the user tries to chat with no provider configured
-// yet): API key + model, pre-filled from whatever is already stored
-// for activeProviderName. "Buscar Modelos" calls
+// yet): a short list of the providers AgentPanel knows about -
+// picking one opens promptProviderSetup for it. Adding Gemini later
+// means adding it to supportedProviders; nothing here changes.
+func (p *AgentPanel) promptPickProvider() {
+	colors := p.colors
+	list := tview.NewList().ShowSecondaryText(false)
+	list.SetBorder(true).SetBorderColor(colors.border)
+	chrome.WindowChrome(list.Box, chrome.IconAgent, "Escolha o Provedor", colors.dialogFg)
+	list.SetBackgroundColor(colors.dialogBg)
+	list.SetMainTextStyle(tcell.StyleDefault.Foreground(colors.dialogFg).Background(colors.dialogBg))
+	list.SetSelectedBackgroundColor(colors.highlight)
+	list.SetSelectedTextColor(colors.desktopFg)
+	for _, info := range supportedProviders {
+		id := info.id
+		list.AddItem(tview.Escape(info.label), "", 0, func() {
+			p.closeDialog("agent-pick-provider")
+			p.promptProviderSetup(id)
+		})
+	}
+	list.AddItem("Cancelar", "", 0, func() { p.closeDialog("agent-pick-provider") })
+	rows := min(len(supportedProviders)+5, 20)
+	window := tview.NewGrid().SetRows(0, rows, 0).SetColumns(0, 40, 0).
+		AddItem(list, 1, 1, 1, 1, 0, 0, true)
+	window.SetBackgroundColor(colors.desktopBg)
+	p.dialogOpen = true
+	p.AddPage("agent-pick-provider", window, true, true)
+	p.app.SetFocus(list)
+}
+
+// promptProviderSetup shows the API key + model form for one
+// provider, pre-filled from whatever is already stored for it (or
+// that provider's suggested default model, if nothing is stored
+// yet). "Buscar Modelos" (only offered when the provider has a
+// model-listing API worth it - see providerInfo.canListModels) calls
 // venice.Provider.ListFunctionModels (network, so it runs on its own
 // goroutine too) and opens promptPickModel with the result instead of
 // making the user type a model id from memory.
-func (p *AgentPanel) promptProviderSetup() {
+func (p *AgentPanel) promptProviderSetup(providerID string) {
 	colors := p.colors
-	apiKey, model, _ := p.store.GetAIProvider(activeProviderName)
+	info := providerByID(providerID)
+	apiKey, model, _ := p.store.GetAIProvider(providerID)
+	if model == "" {
+		model = info.defaultModel
+	}
+	keyLabel := "Chave de API (" + info.label + ")"
 
 	form := tview.NewForm()
-	form.AddInputField("Chave de API (Venice)", apiKey, 40, nil, nil)
-	if field, ok := form.GetFormItemByLabel("Chave de API (Venice)").(*tview.InputField); ok {
+	form.AddInputField(keyLabel, apiKey, 40, nil, nil)
+	if field, ok := form.GetFormItemByLabel(keyLabel).(*tview.InputField); ok {
 		field.SetMaskCharacter('*')
 	}
 	form.AddInputField("Modelo", model, 40, nil, nil)
 	form.SetBorder(true).SetBorderColor(colors.border)
-	chrome.WindowChrome(form.Box, chrome.IconAgent, "Provedor de IA (Venice)", colors.dialogFg)
+	chrome.WindowChrome(form.Box, chrome.IconAgent, "Provedor de IA ("+info.label+")", colors.dialogFg)
 	form.SetBackgroundColor(colors.dialogBg)
 	form.SetFieldBackgroundColor(tcell.ColorWhite)
 	form.SetFieldTextColor(tcell.ColorBlack)
@@ -433,34 +495,36 @@ func (p *AgentPanel) promptProviderSetup() {
 	form.SetButtonBackgroundColor(colors.highlight)
 	form.SetButtonTextColor(colors.desktopFg)
 
-	form.AddButton("Buscar Modelos", func() {
-		key := form.GetFormItemByLabel("Chave de API (Venice)").(*tview.InputField).GetText()
-		if key == "" {
-			p.setStatus(" informe a chave antes de buscar modelos")
-			return
-		}
-		p.setStatus(" buscando modelos...")
-		go func() {
-			models, err := venice.New(key, "").ListFunctionModels(context.Background())
-			p.app.QueueUpdateDraw(func() {
-				if err != nil {
-					p.setStatus(fmt.Sprintf(" erro ao buscar modelos: %v", err))
-					return
-				}
-				if len(models) == 0 {
-					p.setStatus(" nenhum modelo com function calling encontrado")
-					return
-				}
-				p.closeDialog("agent-setup")
-				p.promptPickModel(key, models)
-			})
-		}()
-	})
+	if info.canListModels {
+		form.AddButton("Buscar Modelos", func() {
+			key := form.GetFormItemByLabel(keyLabel).(*tview.InputField).GetText()
+			if key == "" {
+				p.setStatus(" informe a chave antes de buscar modelos")
+				return
+			}
+			p.setStatus(" buscando modelos...")
+			go func() {
+				models, err := venice.New(key, "").ListFunctionModels(context.Background())
+				p.app.QueueUpdateDraw(func() {
+					if err != nil {
+						p.setStatus(fmt.Sprintf(" erro ao buscar modelos: %v", err))
+						return
+					}
+					if len(models) == 0 {
+						p.setStatus(" nenhum modelo com function calling encontrado")
+						return
+					}
+					p.closeDialog("agent-setup")
+					p.promptPickModel(providerID, key, models)
+				})
+			}()
+		})
+	}
 	form.AddButton("Salvar", func() {
-		key := form.GetFormItemByLabel("Chave de API (Venice)").(*tview.InputField).GetText()
+		key := form.GetFormItemByLabel(keyLabel).(*tview.InputField).GetText()
 		mdl := form.GetFormItemByLabel("Modelo").(*tview.InputField).GetText()
 		p.closeDialog("agent-setup")
-		p.saveProvider(key, mdl)
+		p.saveProvider(providerID, key, mdl)
 	})
 	form.AddButton("Cancelar", func() { p.closeDialog("agent-setup") })
 	form.SetCancelFunc(func() { p.closeDialog("agent-setup") })
@@ -474,7 +538,7 @@ func (p *AgentPanel) promptProviderSetup() {
 	p.app.SetFocus(form)
 }
 
-func (p *AgentPanel) promptPickModel(apiKey string, models []string) {
+func (p *AgentPanel) promptPickModel(providerID, apiKey string, models []string) {
 	colors := p.colors
 	list := tview.NewList().ShowSecondaryText(false)
 	list.SetBorder(true).SetBorderColor(colors.border)
@@ -487,7 +551,7 @@ func (p *AgentPanel) promptPickModel(apiKey string, models []string) {
 		name := m
 		list.AddItem(tview.Escape(name), "", 0, func() {
 			p.closeDialog("agent-pick-model")
-			p.saveProvider(apiKey, name)
+			p.saveProvider(providerID, apiKey, name)
 		})
 	}
 	list.AddItem("Cancelar", "", 0, func() { p.closeDialog("agent-pick-model") })
@@ -500,19 +564,19 @@ func (p *AgentPanel) promptPickModel(apiKey string, models []string) {
 	p.app.SetFocus(list)
 }
 
-func (p *AgentPanel) saveProvider(apiKey, model string) {
+func (p *AgentPanel) saveProvider(providerID, apiKey, model string) {
 	if apiKey == "" || model == "" {
 		p.setStatus(" chave e modelo sao obrigatorios")
 		return
 	}
-	if err := p.store.SetAIProvider(activeProviderName, apiKey, model); err != nil {
+	if err := p.store.SetAIProvider(providerID, apiKey, model); err != nil {
 		p.setStatus(fmt.Sprintf(" erro ao salvar provedor: %v", err))
 		return
 	}
-	if err := p.store.SetActiveAIProvider(activeProviderName); err != nil {
+	if err := p.store.SetActiveAIProvider(providerID); err != nil {
 		p.setStatus(fmt.Sprintf(" erro ao salvar provedor: %v", err))
 		return
 	}
-	p.buildAgent(activeProviderName, apiKey, model)
-	p.setStatus(" provedor Venice configurado")
+	p.buildAgent(providerID, apiKey, model)
+	p.setStatus(" provedor " + providerByID(providerID).label + " configurado")
 }

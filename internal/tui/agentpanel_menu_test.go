@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v2"
+
+	"github.com/wilsonpilon/goBaDig/internal/config"
 )
 
 // TestAgentMenuOpensAndClosesPanel is the same class of regression
@@ -46,10 +48,31 @@ func TestAgentMenuOpensAndClosesPanel(t *testing.T) {
 }
 
 // TestAgentPanelWithNoProviderPromptsSetupOnFirstMessage confirms
-// send() opens the provider-setup form instead of silently doing
-// nothing (or crashing) when the user types a message before any
-// provider has ever been configured for this settings.db.
+// send() opens the provider picker/setup form instead of silently
+// doing nothing (or crashing) when the user types a message with no
+// AI provider active. run() opens the real config.Store (same as
+// every other simulated-TUI test in this package - see
+// startSimulatedTUI), so the active-provider pointer is saved and
+// cleared to a sentinel before the test and restored after it,
+// instead of assuming this machine's real settings.db has no
+// provider configured (a developer may well have set one up for
+// manual testing, as happened on the machine this test was written
+// on - see docs/releases/v1.68.0.md).
 func TestAgentPanelWithNoProviderPromptsSetupOnFirstMessage(t *testing.T) {
+	store, err := config.OpenDefault()
+	if err != nil {
+		t.Fatalf("abrir config.Store: %v", err)
+	}
+	originalActive, activeErr := store.ActiveAIProvider()
+	if err := store.SetActiveAIProvider("nenhum-para-teste"); err != nil {
+		t.Fatalf("limpar provedor ativo para o teste: %v", err)
+	}
+	t.Cleanup(func() {
+		if activeErr == nil {
+			_ = store.SetActiveAIProvider(originalActive)
+		}
+	})
+
 	screen, app, errCh := startSimulatedTUI(t)
 
 	press := func(key tcell.Key, r rune, mod tcell.ModMask) {
@@ -72,8 +95,15 @@ func TestAgentPanelWithNoProviderPromptsSetupOnFirstMessage(t *testing.T) {
 	press(tcell.KeyEnter, 0, tcell.ModNone)
 
 	contents := dumpScreenText(screen)
+	if !strings.Contains(contents, "Escolha o Provedor") {
+		t.Fatalf("expected the provider picker to open on first message with no provider configured.\nScreen contents:\n%s", contents)
+	}
+
+	press(tcell.KeyEnter, 0, tcell.ModNone) // pick the first provider in the list
+
+	contents = dumpScreenText(screen)
 	if !strings.Contains(contents, "Provedor de IA") {
-		t.Fatalf("expected the provider setup dialog to open on first message with no provider configured.\nScreen contents:\n%s", contents)
+		t.Fatalf("expected the provider setup form to open after picking a provider.\nScreen contents:\n%s", contents)
 	}
 
 	press(tcell.KeyEscape, 0, tcell.ModNone) // close the setup form (Cancel via SetCancelFunc)
