@@ -19,8 +19,8 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.65.0`** (bloco `NEW`, feature
-`dignifier-spectrum`) — 2026-12-09. **Blocos 0-6 completos**
+**Versão publicada mais recente: `v1.66.0`** (bloco `NEW`, feature
+`dignifier-zx81`) — 2026-12-09. **Blocos 0-6 completos**
 (fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI);
 **Bloco 7 (GUI) ainda é só um stub** (`File > Exit`/`Help > About`,
 nenhum comando real). Resumo por bloco:
@@ -35,8 +35,9 @@ nenhum comando real). Resumo por bloco:
   Auditoria de compatibilidade com o `badig.py` original (2026-11-28,
   ver seção 7): ~75-85% do comportamento do original portado e
   testado byte a byte; o que falta é sobretudo `DignifieR` (conversão
-  reversa - ZX Spectrum fechado em `v1.65.0`, 2026-12-09, MSX e ZX81
-  ainda pendentes), monitoramento de erro em tempo real no emulador, e
+  reversa - ZX Spectrum fechado em `v1.65.0` e ZX81 em `v1.66.0`,
+  ambos em 2026-12-09; só MSX ainda pendente, peso **A** por precisar
+  de parser manual), monitoramento de erro em tempo real no emulador, e
   alguns itens menores por plataforma - não fidelidade do dialeto em
   si.
 - **Bloco 5** (CLI, parser de argumentos real): **fechado por
@@ -3101,7 +3102,46 @@ ainda não chamam nenhum desses comandos.
   de `remx` sozinho (`remxLine`/`parseRemx`, `tokenizer.go`) — só falta
   o reconhecimento como diretiva Dignified e a reinserção pós-`generate`.
   — **M**, **2**
-- [ ] Portar DignifieR ZX81. — **M**, **2**
+- [x] Portar DignifieR ZX81. — **M**, **2**
+  — **feito em 2026-12-09 (`v1.66.0`)**. `Dignify` (novo
+  `internal/platforms/zx81/dignify.go`) porta `dignify()`/
+  `assemble_dignified()` (`badig/zx81/zx81bader.py`) quase linha a
+  linha. Diferente do Spectrum: `zx81bader.py` é uma ferramenta
+  standalone com seu PRÓPRIO scanner raso (regex `ELEMENTS`), sem
+  nenhum código compartilhado com `tokenizer_zx81.py`/
+  `internal/platforms/zx81/tokenizer.go` - então o port precisou de um
+  scanner léxico novo (`matchElement`/`scanLineBody`), não deu pra
+  reaproveitar nada do pacote Go existente como no Spectrum. Também é
+  estruturalmente mais simples que o Spectrum num ponto central: o
+  ZX81 não tem o conceito de numeração regular/irregular - TODO salto
+  numérico literal sempre vira label (via o mesmo "próxima linha
+  existente" do Spectrum), um destino além do fim do programa não é
+  erro (só fica um label "pendurado", sem linha correspondente - o
+  Python só avisa), e um salto computado (variável/expressão) NUNCA é
+  erro - fica sempre do jeito que estava, o Python só avisa também.
+  Hardcoded nos padrões de fábrica do `zx81bader.py`
+  (`conv_lower=True`/`keep_spcs=False`/`conv_printat=True`/
+  `format_label='is'`/`format_rems=''`/`unravel_if=''`/
+  `rename_vars=''`) - mesma decisão de escopo do Spectrum, nenhuma das
+  7 flags do CLI original exposta em nenhuma interface ainda. 4
+  vetores de teste golden (`dignify_test.go`): os 2 exemplos reais de
+  `examples/zx81` (`mcode-ok`, `zx81-intro` - este último confirma o
+  atalho `{@}` do Dignified pra "salta pra própria linha", usado
+  quando um `GOTO`/`GOSUB` aponta pra linha onde ele mesmo está) mais
+  2 casos sintéticos construídos nesta sessão (múltiplos labels com a
+  formatação `-fl is` completa - indenta tudo depois do primeiro
+  label, linha em branco antes de cada label -, e um caso com
+  comentário `#`, salto computado, label "pendurado", escape de byte
+  `\{XX}`), todos gerados rodando o `zx81bader.py` real (Python 3.15
+  nesta máquina). `DignifyFile` (`compile.go`) grava o `.dzx` com `\n`
+  puro - mirror direto do próprio `save_file` do Python
+  (`newline='\n'` explícito), ao contrário do `azxPath` do caminho de
+  ida, que usa `\r\n` de propósito. `.azx` ganhou um branch dedicado
+  nos 3 pontos reais - `cli.go:runCompile`, `console.go:
+  executeCompile`, `filemanager/actions.go:compileOneFile` -, mesmo
+  padrão que `.asm`/`.azs` já tinham. MSX DignifieR continua pendente
+  (peso **A** - precisa de parser manual, o original usa lookahead de
+  regex que o RE2 do Go não suporta).
 - [x] Integração EightyOne básica (lançar `.p`, sem seleção de modelo
   ainda, igual ao Python). — **B**, **1** — **feito em 2026-11-24**
   (`internal/platforms/zx81/{compile,run}.go`, v1.33.0) — ver Etapa 5

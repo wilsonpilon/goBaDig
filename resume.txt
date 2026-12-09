@@ -4973,3 +4973,72 @@ PROXIMOS PASSOS: MSX e ZX81 DignifieR continuam na lista (MSX e o mais
 trabalhoso - parser manual por causa do lookahead de regex). Bloco 7
 (GUI) e a integracao Venice seguem como as outras 2 opcoes grandes
 nao escolhidas ainda.
+
+MARCO 2026-12-09: DIGNIFIER ZX81 - CONVERSAO REVERSA (v1.66.0)
+-------------------------------------------------------------------
+Usuario pediu "faca agora o zx81" logo depois do commit/release do
+DignifieR Spectrum (MARCO anterior) - mesma sessao, continuacao direta.
+
+PESQUISA: li por completo badig/zx81/zx81bader.py (418 linhas) e a
+secao "ZX81 Basic DignifieR" de badig/documentation/DIGNIFIER.md.
+Achado principal, diferente do Spectrum: zx81bader.py e uma
+ferramenta standalone com seu PROPRIO scanner raso (regex ELEMENTS),
+sem nenhum codigo compartilhado com tokenizer_zx81.py/internal/
+platforms/zx81/tokenizer.go - nao deu pra reaproveitar nada do pacote
+Go existente (diferente do Spectrum, que reaproveitou sourceTokens/
+lineRe/etc. do seu tokenizer.go). Tambem descobri que o ZX81 e
+estruturalmente MAIS SIMPLES que o Spectrum num ponto central: nao
+tem o conceito de numeracao regular/irregular - todo salto numerico
+literal sempre vira label (resolve pra "proxima linha existente"),
+destino alem do fim do programa NAO e erro (fica label "pendurado",
+so aviso), salto computado (variavel/expressao) NUNCA e erro (fica
+como estava, so aviso) - diferente do Spectrum, que erra nos dois
+casos sob numeracao irregular. Gerei vetores golden reais rodando o
+zx81bader.py de verdade (Python 3.15) contra os 2 exemplos reais de
+examples/zx81 (mcode-ok, zx81-intro - este confirmou o atalho {@} do
+Dignified pra "salta pra propria linha") mais 2 casos sinteticos
+(multiplos labels com a formatacao -fl is completa; comentario #,
+salto computado, label pendurado, escape de byte \{XX}).
+
+IMPLEMENTADO (plano feito sem EnterPlanMode formal desta vez - pedido
+direto do usuario "faca agora", trabalho seguiu o MESMO padrao
+estabelecido no MARCO anterior sem precisar reconfirmar): novo
+internal/platforms/zx81/dignify.go com Dignify(source) - scanner
+proprio (matchElement/scanLineBody, portando ELEMENTS token por
+token: hex \{XX}, string com escape "" e \., numero com exponencial,
+palavra GO TO/GO SUB colapsado + identificador generico, espaco, op),
+needsSpace/render (porta needs_space/render exatos, incluindo a regra
+especial de nao inserir espaco automatico ao redor de hex escapes,
+so preserva se havia original), convertPrintAt (porta PRINT AT r,c;
+-> [?](r,c) com a mesma logica de paren-depth/virgula/ponto-e-virgula
+do Python). Hardcoded nos padroes de fabrica (minusculas, sem
+preservar espacamento original, converte PRINT AT, indenta+linha em
+branco por label, REM mantido, sem quebrar THEN, sem renomear
+variavel) - mesma decisao de escopo do Spectrum, nenhuma das 7 flags
+do CLI original exposta em nenhuma interface. DignifyFile
+(compile.go) grava .dzx com \n puro - mirror direto do save_file do
+Python (newline='\n' explicito, nao e so efeito colateral de modo
+binario como no Spectrum). .azx ganhou branch dedicado nos 3 pontos
+reais (cli.go, console.go, filemanager/actions.go), mesmo padrao que
+.asm/.azs ja tinham.
+
+Testes novos em dignify_test.go: os 4 vetores golden byte a byte, mais
+2 casos de erro (linha fora de ordem, linha sem numero). go build/go
+vet/go test ./... (suite inteira) limpos. Smoke-test manual do CLI
+real (fora de current/resource/) confirmou saida identica ao vetor
+golden.
+
+Release v1.66.0 (bloco NEW, feature dignifier-zx81, build 0),
+2026-12-09: version.go, CHANGELOG.md, docs/releases/v1.66.0.md (novo),
+docs/MANUAL.md (secao do DignifieR expandida pra cobrir as duas
+plataformas e suas diferencas), OUTLINE.md (checkbox do Bloco 3
+marcado [x] com nota detalhada, banner do topo atualizado pra
+v1.66.0). current/goBaDig.exe recompilado. build.ps1 gerou
+dist/goBaDig-v1.66.0.zip limpo. Commit/tag/push/release do GitHub
+ainda nao feitos - proximo passo imediato desta mesma sessao.
+
+PROXIMOS PASSOS: so falta o DignifieR do MSX pra fechar os 3 (peso A -
+precisa de parser manual, o original usa lookahead de regex que o
+RE2 do Go nao suporta - vai ser o mais trabalhoso dos 3). Bloco 7
+(GUI) e a integracao Venice seguem como as outras 2 opcoes grandes
+nao escolhidas ainda.
