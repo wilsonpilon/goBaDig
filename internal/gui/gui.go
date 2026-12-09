@@ -50,6 +50,8 @@ func Run() (runErr error) {
 	w := a.NewWindow("goBaDig v" + version.Version)
 	activeThemeLabel := widget.NewLabel("Tema ativo: " + activeTheme.Name)
 
+	fileManager := NewFileManager(w, store)
+
 	fileMenu := fyne.NewMenu("File",
 		fyne.NewMenuItem("Exit", func() { a.Quit() }),
 	)
@@ -69,12 +71,8 @@ func Run() (runErr error) {
 	)
 	w.SetMainMenu(fyne.NewMainMenu(fileMenu, setupMenu, helpMenu))
 
-	w.SetContent(container.NewVBox(
-		widget.NewLabel("goBaDig"),
-		activeThemeLabel,
-		widget.NewLabel("Use Setup > Install para escolher outro tema."),
-	))
-	w.Resize(fyne.NewSize(480, 240))
+	w.SetContent(container.NewBorder(activeThemeLabel, nil, nil, nil, fileManager.Content()))
+	w.Resize(fyne.NewSize(900, 560))
 	w.ShowAndRun()
 	return nil
 }
