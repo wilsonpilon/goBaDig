@@ -35,6 +35,50 @@ exata do pacote.
 
 ---
 
+## [1.69.0] — 2026-12-09 — bloco **NEW**, feature **ai-agent-claude** (build 0)
+
+Segundo provedor do agente de IA da TUI (`internal/agent`, ver
+`v1.68.0`): Claude, sobre o SDK Go oficial da Anthropic
+(`github.com/anthropics/anthropic-sdk-go/v2`, primeira dependência de
+rede externa do projeto - a Venice usa `net/http` puro, mas a Anthropic
+publica SDK oficial em Go, e a própria referência de API da Anthropic
+pede pra usar o SDK oficial em vez de HTTP cru quando ele existe pra
+linguagem). Mesmo contrato `agent.Provider` da Venice, nenhuma mudança
+em `internal/agent`.
+
+- `internal/agent/providers/claude`: `Provider` sobre
+  `client.Messages.New` (API de Mensagens da Anthropic), usando o loop
+  manual de uso de ferramenta (não o Tool Runner automático do SDK) -
+  é exatamente o caso que a própria documentação do SDK recomenda loop
+  manual: cada `write_file` precisa de aprovação do usuário antes de
+  continuar, e o Tool Runner automático não tem gancho pra pausar
+  nisso. Conversão de formato: mensagens genéricas do `agent` viram
+  `MessageParam`/blocos de conteúdo do Claude; a única tradução real é
+  que vários resultados de ferramenta consecutivos (um por chamada
+  numa mesma resposta do modelo) são agrupados numa única mensagem
+  `user` com vários blocos `tool_result` - é isso que a API do Claude
+  exige (ao contrário do formato OpenAI-compatível da Venice, que
+  aceita um por mensagem); agrupar errado "treina" o modelo a parar de
+  pedir ferramentas em paralelo, segundo a própria documentação da
+  Anthropic.
+- Modelo padrão sugerido: `claude-opus-5-5`. Sem busca de modelos via
+  API pro Claude (ao contrário da Venice) - a lista de modelos da
+  Anthropic é curta e conhecida, não precisa de tela de busca.
+- `internal/tui/agentpanel.go`: Alt+P agora abre uma lista de
+  provedores (Venice AI / Claude) antes do formulário de chave/modelo
+  - até agora só existia Venice, então não havia escolha; o
+  formulário e o salvamento (`config.Store.SetAIProvider`) já eram
+  genéricos por nome de provedor, só precisaram virar parametrizados
+  em vez de fixos em "venice".
+- Testes novos em `internal/agent/providers/claude` contra
+  `httptest.Server` (sem rede real, sem chave de API) confirmando a
+  forma exata da requisição (cabeçalhos `Authorization: Bearer` e
+  `anthropic-version`, corpo com `model`/`messages`/`tools`), o parse
+  de `tool_use` da resposta, e o agrupamento de `tool_result`
+  consecutivos descrito acima.
+
+---
+
 ## [1.68.0] — 2026-12-09 — bloco **NEW**, feature **ai-agent-venice** (build 0)
 
 Primeira entrega do agente de IA embutido na TUI (`OUTLINE.md`,
