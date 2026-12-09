@@ -35,6 +35,7 @@ func TestSetupMenuUnselectedItemsAreNotBlackOnBlack(t *testing.T) {
 		time.Sleep(30 * time.Millisecond)
 	}
 	press(tcell.KeyRight, 0, tcell.ModNone) // active menu: Editor
+	press(tcell.KeyRight, 0, tcell.ModNone) // active menu: Agent
 	press(tcell.KeyRight, 0, tcell.ModNone) // active menu: Setup
 	press(tcell.KeyEnter, 0, tcell.ModNone) // open Setup dropdown (5 items; only "Install" is selected)
 
@@ -122,6 +123,7 @@ func TestSetupMenuSelectedItemHighlightSpansTheFullMenuWidth(t *testing.T) {
 		screen.InjectKey(key, r, mod)
 		time.Sleep(30 * time.Millisecond)
 	}
+	press(tcell.KeyRight, 0, tcell.ModNone)
 	press(tcell.KeyRight, 0, tcell.ModNone)
 	press(tcell.KeyRight, 0, tcell.ModNone)
 	press(tcell.KeyEnter, 0, tcell.ModNone) // "Install" is the default-selected (currentItem 0) item

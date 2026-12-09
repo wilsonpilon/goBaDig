@@ -5,6 +5,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"unicode"
@@ -140,6 +141,7 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 			{chrome.IconExit, "Exit", func() { app.Stop() }},
 		}},
 		{icon: chrome.IconEdit, label: "Editor", items: []menuItem{{chrome.IconEdit, "Open", nil}}},
+		{icon: chrome.IconAgent, label: "Agent", items: []menuItem{{chrome.IconAgent, "Open", nil}}},
 		{icon: chrome.IconSetup, label: "Setup", items: []menuItem{
 			{chrome.IconInstall, "Install", nil},
 			{chrome.IconSetup, "Basic Dignified", nil},
@@ -275,6 +277,20 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 		pages.SwitchToPage("filemanager")
 		app.SetFocus(fm)
 	}
+	agentRoot, err := os.Getwd()
+	if err != nil {
+		agentRoot = "."
+	}
+	closeAgent := func() {
+		pages.SwitchToPage("app")
+		app.SetFocus(pages)
+	}
+	ag := NewAgentPanel(app, store, agentRoot, colors, closeAgent)
+	pages.AddPage("agent", ag, true, false)
+	openAgent := func() {
+		pages.SwitchToPage("agent")
+		app.SetFocus(ag.Input())
+	}
 	showThemePicker := func() {
 		options := make([]string, len(themes))
 		selected := 0
@@ -324,6 +340,7 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 			renderBar()
 			setDesktop()
 			fm.SetColors(filemanagerColorsFor(item))
+			ag.SetColors(colors)
 			closeDialog()
 		})
 		form.AddButton("Cancel", closeDialog)
@@ -549,12 +566,13 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 	}
 	menus[0].items[0].action = openFileManager
 	menus[1].items[0].action = func() { editorReturnPage = "app"; openEditor() }
-	menus[2].items[0].action = showThemePicker
-	menus[2].items[1].action = showOptionsPanel(options.CategoryCore, "Basic Dignified")
-	menus[2].items[2].action = showOptionsPanel(options.CategoryMSX, "MSX")
-	menus[2].items[3].action = showOptionsPanel(options.CategoryZX81, "ZX81")
-	menus[2].items[4].action = showOptionsPanel(options.CategoryZXSpectrum, "ZX Spectrum")
-	menus[3].items[0].action = showAbout
+	menus[2].items[0].action = openAgent
+	menus[3].items[0].action = showThemePicker
+	menus[3].items[1].action = showOptionsPanel(options.CategoryCore, "Basic Dignified")
+	menus[3].items[2].action = showOptionsPanel(options.CategoryMSX, "MSX")
+	menus[3].items[3].action = showOptionsPanel(options.CategoryZX81, "ZX81")
+	menus[3].items[4].action = showOptionsPanel(options.CategoryZXSpectrum, "ZX Spectrum")
+	menus[4].items[0].action = showAbout
 
 	var openMenu func(i int)
 	openMenu = func(i int) {
@@ -628,6 +646,9 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 		}
 		if name, _ := pages.GetFrontPage(); name == "filemanager" {
 			return fm.Capture(event)
+		}
+		if name, _ := pages.GetFrontPage(); name == "agent" {
+			return ag.Capture(event)
 		}
 		if dialogOpen {
 			return event

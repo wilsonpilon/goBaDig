@@ -66,8 +66,9 @@ func TestSetupOptionsPanelsRenderTheRightCategory(t *testing.T) {
 		return contents
 	}
 
-	// Navigate File -> Editor -> Setup, open the dropdown, move down
-	// to "MSX" (items: 0=Install, 1=Basic Dignified, 2=MSX, ...).
+	// Navigate File -> Editor -> Agent -> Setup, open the dropdown,
+	// move down to "MSX" (items: 0=Install, 1=Basic Dignified, 2=MSX, ...).
+	press(tcell.KeyRight, 0, tcell.ModNone)
 	press(tcell.KeyRight, 0, tcell.ModNone)
 	press(tcell.KeyRight, 0, tcell.ModNone)
 	press(tcell.KeyEnter, 0, tcell.ModNone) // open Setup dropdown

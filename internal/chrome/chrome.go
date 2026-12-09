@@ -38,6 +38,7 @@ const (
 	IconExit    = "✕" // ✕ MULTIPLICATION X.
 	IconInstall = "◐" // ◐ CIRCLE WITH LEFT HALF BLACK (a theme/contrast swatch).
 	IconAbout   = "★" // ★ BLACK STAR.
+	IconAgent   = "◉" // ◉ FISHEYE - the AI agent panel's own menu entry/windows.
 	IconWindow  = "■" // ■ BLACK SQUARE, used as the window system/close box.
 	IconSwatch  = "■" // ■ BLACK SQUARE, used as a per-theme color swatch.
 
