@@ -446,6 +446,26 @@ Monokai, Nord, Solarized Light e Gruvbox Dark. A escolha da GUI também é
 aplicada na hora e persistida em SQLite no diretório de configuração do
 usuário.
 
+### O gerenciador de arquivos (GUI, desde a `v1.71.0`)
+
+A janela principal da GUI mostra, desde a `v1.71.0`, um gerenciador de
+arquivos de duas colunas - o primeiro comando real do Bloco 7, mesma
+função de "centro de controle" que o equivalente da TUI já tem (ver
+acima). Clique simples seleciona uma linha (fica destacada); clique
+duplo numa pasta (ou em `..`) navega pra dentro dela. A barra de
+botões abaixo das colunas tem **Abrir** (equivalente ao duplo clique,
+útil sem mouse), **Subir**, **Compilar**, **Executar**, **Copiar →**
+(copia o item selecionado pra pasta aberta na OUTRA coluna), **Mover
+→** (idem, com confirmação), **Nova pasta** e **Apagar** (com
+confirmação). Compilar/Executar chamam exatamente a mesma conversão
+usada em todo o resto do programa (CLI, console, TUI) - mesmos
+dialetos, mesmos relatórios, mesmo comportamento.
+
+Ainda não portados da TUI pra GUI: marcar vários arquivos pra
+compilar em lote (`Insert` + `F2` na TUI) e os diálogos de Novo
+Projeto/Lista de Projetos (`Ctrl+N`/`Ctrl+P` na TUI) - pra esses dois,
+use a TUI (`--tui`) por enquanto.
+
 ### O agente de IA (menu `Agent`, TUI, desde a `v1.68.0`)
 
 Na TUI, entre os menus `Editor` e `Setup`, o menu **`Agent > Open`**

@@ -35,6 +35,60 @@ exata do pacote.
 
 ---
 
+## [1.71.0] — 2026-12-09 — bloco **NEW**, feature **gui-filemanager** (build 0)
+
+Primeiro comando real do Bloco 7 (GUI, Fyne) além do stub (`File >
+Exit`/`Help > About` + os 4 painéis de Setup, inalterados desde
+`v1.1.2`): um FileManager de duas colunas, a mesma função de "centro
+de controle" que o equivalente da TUI (`internal/filemanager`) já tem.
+Decidido pelo usuário em 2026-12-09 começar o Bloco 7 pelo FileManager
+em vez do editor - ver a entrada do editor abaixo, nesta mesma release,
+para o que foi documentado mas adiado.
+
+- `internal/gui/filemanager.go` (novo): dois painéis (`..` pra subir,
+  diretórios primeiro, depois nome sem diferenciar maiúsculas),
+  toolbar com Abrir/Subir/Compilar/Executar/Copiar/Mover/Nova pasta/
+  Apagar. Compilar e Executar chamam exatamente as mesmas funções de
+  `internal/dialect` e `internal/platforms/{msx,zx81,zxspectrum}` que
+  `internal/filemanager/actions.go` já usa na TUI - nenhuma lógica de
+  conversão nova, só a camada de widget/diálogo.
+  Deixado de fora deste primeiro corte, de propósito: marcar arquivos
+  (Insert + compilação em lote, o F2 multi-arquivo da TUI) e os
+  diálogos de Novo Projeto/Lista de Projetos (Ctrl+N/Ctrl+P na TUI) -
+  os dois ficam pra uma entrega seguinte.
+- **Navegação por duplo clique, achado e corrigido durante o teste
+  manual do usuário**: a primeira versão usava `widget.List` e
+  detectava duplo clique lendo `OnSelected` duas vezes seguidas no
+  mesmo item - só que `widget.List.Select` nunca dispara `OnSelected`
+  numa segunda seleção do item JÁ selecionado (early return silencioso
+  no código-fonte do Fyne), então clicar duas vezes numa pasta não
+  fazia literalmente nada, por mais rápido ou lento que fosse o clique.
+  Corrigido substituindo as linhas do `widget.List` por um widget
+  próprio por linha (`fileRow`) implementando `fyne.Tappable` +
+  `fyne.DoubleTappable` diretamente - o driver de desktop do Fyne
+  (`internal/driver/glfw/window.go`) já distingue clique simples de
+  duplo por tempo e despacha pra um método ou outro, sem precisar de
+  temporizador manual. Teste de regressão novo cobrindo exatamente
+  esse caso (clicar duas vezes no mesmo item já selecionado).
+- Testes novos em `internal/gui/filemanager_test.go`: categorização
+  por extensão, ordenação (diretórios primeiro, depois alfabética sem
+  diferenciar maiúsculas), navegação (`enterSelected`/`goUp`), cópia de
+  arquivo e de árvore de diretório (`copyFile`/`copyDir`), e o teste de
+  regressão do duplo clique acima.
+- **Também documentado nesta release, mas adiado pra depois (pedido
+  explícito do usuário em 2026-12-09)**: um plano completo de editor
+  GUI com paridade de função/tecla com o WibEdit da TUI
+  (`internal/editor`) - pesquisa de viabilidade já feita (ver
+  `OUTLINE.md`, Bloco 7, e `resume.txt`), só não implementado ainda.
+  Checado nessa mesma pesquisa e descartado como atalho: o editor do
+  projeto `E:\paleobasic` do usuário (PureBasic + `ScintillaGadget`) -
+  tem um editor de código real, mas com atalhos convencionais
+  (Ctrl-N/O/S/F/H/G, F3/F5-F9), não o esquema Norton Editor 2/WibEdit;
+  útil só como referência de arquitetura, não como atalho de
+  implementação.
+
+---
+
 ## [1.70.0] — 2026-12-09 — bloco **NEW**, feature **ai-agent-gemini** (build 0)
 
 Terceiro e último provedor planejado do agente de IA da TUI
