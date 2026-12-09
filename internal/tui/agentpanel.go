@@ -1,7 +1,8 @@
 // AgentPanel is the TUI's AI agent chat window: the user types a
 // request, the agent (internal/agent) talks to the configured
-// provider (internal/agent/providers/venice and .../claude, so far)
-// and may read/list/write files under Root, with every write pausing
+// provider (internal/agent/providers/venice, .../claude and
+// .../gemini, so far) and may read/list/write files under Root, with
+// every write pausing
 // for an explicit Approve/Reject (see showWriteConfirm) before
 // anything touches the disk.
 //
@@ -25,6 +26,7 @@ import (
 
 	"github.com/wilsonpilon/goBaDig/internal/agent"
 	"github.com/wilsonpilon/goBaDig/internal/agent/providers/claude"
+	"github.com/wilsonpilon/goBaDig/internal/agent/providers/gemini"
 	"github.com/wilsonpilon/goBaDig/internal/agent/providers/venice"
 	"github.com/wilsonpilon/goBaDig/internal/chrome"
 	"github.com/wilsonpilon/goBaDig/internal/config"
@@ -35,9 +37,10 @@ import (
 // is just how AgentPanel maps a config.Store provider id to a label,
 // a suggested default model, and whether it has a model-listing API
 // worth offering a "Buscar Modelos" button for (Venice does; Claude's
-// model lineup is a short, well-known list, so it isn't worth one).
-// Adding Gemini later means adding an entry here plus a case in
-// buildAgent, nothing else in this file changes.
+// and Gemini's model lineups are short, well-known lists, so they
+// aren't worth one). Adding another provider later means adding an
+// entry here plus a case in buildAgent, nothing else in this file
+// changes.
 type providerInfo struct {
 	id            string
 	label         string
@@ -48,6 +51,7 @@ type providerInfo struct {
 var supportedProviders = []providerInfo{
 	{id: "venice", label: "Venice AI", canListModels: true},
 	{id: "claude", label: "Claude", defaultModel: claude.DefaultModel},
+	{id: "gemini", label: "Gemini", defaultModel: gemini.DefaultModel},
 }
 
 func providerByID(id string) providerInfo {
@@ -230,6 +234,8 @@ func (p *AgentPanel) buildAgent(name, apiKey, model string) {
 		provider = venice.New(apiKey, model)
 	case "claude":
 		provider = claude.New(apiKey, model)
+	case "gemini":
+		provider = gemini.New(apiKey, model)
 	default:
 		return
 	}
