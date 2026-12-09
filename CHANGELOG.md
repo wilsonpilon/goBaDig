@@ -35,6 +35,60 @@ exata do pacote.
 
 ---
 
+## [1.66.0] — 2026-12-09 — bloco **NEW**, feature **dignifier-zx81** (build 0)
+
+Segundo `DignifieR` do projeto: conversão REVERSA pro ZX81, de um
+listado Classic numerado (`.AZX`) de volta pro formato Dignified
+(`.DZX`) - `OUTLINE.md`, Bloco 3, item pendente desde a auditoria de
+compatibilidade de 2026-11-28 (o primeiro, ZX Spectrum, fechou na
+`v1.65.0`, mais cedo nesta mesma sessão).
+
+Diferente do Spectrum: `zx81bader.py` (`badig/zx81/zx81bader.py`) é
+uma ferramenta standalone com seu PRÓPRIO scanner raso (regex
+`ELEMENTS`), sem nenhum código compartilhado com `tokenizer_zx81.py`/
+`internal/platforms/zx81/tokenizer.go` - o novo `Dignify`
+(`internal/platforms/zx81/dignify.go`) precisou de um scanner léxico
+novo (`matchElement`/`scanLineBody`), não deu pra reaproveitar nada do
+pacote Go existente como no Spectrum. Também é estruturalmente mais
+simples num ponto central: o ZX81 não tem o conceito de numeração
+regular/irregular do Spectrum - todo salto numérico literal sempre
+vira label (resolvendo pra "próxima linha existente" quando o destino
+exato não existe, igual a ROM), um destino além do fim do programa
+NÃO é erro (fica um label "pendurado", sem linha correspondente - o
+Python só avisa), e um salto computado (variável/expressão) NUNCA é
+erro - fica como estava, o Python também só avisa. O Dignified tem um
+atalho específico pra isso: quando um `GOTO`/`GOSUB` aponta pra sua
+PRÓPRIA linha, o alvo vira `{@}` em vez de um label de verdade.
+
+Hardcoded nos padrões de fábrica do `zx81bader.py` (minúsculas,
+espaçamento canônico, `PRINT AT r,c;` convertido pra `[?](r,c)`,
+indenta tudo depois do primeiro label com linha em branco antes de
+cada um, `REM` mantido como está, sem quebra de linha em `THEN`, sem
+renomear variável) - mesma decisão de escopo do Spectrum: nenhuma das
+7 flags do CLI original (`-tl`/`-ks`/`-cp`/`-fl`/`-fr`/`-ut`/`-rv`)
+exposta em nenhuma interface ainda.
+
+4 vetores de teste golden (`dignify_test.go`): os 2 exemplos reais de
+`examples/zx81` (`mcode-ok`, `zx81-intro`) mais 2 casos sintéticos
+(múltiplos labels com a formatação completa, e um caso com comentário
+`#`, salto computado, label pendurado, escape de byte `\{XX}`), todos
+gerados rodando o `zx81bader.py` real (Python 3.15 nesta máquina).
+Novo `DignifyFile` (`compile.go`): grava o `.dzx` com `\n` puro -
+mirror direto do próprio `save_file` do Python (`newline='\n'`
+explícito), ao contrário do `azxPath` do caminho de ida, que usa
+`\r\n` de propósito. `.azx` ganhou um branch dedicado nos 3 pontos
+reais de compilação - `cli.go:runCompile`, `console.go:
+executeCompile`, `filemanager/actions.go:compileOneFile` -, mesmo
+padrão que `.asm`/`.azs` já tinham.
+
+MSX DignifieR continua pendente (peso **A** - precisa de parser
+manual, o original usa lookahead de regex que o RE2 do Go não
+suporta).
+
+Ver `docs/releases/v1.66.0.md`.
+
+---
+
 ## [1.65.0] — 2026-12-09 — bloco **NEW**, feature **dignifier-spectrum** (build 0)
 
 Primeiro `DignifieR` do projeto: conversão REVERSA, de um listado

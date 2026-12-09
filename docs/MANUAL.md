@@ -631,32 +631,49 @@ automaticamente pela extensão do arquivo (`internal/cli/dialect.go`)
 — nenhuma flag `-id` ainda, mas também não precisa de uma, já que a
 extensão já diz tudo.
 
-### Convertendo de volta: o DignifieR (ZX Spectrum, desde a `v1.65.0`)
+### Convertendo de volta: o DignifieR (ZX Spectrum, desde a `v1.65.0`; ZX81, desde a `v1.66.0`)
 
-O caminho inverso do acima: um listado Classic numerado (`.AZS` —
-digitado à mão, recebido de outra pessoa, ou extraído de um Spectrum
-real) de volta pro formato Dignified (`.DZS`). Mesmo comando
-`compile`/`goBaDig`, só trocando a extensão de entrada:
+O caminho inverso do acima: um listado Classic numerado (`.AZS` pro
+ZX Spectrum, `.AZX` pro ZX81 — digitado à mão, recebido de outra
+pessoa, ou extraído de uma máquina real) de volta pro formato
+Dignified (`.DZS`/`.DZX`). Mesmo comando `compile`/`goBaDig`, só
+trocando a extensão de entrada:
 
 ```console
-goBaDig programa.azs              # linha de comando direta
+goBaDig programa.azs              # linha de comando direta (ZX Spectrum)
 compile programa.azs              # console (--cli)
+goBaDig programa.azx              # linha de comando direta (ZX81)
+compile programa.azx              # console (--cli)
 ```
 
-No gerenciador de arquivos da TUI, `F2` sobre um `.AZS` selecionado
-faz o mesmo (inclusive dentro do pré-processamento em lote — ver
-seção 7). Gera `programa.dzs` ao lado, sempre sobrescrevendo em
-silêncio. Remove os números de linha reais, convertendo em labels
-(`{line_N}`) só os destinos de salto REAIS do programa (`GOTO`/
-`GOSUB`/`RUN`/`RESTORE`/`LIST`/`LLIST`/`SAVE ... LINE`); o resto do
-texto é normalizado pra minúsculas. Um salto que não seja um número
-de linha literal (uma variável ou expressão) é aceito quando a
-numeração original tinha um passo constante, e rejeitado com erro
-quando não tinha — nesse segundo caso, o número original não
-sobrevive pra apontar pro lugar certo depois da renumeração.
+No gerenciador de arquivos da TUI, `F2` sobre um `.AZS`/`.AZX`
+selecionado faz o mesmo (inclusive dentro do pré-processamento em
+lote — ver seção 7). Gera `programa.dzs`/`programa.dzx` ao lado,
+sempre sobrescrevendo em silêncio. Remove os números de linha reais,
+convertendo em labels (`{line_N}` no Spectrum, `{l_N}` no ZX81) só os
+destinos de salto REAIS do programa (`GOTO`/`GOSUB`/`RUN`/`RESTORE`/
+`LIST`/`LLIST`/`SAVE ... LINE` no Spectrum; `GOTO`/`GOSUB`/`RUN`/
+`LIST`/`LLIST` no ZX81, que não tem `RESTORE`/`SAVE ... LINE`); o
+resto do texto é normalizado pra minúsculas, e no ZX81 `PRINT AT
+r,c;` também é convertido pra `[?](r,c)`.
 
-Disponível só pro ZX Spectrum por enquanto — MSX e ZX81 ainda não têm
-seu próprio DignifieR portado (`OUTLINE.md`, Blocos 2 e 3).
+Um salto que não seja um número de linha literal (uma variável ou
+expressão) se comporta diferente nas duas plataformas: no Spectrum é
+aceito quando a numeração original tinha um passo constante, e
+rejeitado com erro quando não tinha (o número original não sobrevive
+pra apontar pro lugar certo depois da renumeração); no ZX81 nunca é
+erro — fica como estava, já que o ZX81 não tem esse conceito de
+numeração regular/irregular. Pela mesma razão, um destino de salto
+além do fim do programa é erro no Spectrum, mas no ZX81 só gera um
+label sem linha correspondente (fica "pendurado", mas não trava a
+conversão). O ZX81 também tem seu próprio atalho: um `GOTO`/`GOSUB`
+que aponta pra sua PRÓPRIA linha vira `{@}` em vez de um label de
+verdade.
+
+Disponível só pra ZX Spectrum e ZX81 por enquanto — MSX ainda não tem
+seu próprio DignifieR portado (`OUTLINE.md`, Bloco 2), por precisar
+de um parser manual (o original usa lookahead de regex que o RE2 do
+Go não suporta).
 
 ### Escolhendo outro emulador
 
