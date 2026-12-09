@@ -1,0 +1,747 @@
+' Converted with Basic Dignified
+' https://github.com/farique1/basic-dignified
+' CHANGE GRAPH KIT
+' v1.7.1
+' Edit uncompressed graphics on MSX binary files on disk
+'
+' Copyright (C) 1984-2023 - Fred Rique (farique)
+' https://github.com/farique1/Change-Graph-Kit
+'
+' New v1.7.1 01-01-2023
+'    Compatiblity with Basic Dignified v2.0
+clear 200,&hda00
+defint a - z:max files=2
+on stop gosub {l_5040}:stop on
+on error goto {l_4930}
+dim zz(36)
+zy=0
+zx= - 1
+zw$=""
+zv=1:zu=15:zt=2:zs=6:zr=2:zq=1
+screen 0:color zu,zv,zv:width 40:key off
+locate 14,11:? "INITIALIZING"
+locate 14,13:? " ERROR MSGS "
+' Using the time format in ROM to determine language
+if (peek(&h2b) and 112)=32 then restore {l_5240} else restore {l_5280}
+for f=1 to 36
+:read a
+:zz(f)=a
+
+:next _
+
+locate 14,13:? "LOADING CONF"
+gosub {l_2460}
+locate 14,13:? " ML SUPPORT "
+zp=&hda00
+zy=3
+bload "CGKTools.com"
+zo=0
+restore {l_5440}
+goto {l_420}
+
+{l_360}
+	locate 8,8:? " CGKTools.bin not found"
+	locate 8,9:? "Using internal fall back"
+	restore {l_5330}
+	for f=0 to 146
+	:read a$
+	:locate 18,15
+	:? 147 - f
+	:poke zp + f,val("&h" + a$)
+	
+	:next 
+	:locate 18,15:? "   "
+	zo= - 1
+	for f=1 to 1000
+	
+	:next _
+	
+
+{l_420}
+	def usr 0=zp + &h08 ' invert_VRAM       v0=len
+	def usr 1=zp + &h0b ' fill_VRAM         v0-v1=len v2-v3=srt usr(ptrn)
+	def usr 2=zp + &h0e ' copy_VRAM         v0-v1=VRAM v2=width v3=height usr(direc)
+	def usr 3=zp + &h11 ' populate_edit     v0=col_len v1=lin_len
+	def usr 4=zp + &h14 ' flip_VRAM         v0=len
+	def usr 5=zp + &h17 ' rotate_VRAM       v0=len
+	def usr 6=zp + &h1a ' slide_VRAM        v0=len usr(direc)
+	def fn zn(x,y,s)=(x + s + (y * 32)) mod 256
+	def fn zm(x,y,s)=int((x + s + (y * 32)) / 256)
+
+{l_510}
+	screen 0:width 40
+	def fn zl(x)=abs(x mod 16 + 16) mod 16
+	zk=0:zj=0:zi=0:zh=0
+	zg$="" ' leave blank to enable file request
+	zf$=".bin" ' leave blank to all
+	if zf$="" then zf$=".*"
+	if zg$<>"" then goto {l_1160}
+
+{l_580}
+	cls
+	zy=1
+	locate 14,8:? "Insert disk"
+	locate 11,10:? "and press any key"
+	if not zx then locate 9,18:? zw$
+	a$=inkey$:if a$="" then {@}
+	zx= - 1
+	zw$=""
+	cls
+	files "*" + zf$
+	print:print
+	print ":Load":print ":ARROWS choose:ENTER select:SPACE type";
+	for f=0 to 24
+	ze=0 + 40 * f
+	if chr$(vpeek(ze))=":" then zd=f - 1
+	next 
+	x=12:y=0
+	ze=x + 40 * y
+	gosub {l_990}
+
+{l_770}
+	a$=inkey$
+	locate x,y:? "{"
+	locate x,y:? "<"
+	if a$="" then {l_770}
+	locate x,y:? " "
+	px=x:py=y
+	if a$=chr$(&h1c) then x=x + 13:gosub {l_920}
+	if a$=chr$(&h1d) then x=x - 13:gosub {l_920}
+	if a$=chr$(&h1e) then y=y - 1:gosub {l_920}
+	if a$=chr$(&h1f) then y=y + 1:gosub {l_920}
+	if a$=chr$(&h0d) then {l_1140}
+	if a$=" " then {l_1100}
+	locate x,y:? "<"
+	gosub {l_990}
+	goto {l_770}
+
+{l_920}
+	if x>=39 then x=12
+	if x<=0 then x=38
+	if y<=0 then y=0
+	if y>=24 then y=24
+	ze=x + 40 * y
+	if vpeek(ze - 12)=32 then x=px:y=py:ze=x + 40 * y
+	return
+
+{l_990}
+	zc=0:zg$="":zb$=""
+	locate 6,zd:? "            "
+	for f=ze - 12 to ze - 1
+	:zb$=chr$(vpeek(f))
+	:zg$=zg$ + zb$
+	:locate 6 + zc,zd
+	:? zb$
+	:zc=zc + 1
+	
+	:next _
+	
+	return
+
+{l_1030}
+	cls
+	locate 13,11:? "Sorry"
+	locate 00,12:? "The game must be over 800 bytes"
+	locate 05,13:? "Press space to restart"
+	a$=inkey$:if a$<>" " then {@}
+	screen 0
+	return
+
+{l_1100}
+	zy=2
+	locate 6,zd:? "            "
+	locate 6,zd:line input zg$
+	if zg$="" then gosub {l_990}:goto {l_770}
+
+{l_1140}
+	locate 39,zd + 1:?
+	files zg$
+
+{l_1160}
+	cls:screen 1:width 32
+	poke zp + 0,&h20:poke zp + 1,&h03:poke zp + 2,&h00:poke zp + 3,&h04:a=usr 1(0)
+	vpoke 6914,0:vpoke 6918,1:vpoke 6922,2:vpoke 6926,3:vpoke 6930,2
+	locate 10,11:? "INITIALIZING"
+	locate 10,13:? "    GAME    "
+	open zg$ as #1 len=1
+	field #1,1 as za$
+	get #1,3:yz$=za$:get #1,2:yy$=za$:yx=(asc(yz$) * 256 + asc(yy$)) - 65535!
+	get #1,5:yz$=za$:get #1,4:yy$=za$:yw=(asc(yz$) * 256 + asc(yy$)) - 65535!
+	yv=yw - yx - 1
+	yu=0:yt=800:ys=8:zk= - 1
+	yr=yu:yq=16:yp=23:yo=32
+	if yv<800 then close:gosub {l_1030}:goto {l_580}
+	locate 10,13:? "   SHAPES   "
+	locate 15,15:? "06"
+	for f=0 to 23
+	:read a
+	:vpoke &h0008 + f,a
+	
+	:next 
+	:locate 15,15:? "05"
+	for f=0 to 7
+	:read a
+	:vpoke &h0080 + f,a
+	
+	:next 
+	:locate 15,15:? "04"
+	for f=0 to 7
+	:read a
+	:vpoke &h00f8 + f,a
+	
+	:next 
+	:locate 15,15:? "03"
+	for f=0 to 7
+	:read a
+	:vpoke &h0720 + f,a
+	
+	:next 
+	:locate 15,15:? "02"
+	for f=0 to 23
+	:read a
+	:vpoke &h0740 + f,a
+	
+	:next 
+	:locate 15,15:? "01"
+	for f=0 to 31
+	:read a
+	:vpoke &h3800 + f,a
+	
+	:next 
+	:locate 15,15:? "00"
+	poke zp + 0,&h20:poke zp + 1,&h00:poke zp + 2,&h60:poke zp + 3,&h00:a=usr 1(0)
+	locate 10,13:? "   COLORS   "
+	gosub {l_2310}
+
+{l_1400}
+	cls
+	locate 00,0:? "  CHANGE GRAPH KIT WW " + left$(zg$,8)
+	locate 01,2:? "XWWWWWWWWWWY"
+	locate 01,3:? "V¨²¼ÆÐÚV"
+	locate 01,4:? "V©³½ÇÑÛV"
+	locate 01,5:? "V ª´¾ÈÒÜV"
+	locate 01,6:? "V¡«µ¿ÉÓÝV"
+	locate 01,7:? "V¢¬¶ÀÊÔÞV"
+	locate 01,8:? "V£­·ÁËÕßV"
+	locate 01,9:? "V¤®¸ÂÌÖàV"
+	locate 1,10:? "V¥¯¹ÃÍ×áV"
+	locate 1,11:? "V¦°ºÄÎØâV"
+	locate 1,12:? "V§±»ÅÏÙãV"
+	locate 1,13:? "ZWWWWWWWWWW["
+	locate 3,15:? "Srt# End#"
+	locate 1,17:? "C"
+	locate 3,17:? string$(4 - len(hex$(yr)),"0") + hex$(yr)
+	locate 8,17:? string$(4 - len(hex$(yr + (yo - 1))),"0") + hex$(yr + (yo - 1))
+	locate 1,19:? "R"
+	locate 3,19:? string$(4 - len(hex$(yu)),"0") + hex$(yu)
+	locate 8,19:? string$(4 - len(hex$(yu + 799)),"0") + hex$(yu + 799)
+	locate 1,21:? "G"
+	locate 3,21:? string$(4 - len(hex$(0)),"0") + hex$(0)
+	locate 8,21:? string$(4 - len(hex$(yv)),"0") + hex$(yv)
+	locate 13,2:? "XWWWWWWWWWWWWWWWWY"
+	locate 13,3:? "VCursor Stp #    V":locate 29,3:? right$(str$(ys),1)
+	locate 13,4:? "VRegion Stp #    V":locate 27,4:? right$(hex$(yt),3)
+	locate 13,5:? "ZWWWWWWWWWWWWWWWW["
+
+{l_1680}
+	on zh goto {l_1770}
+	locate 13,7:? "VêVMove VèVEdit   "
+	locate 13,9:? "VéVStep VDVSize   "
+	locate 13,11:? "VBVClearVRVRefresh"
+	locate 13,13:? "VTVScan und cursor "
+	locate 13,15:? "VFVFreeze/Unfreeze"
+	locate 13,17:? "VEVExplode/Ovrview"
+	locate 13,19:? "                  "
+	goto {l_1840}
+
+{l_1770}
+	locate 13,7:? "VNVNew  VPVExit  "
+	locate 13,9:? "VQVPrev VWVNext   "
+	locate 13,11:? "VAVP 4x VSVN 4x   "
+	locate 13,13:? "VZVSrtVXVMidVCVEnd"
+	locate 13,15:? "VK LVCfg Save Load"
+	locate 13,17:? "V1-8VChange Colors"
+	locate 13,19:? "                  "
+
+{l_1840}
+	locate 13,19:? "      VMVMore Keys"
+	locate 13,21:? "ABBBBBBBBBBBBBBBBC"
+	gosub {l_2910}
+	if zj= - 1 then locate 2,13:? "WOverviewW"
+	yn=yp + (yo - 2):ym=0
+	if yp + (yo - 2)>101 then ym=8:yn=23 + (yp + (yo - 2)) - 103
+	if yq + ym>95 then yn=200
+	vpoke 6912,yp - 1:vpoke 6913,yq
+	vpoke 6916,yn + 1:vpoke 6917,ym + yq
+	yl=yu / (yv / 141) + 105
+	vpoke 6920,167:vpoke 6921,yl
+	vpoke 6928,167:vpoke 6929,yl + (141 / (yv / 800))
+	if zi then zi=0:gosub {l_2710}
+
+{l_1970}
+	a$=inkey$
+	if a$=chr$(&h1c) and (yq + 8<95) and (yr + yo - 2 + 80<yv) then yq=yq + 8:yr=yr + 80:gosub {l_2550}
+	if a$=chr$(&h1d) and (yq - 8>15) then yq=yq - 8:yr=yr - 80:gosub {l_2550}
+	if a$=chr$(&h1e) and (yp - ys>22) then yp=yp - ys:yr=yr - ys:gosub {l_2550}
+	if a$=chr$(&h1f) and (yp + ys<103) and (yr + yo - 2 + ys<yv) then yp=yp + ys:yr=yr + ys:gosub {l_2550}
+	if a$="1" then zv=zv - 1:gosub {l_2310}
+	if a$="2" then zv=zv + 1:gosub {l_2310}
+	if a$="3" then zu=zu - 1:gosub {l_2310}
+	if a$="4" then zu=zu + 1:gosub {l_2310}
+	if a$="5" then zt=zt - 1:gosub {l_2310}
+	if a$="6" then zt=zt + 1:gosub {l_2310}
+	if a$="7" then zs=zs - 1:gosub {l_2310}
+	if a$="8" then zs=zs + 1:gosub {l_2310}
+	if a$=chr$(&h0d) then goto {l_2980}
+	if a$="E" then goto {l_4050}
+	if a$="D" then gosub {l_2630}
+	if a$=" " then gosub {l_2940}
+	if a$="R" then yk=0:gosub {l_2840}
+	if a$="M" then zh=abs(zh - 1):goto {l_1680}
+	if a$="B" then poke zp + 0,&h20:poke zp + 1,&h03:poke zp + 2,&h00:poke zp + 3,&h04:a=usr 1(0)
+	if a$="N" then gosub {l_4790}:close:restore {l_5440}:goto {l_510}
+	if a$="P" then gosub {l_4790}:close:clear:screen 0:width 40:color 15,4,4:new
+	if a$="K" then gosub {l_2360}
+	if a$="T" then gosub {l_2510}
+	if a$="L" then gosub {l_2460}:gosub {l_2310}
+	if a$="Q" then yk=yr - yu:yu=(yu - yt):gosub {l_2710}
+	if a$="W" then yk=yr - yu:yu=yu + yt:gosub {l_2710}
+	if a$="A" then yk=yr - yu:yu=yu - yt * 4:gosub {l_2710}
+	if a$="S" then yk=yr - yu:yu=yu + yt * 4:gosub {l_2710}
+	if a$="Z" then yk=yr - yu:yu=&h00:gosub {l_2710}
+	if a$="X" then yk=yr - yu:yu=(yv / 2) - 400:gosub {l_2710}
+	if a$="C" then yk=yr - yu:yu=yv - 799:gosub {l_2710}
+	if a$="F" then yk=0:zk=not zk:if zk then gosub {l_2910}:else:gosub {l_2840}
+	goto {l_1970}
+
+{l_2310}
+	zv=fn zl(zv):zu=fn zl(zu):zt=fn zl(zt):zs=fn zl(zs):zr=fn zl(zr):zq=fn zl(zq)
+	color zu,zv,zv
+	vpoke 8194,zs * 16 + zv:vpoke 8195,zs * 16 + zv:vpoke 8192,zs * 16 + zt:vpoke 8193,zt * 16 + zv:vpoke 6915,zu:vpoke 6919,zu:vpoke 6923,zu:vpoke 6927,zu:vpoke 6931,zu
+	for f=0 to 12
+	:vpoke 8208 + f,zt * 16 + zv
+	
+	:next _
+	
+	return
+
+{l_2360}
+	x=12:y=10:w=8:h=2:gosub {l_4870}
+	poke zp + 0,yj:poke zp + 1,yi:poke zp + 2,yh:poke zp + 3,yg:a=usr 2(0)
+	locate 12,10:? "XWWWWWWY"
+	locate 12,11:? "VSAVINGV"
+	locate 12,12:? "ZWWWWWW["
+	open "CGKConf.cfg" _
+	for output as #2
+	print #2,zv,zu,zt,zs,zr,zq
+	close #2
+	poke zp + 0,yj:poke zp + 1,yi:poke zp + 2,yh:poke zp + 3,yg:a=usr 2(1)
+	return
+
+{l_2460}
+	zy=4
+	open "CGKConf.cfg" _
+	for input as #2
+	input #2,zv,zu,zt,zs,zr,zq
+
+{l_2490}
+	close #2
+	return
+
+{l_2510}
+	yf=yr + (yo - 1) ' find formula to cap at gameLength to avoid next if
+	if yf>yv - 1 then yf=yv - 1
+	for i=yr to yf
+	:get #1,i + 1
+	:vpoke 1024 - yu + i,vpeek(1024 - yu + i) xor 255
+	:a$=za$
+	:vpoke 1024 - yu + i,asc(a$)
+	
+	:next _
+	
+	return
+
+{l_2550}
+	yn=yp + (yo - 2):ym=0
+	if yp + (yo - 2)>101 then ym=8:yn=23 + (yp + (yo - 2)) - 103
+	if yq + ym>95 then yn=200
+	vpoke 6912,yp - 1:vpoke 6913,yq
+	vpoke 6916,yn + 1:vpoke 6917,yq + ym
+	locate 3,17:? string$(4 - len(hex$(yr)),"0") + hex$(yr)
+	locate 8,17:? string$(4 - len(hex$(yr + (yo - 1))),"0") + hex$(yr + (yo - 1))
+	return
+
+{l_2630}
+	if yo=32 then yo=8 else if yr + yo + 22<yv then yo=32 else return
+	yn=yp + (yo - 2):ym=0
+	if yp + (yo - 2)>101 then ym=8:yn=23 + (yp + (yo - 2)) - 103
+	if yq + ym>95 then yn=200
+	vpoke 6916,yn + 1:vpoke 6917,yq + ym
+	locate 3,17:? string$(4 - len(hex$(yr)),"0") + hex$(yr)
+	locate 8,17:? string$(4 - len(hex$(yr + (yo - 1))),"0") + hex$(yr + (yo - 1))
+	return
+
+{l_2710}
+	if yu<0 then yu=0
+	if yu + 799>yv then yu=yv - 799
+	yr=yu + yk
+	yl=yu / (yv / 141) + 105
+	vpoke 6920,167:vpoke 6921,yl
+	vpoke 6928,167:vpoke 6929,yl + (141 / (yv / 800))
+	locate 3,17:? string$(4 - len(hex$(yr)),"0") + hex$(yr)
+	locate 8,17:? string$(4 - len(hex$(yr + 7)),"0") + hex$(yr + 7)
+	locate 3,19:? string$(4 - len(hex$(yu)),"0") + hex$(yu)
+	locate 8,19:? string$(4 - len(hex$(yu + 799)),"0") + hex$(yu + 799)
+	if yr + yo>yv then yq=95 - 7:yp=103 - yo:yr=yv - yo + 1:gosub {l_2550}
+	if not zk then gosub {l_2840}
+	return
+
+{l_2840}
+	zj=0
+	locate 2,02:? "WWWSCANWWW"
+	locate 2,13:? "WVéVStopWW"
+	for f=yu to yu + 799
+	vpoke 1024 - yu + f,vpeek(1024 - yu + f) xor 255:get #1,f + 1:a$=za$:vpoke 1024 - yu + f,asc(a$):if inkey$=" " then f=yu + 800 else _
+	next _
+	
+	gosub {l_2910}
+	return
+
+{l_2910}
+	if zk then locate 2,2:? "WWFREEZEWW" else locate 2,2:? "WWWWWWWWWW"
+	locate 2,13:? "WWWWWWWWWW"
+	return
+
+{l_2940}
+	ys=(8 + 1) - ys
+	yt=(800 + 400) - yt
+	locate 29,3:? right$(hex$(ys),1):locate 27,4:? right$(hex$(yt),3)
+	return
+
+{l_2980}
+	cls
+	vpoke 6920,200:vpoke 6928,200
+	poke zp + 0,&h20:poke zp + 1,&h00:poke zp + 2,&h40:poke zp + 3,&h00:a=usr 1(0)
+	locate 00,0:? "  CHANGE GRAPH KIT WW " + left$(zg$,8)
+	locate 01,2:? "XWWWWWWWWWWY"
+	locate 01,3:? "V¨²¼ÆÐÚV"
+	locate 01,4:? "V©³½ÇÑÛV"
+	locate 01,5:? "V ª´¾ÈÒÜV"
+	locate 01,6:? "V¡«µ¿ÉÓÝV"
+	locate 01,7:? "V¢¬¶ÀÊÔÞV"
+	locate 01,8:? "V£­·ÁËÕßV"
+	locate 01,9:? "V¤®¸ÂÌÖàV"
+	locate 1,10:? "V¥¯¹ÃÍ×áV"
+	locate 1,11:? "V¦°ºÄÎØâV"
+	locate 1,12:? "V§±»ÅÏÙãV"
+	locate 1,13:? "ZWWWWWWWWWW["
+	locate 1,14:? "XWWY    XWWY"
+	locate 1,15:? "VHJV    VLNV"
+	locate 1,16:? "VIKV    VMOV"
+	locate 1,17:? "ZWW[    ZWW["
+	locate 5,15:? string$(4 - len(hex$(yr)),"0") + hex$(yr)
+	locate 5,16:? string$(4 - len(hex$(yr + (yo - 1))),"0") + hex$(yr + (yo - 1))
+	locate 14,02:? "________________"
+	locate 14,03:? "________________"
+	locate 14,04:? "________________"
+	locate 14,05:? "________________"
+	locate 14,06:? "________________"
+	locate 14,07:? "________________"
+	locate 14,08:? "________________"
+	locate 14,09:? "________________"
+	locate 14,10:? "________________"
+	locate 14,11:? "________________"
+	locate 14,12:? "________________"
+	locate 14,13:? "________________"
+	locate 14,14:? "________________"
+	locate 14,15:? "________________"
+	locate 14,16:? "________________"
+	locate 14,17:? "________________"
+	vpoke 6924,15:vpoke 6925,112
+
+{l_3370}
+	if zo then ye=0
+	on ye goto {l_3430}
+	locate 01,19:? "VCVCpyVVVPst"
+	locate 07,21:? "V#VCor"
+	if not zo then locate 01,21:? "VMVKys"
+	goto {l_3450}
+
+{l_3430}
+	locate 01,19:? "VRVRotVTVHmv"
+	locate 01,21:? "VFVFlpVGVVmv"
+
+{l_3450}
+	locate 13,19:? "VEVErzVéVTglVLVRld"
+	locate 13,21:? "VDVInvVSVSavVèVBck"
+	if yd>=0 then yd=0:yc=0:yb=0:gosub {l_3720}
+	yd=0
+
+{l_3490}
+	a$=inkey$
+	if a$=chr$(&h1c) and yc<ya then yc=yc + 1:vpoke 6925,112 + (yc * 8)
+	if a$=chr$(&h1d) and yc>0 then yc=yc - 1:vpoke 6925,112 + (yc * 8)
+	if a$=chr$(&h1e) and yb>0 then yb=yb - 1:vpoke 6924,15 + (yb * 8)
+	if a$=chr$(&h1f) and yb<ya then yb=yb + 1:vpoke 6924,15 + (yb * 8)
+	if a$="E" then yd=2:gosub {l_3720}
+	if a$="D" then yd=1:gosub {l_3720}
+	if a$="R" then yd=3:gosub {l_3720}
+	if a$="F" then yd=4:gosub {l_3720}
+	if a$="T" then yd=5:gosub {l_3720}
+	if a$="G" then yd=6:gosub {l_3720}
+	if a$="C" then _
+	for f=0 to xz - 1
+	:vpoke &h0060 + f,vpeek(&h0040 + f)
+	
+	:next _
+	
+	if a$="V" then _
+	for f=0 to xz - 1
+	:vpoke &h0040 + f,vpeek(&h0060 + f)
+	
+	:next 
+	:poke zp + 0,xy:poke zp + 1,xx:a=usr 3(0)
+	if a$=" " then gosub {l_3880}
+	if a$="S" then gosub {l_3940}
+	if a$="L" then yd=0:gosub {l_3720}
+	if a$="M" then ye=abs(ye - 1):yd= - 1:goto {l_3370}
+	if a$="1" then zr=zr - 1:gosub {l_3840}
+	if a$="2" then zr=zr + 1:gosub {l_3840}
+	if a$="3" then zq=zq - 1:gosub {l_3840}
+	if a$="4" then zq=zq + 1:gosub {l_3840}
+	if a$=chr$(&h0d) then vpoke 6924,200:goto {l_1400}
+	goto {l_3490}
+
+{l_3720}
+	yf=yr + (yo - 1) ' find formula to cap at gameLength to avoid next if
+	if yf>yv - 1 then yf=yv - 1
+	if yo=8 then ya=7:xz=8:xx=8:xy=1:else ya=15:xz=32:xx=16:xy=2
+	if yd=1 then poke zp + 0,xz:a=usr 0(0)
+	if yd=2 then poke zp + 0,xz:poke zp + 1,&h00:poke zp + 2,&h40:poke zp + 3,&h00:a=usr 1(0)
+	if yd=3 and not zo then poke zp + 0,xz:a=usr 5(0)
+	if yd=4 and not zo then poke zp + 0,xz:a=usr 4(0)
+	if yd=5 and not zo then poke zp + 0,xz:a=usr 6(1)
+	if yd=6 and not zo then poke zp + 0,xz:a=usr 6(0)
+	if yd=0 then _
+	for i=yr to yf
+	:get #1,i + 1
+	:vpoke 1024 - yu + i,vpeek(1024 - yu + i) xor 255
+	:a$=za$
+	:vpoke &h0040 + i - yr,asc(a$)
+	:vpoke 1024 - yu + i,asc(a$)
+	
+	:next _
+	
+	poke zp + 0,xy:poke zp + 1,xx:a=usr 3(0)
+	return
+
+{l_3840}
+	zr=fn zl(zr)
+	zq=fn zl(zq)
+	vpoke 8193,zr * 16 + zq
+	return
+
+{l_3880}
+	xw=vpeek((yc + 14) + (yb + 2) * 32 + 6144)
+	xw=(228 + 16) - xw
+	vpoke (yc + 14) + (yb + 2) * 32 + 6144,xw
+	xv=yb:if yc>7 then xv=yb + 16
+	vpoke &h0040 + xv,2 ^ (7 - (yc mod 8)) xor vpeek(&h0040 + xv)
+	return
+
+{l_3940}
+	yf=yr + (yo - 1) ' find formula to cap at gameLength to avoid next if
+	if yf>yv - 1 then yf=yv - 1
+	for i=yr to yf
+	xu=1024 - yu + i
+	xt=vpeek(&h0040 + i - yr)
+	vpoke xu,vpeek(xu) xor 255
+	a$=chr$(xt)
+	lset za$=a$:put #1,i + 1
+	vpoke xu,xt
+	next 
+	return
+
+{l_4050}
+	cls
+	locate 00,0:? "  CHANGE GRAPH KIT WW " + left$(zg$,8)
+	locate 01,2:? "XWWWWWWWWWWWWWWWWWWWY"
+	locate 01,3:? "V    ¨ ² ¼ Æ Ð ÚV"
+	locate 01,4:? "V                   V"
+	locate 01,5:? "V    © ³ ½ Ç Ñ ÛV"
+	locate 01,6:? "V                   V"
+	locate 01,7:? "V     ª ´ ¾ È Ò ÜV"
+	locate 01,8:? "V                   V"
+	locate 01,9:? "V   ¡ « µ ¿ É Ó ÝV"
+	locate 1,10:? "V                   V"
+	locate 1,11:? "V   ¢ ¬ ¶ À Ê Ô ÞV"
+	locate 1,12:? "V                   V"
+	locate 1,13:? "V   £ ­ · Á Ë Õ ßV"
+	locate 1,14:? "V                   V"
+	locate 1,15:? "V   ¤ ® ¸ Â Ì Ö àV"
+	locate 1,16:? "V                   V"
+	locate 1,17:? "V   ¥ ¯ ¹ Ã Í × áV"
+	locate 1,18:? "V                   V"
+	locate 1,19:? "V   ¦ ° º Ä Î Ø âV"
+	locate 1,20:? "V                   V"
+	locate 1,21:? "V   § ± » Å Ï Ù ãV"
+	locate 1,22:? "ZWWWWWWWWWWWWWWWWWWW["
+	locate 23,03:? "VOV Ovrw"
+	locate 23,21:? "VEV Back"
+	vpoke 6912,200:vpoke 6916,200
+	vpoke 6920,200:vpoke 6928,200
+	if zj then gosub {l_4670}
+
+{l_4330}
+	a$=inkey$
+	if a$="O" then gosub {l_4490}
+	if a$=chr$(&h1c) and xs<9 and zj then xs=xs + 1:gosub {l_4420}
+	if a$=chr$(&h1d) and xs>0 and zj then xs=xs - 1:gosub {l_4420}
+	if a$=chr$(&h1e) and xr>0 and zj then xr=xr - 1:gosub {l_4420}
+	if a$=chr$(&h1f) and xr<9 and zj then xr=xr + 1:gosub {l_4420}
+	if a$=chr$(&h0d) and zj then yu=(xr * xq) + (xs * (xq * 10)):zi= - 1:yr=yu:yq=16:yp=23:if yu + 799>yv then yu=yv - 799:yq=16:yp=23:yr=yu:goto {l_1400} else goto {l_1400}
+	if a$="E" then goto {l_1400}
+	goto {l_4330}
+
+{l_4420}
+	vpoke 6912,(xr + 1) * 16 + 6:vpoke 6913,(xs + 1) * 16
+	vpoke 6916,(xr + 1) * 16 + 14:vpoke 6917,(xs + 1) * 16
+	xp=(xr * xq) + (xs * (xq * 10))
+	if xp + 799>yv then xp=yv - 799
+	locate 27,13:? string$(4 - len(hex$(xp)),"0") + hex$(xp)
+	locate 27,15:? string$(4 - len(hex$(xp + 799)),"0") + hex$(xp + 799)
+	return
+
+{l_4490}
+	xo=0
+	zj= - 1
+	xq=(yv / 100)
+	xn=(9 * xq) + (9 * (xq * 10)) + 8
+	locate 2,02:? "WWWWWWWSCANWWWWWWWW"
+	locate 2,22:? "WWWWWWVéVStopWWWWWW"
+	for f=1 to xn step xq
+	for i=f to f + 7
+	vpoke 1024 + xo,vpeek(1024 + xo) xor 255
+	get #1,i + 1
+	a$=za$
+	vpoke 1024 + xo,asc(a$)
+	xo=xo + 1
+	if inkey$=" " then f=xn + 1:i=f + 8
+	next 
+	next 
+	gosub {l_4670}
+	return
+
+{l_4670}
+	vpoke 6912,(xr + 1) * 16 + 6:vpoke 6913,(xs + 1) * 16
+	vpoke 6916,(xr + 1) * 16 + 14:vpoke 6917,(xs + 1) * 16
+	locate 23,05:? "VêV Move"
+	locate 23,07:? "VèV Go"
+	locate 23,11:? "Region"
+	xp=(xr * xq) + (xs * (xq * 10))
+	if xp + 799>yv then xp=yv - 799
+	locate 23,13:? "St# " + string$(4 - len(hex$(xp)),"0") + hex$(xp)
+	locate 23,15:? "Ed# " + string$(4 - len(hex$(xp + 799)),"0") + hex$(xp + 799)
+	locate 02,2:? "WWWWWWWWWWWWWWWWWWW"
+	locate 2,22:? "WWWWWWWWWWWWWWWWWWW"
+	return
+
+{l_4790}
+	x=5:y=10:w=21:h=2:gosub {l_4870}
+	poke zp + 0,yj:poke zp + 1,yi:poke zp + 2,yh:poke zp + 3,yg:a=usr 2(0)
+	locate 5,10:? "XWWWWWWWWWWWWWWWWWWWY"
+	locate 5,11:? "VAre you sure? (Y/N)V"
+	locate 5,12:? "ZWWWWWWWWWWWWWWWWWWW["
+	a$=inkey$:if a$<>"Y" and a$<>"N" then {@}
+	if a$="N" then poke zp + 0,yj:poke zp + 1,yi:poke zp + 2,yh:poke zp + 3,yg:a=usr 2(1):return {l_1970}
+	return
+
+{l_4870}
+	s=&h1800
+	yj=fn zn(x,y,s):yi=fn zm(x,y,s)
+	yh=w + 1:yg=h + 1
+	if zo then s=0:yh=fn zn(w,h,s):yg=fn zm(w,h,s)
+	return
+	' Error Handling Routines
+
+{l_4930}
+	if err=53 and zy=2 then goto {l_5160}
+	if err=56 and zy=2 then goto {l_5160}
+	if err=55 and zy=4 then zy=0:zx=0:zw$="CONFIG FILE CORRUPTED":resume {l_2490}
+	if err=53 and zy=4 then zy=0:zx=0:zw$="CONFIG FILE NOT FOUND":resume {l_2490}
+	if err=53 and zy=3 then zy=0:resume {l_360}
+	if (err=53 and zy=1) or err=70 then goto {l_5100}
+	xm=err:if xm>25 then xm=xm - 24
+	locate 0,20:print chr$(&h0d)
+	for f=zz(xm) + 1 to zz(xm + 1) - 1
+	:print chr$(peek(&h3d75 + f));
+	next 
+	print " (";right$(str$(err),len(str$(err)) - 1);") at";erl;chr$(&h07)
+
+{l_5040}
+	close
+	stop off
+	on error goto {l_0}
+	locate 0,20:print chr$(&h0d)
+	print "Break";chr$(&h07)
+	end
+
+{l_5100}
+	print:print "No files found"
+	print:print "Press space to restart"
+	a$=inkey$:if a$<>" " then {@}
+	zy=0
+	cls
+	resume {l_580}
+
+{l_5160}
+	print:print
+	if err=53 then print zg$;" not found"
+	if err=56 then print "Invalid name"
+	print:print "Press space to restart"
+	a$=inkey$:if a$<>" " then {@}
+	zy=0
+	resume {l_580}
+	' Error Messages in ROM
+
+{l_5240}
+	data 0,13,26,43,52,66,75,89,110,132,147
+	data 164,178,192,210,223,239,253,271,287
+	data 304,311,328,344,359,371,383,396,410
+	data 429,444,459,475,501,520,531
+
+{l_5280}
+	data 0,17,30,51,63,85,94,108,130,153,173
+	data 190,205,219,239,255,282,297,321,338
+	data 351,361,382,400,416,437,452,467,483
+	data 498,516,531,545,570,590,604
+	' ML Routines at 0xd000. ASM Source on GitHub
+
+{l_5330}
+	data 00,00,00,00,00,00,00,00,c3,14,da,c3,27,da,c3,35
+	data da,c3,5a,da,3a,00,da,47,21,40,00,cd,4a,00,ee,ff
+	data cd,4d,00,23,10,f5,c9,3a,f8,f7,ed,4b,00,da,2a,02
+	data da,cd,56,00,c9,3a,f8,f7,fe,00,ca,4c,da,ed,4b,02
+	data da,ed,5b,00,da,21,93,da,cd,5c,00,c9,ed,4b,02,da
+	data 11,93,da,2a,00,da,cd,59,00,c9,11,40,00,21,4e,18
+	data 3a,00,da,47,c5,3a,01,da,47,c5,eb,cd,4a,00,eb,06
+	data 08,17,f5,38,1a,3e,10,cd,4d,00,f1,23,10,f3,13,d5
+	data 11,18,00,19,d1,c1,10,e1,21,56,18,c1,10,d6,c9,3e
+	data e4,18,e4
+	' Character Shapes
+
+{l_5440}
+	data 255,128,128,128,128,128,128,255
+	data 255,0,0,0,0,0,0,255
+	data 255,1,1,1,1,1,1,255
+	data 255,129,129,129,129,129,129,255
+	data 255,255,255,255,255,255,255,255
+	data 0,126,126,126,126,126,126,0
+	data 4,4,36,100,252,96,32,0
+	data 0,0,219,154,82,211,0,0
+	data 231,195,165,24,24,165,195,231
+	' Sprite Shapes
+	data 255,129,0,0,0,0,0,0
+	data 129,255,0,0,0,0,0,0
+	data 0,128,128,128,128,128,128,0
+	data 255,129,129,129,129,129,129,255

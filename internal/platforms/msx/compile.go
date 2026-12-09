@@ -143,3 +143,39 @@ func CompileFile(dmxPath string, settings *core.CompileSettings, parser *Parser,
 	}
 	return amxPath, bmxPath, nil
 }
+
+// DignifyFile reads a numbered Classic MSX listing (amxPath) and
+// writes its Dignified equivalent next to it, under the same base
+// name with a ".dmx" extension - the reverse direction of CompileFile
+// (badig/msx/msxbader.py's own CLI, ported as Dignify above).
+//
+// Overwrites an existing destination silently, same as every other
+// write in this package (CompileFile included) - the Python CLI
+// instead appends "_dig" to the name when source and destination
+// would collide, not relevant here since amxPath's own extension
+// always differs from ".dmx".
+//
+// Writes CRLF line endings - same reasoning as this file's own
+// CompileFile amxPath writer above: msxbader.py's own save_file opens
+// its destination in plain text mode with NO newline override (unlike
+// the ZX81 DignifieR's own save_file, which explicitly overrides to
+// newline='\n' - confirmed by reading both; two different writers in
+// the Python originals, each kept as it is), so on Windows every "\n"
+// Dignify produces is translated to "\r\n".
+func DignifyFile(amxPath string) (dmxPath string, err error) {
+	source, err := os.ReadFile(amxPath)
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", amxPath, err)
+	}
+	result, err := Dignify(string(source))
+	if err != nil {
+		return "", fmt.Errorf("dignify %s: %w", amxPath, err)
+	}
+	base := strings.TrimSuffix(amxPath, filepath.Ext(amxPath))
+	dmxPath = base + ".dmx"
+	content := strings.ReplaceAll(result, "\n", "\r\n")
+	if err := os.WriteFile(dmxPath, []byte(content), 0o644); err != nil {
+		return "", fmt.Errorf("write %s: %w", dmxPath, err)
+	}
+	return dmxPath, nil
+}

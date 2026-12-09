@@ -273,6 +273,9 @@ func runCompile(path string, overrides compileOverrides) int {
 	if strings.EqualFold(filepath.Ext(path), ".azx") {
 		return runDignifyZx81(path)
 	}
+	if strings.EqualFold(filepath.Ext(path), ".amx") {
+		return runDignifyMsx(path)
+	}
 	store, err := config.OpenDefault()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
@@ -331,6 +334,22 @@ func runDignifyZx81(path string) int {
 		return 1
 	}
 	fmt.Fprintf(os.Stdout, "Convertido: %s\n  -> %s\n", path, dzxPath)
+	return 0
+}
+
+// runDignifyMsx implements `goBaDig <arquivo.amx>`: the reverse
+// direction of runCompile for MSX - a numbered Classic listing going
+// BACK to Dignified source, via msx.DignifyFile (ver internal/
+// platforms/msx/dignify.go). Same reasoning as runDignifyZxSpectrum/
+// runDignifyZx81 above: no persisted settings apply here, so no
+// store/project lookup at all.
+func runDignifyMsx(path string) int {
+	dmxPath, err := msx.DignifyFile(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(os.Stdout, "Convertido: %s\n  -> %s\n", path, dmxPath)
 	return 0
 }
 

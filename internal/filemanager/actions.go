@@ -71,15 +71,15 @@ func (fm *FileManager) compileBatch(paths []string) {
 // compileOneFile dispatches by extension: the three Dignified
 // dialects go through dialect.CompileByExtension, ".asm" goes through
 // ASMSX instead (Fase 4 of the autocomplete+man/help+ASMSX plan, ver
-// OUTLINE.md), and ".azs"/".azx" go through zxspectrum.DignifyFile/
-// zx81.DignifyFile - the REVERSE direction, Classic back to Dignified
-// (ver internal/platforms/zxspectrum|zx81/dignify.go). None of ASMSX
-// or the two DignifieRs are part of dialect.CompileByExtension's own
-// switch: ASMSX is an MSX-specific tool, not a Dignified dialect, and
-// neither DignifieR needs any persisted settings at all. Returns a
-// short success message (no leading space/framing - callers add
-// their own) shared by both the single-file F2 path and compileBatch
-// above.
+// OUTLINE.md), and ".azs"/".azx"/".amx" go through
+// zxspectrum.DignifyFile/zx81.DignifyFile/msx.DignifyFile - the
+// REVERSE direction, Classic back to Dignified (ver internal/
+// platforms/zxspectrum|zx81|msx/dignify.go). None of ASMSX or the 3
+// DignifieRs are part of dialect.CompileByExtension's own switch:
+// ASMSX is an MSX-specific tool, not a Dignified dialect, and no
+// DignifieR needs any persisted settings at all. Returns a short
+// success message (no leading space/framing - callers add their own)
+// shared by both the single-file F2 path and compileBatch above.
 func (fm *FileManager) compileOneFile(path string) (string, error) {
 	if strings.EqualFold(filepath.Ext(path), ".asm") {
 		asmsxExe, err := msx.ResolveAsmsxPath(fm.store)
@@ -105,6 +105,13 @@ func (fm *FileManager) compileOneFile(path string) (string, error) {
 			return "", err
 		}
 		return fmt.Sprintf("convertido: %s", filepath.Base(dzxPath)), nil
+	}
+	if strings.EqualFold(filepath.Ext(path), ".amx") {
+		dmxPath, err := msx.DignifyFile(path)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("convertido: %s", filepath.Base(dmxPath)), nil
 	}
 	project, err := fm.store.ProjectForPath(path)
 	if err != nil {

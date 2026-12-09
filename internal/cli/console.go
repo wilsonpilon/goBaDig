@@ -533,6 +533,10 @@ func (s *consoleState) executeCompile(path string) {
 		s.executeDignifyZx81(path)
 		return
 	}
+	if strings.EqualFold(filepath.Ext(path), ".amx") {
+		s.executeDignifyMsx(path)
+		return
+	}
 	if err := s.openStore(); err != nil {
 		fmt.Fprintf(s.out, "erro ao abrir configurações: %v\n", err)
 		return
@@ -579,6 +583,19 @@ func (s *consoleState) executeDignifyZx81(path string) {
 		return
 	}
 	fmt.Fprintf(s.out, "Convertido: %s\n  -> %s\n", path, dzxPath)
+}
+
+// executeDignifyMsx implements the console's own "compile
+// <arquivo.amx>" - the interactive-mode counterpart to "goBaDig
+// <arquivo.amx>" at the non-interactive command line (ver cli.go's
+// own runDignifyMsx), both wrapping msx.DignifyFile.
+func (s *consoleState) executeDignifyMsx(path string) {
+	dmxPath, err := msx.DignifyFile(path)
+	if err != nil {
+		fmt.Fprintf(s.out, "erro: %v\n", err)
+		return
+	}
+	fmt.Fprintf(s.out, "Convertido: %s\n  -> %s\n", path, dmxPath)
 }
 
 // executeCompileAsm resolves the asMSX executable (internal/options'
