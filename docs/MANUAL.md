@@ -459,21 +459,24 @@ mostrando o conteúdo proposto (e o atual, se já existir) com botões
 `Aprovar`/`Rejeitar` - nada é gravado no disco sem essa confirmação.
 
 `Alt+P` (de qualquer lugar dentro do painel) abre a escolha do
-provedor de IA (**Venice AI** ou **Claude**, desde a `v1.69.0`) e, em
-seguida, sua configuração: chave de API e modelo. Para a Venice, um
-botão `Buscar Modelos` consulta o provedor e deixa escolher de uma
-lista em vez de digitar o ID do modelo de memória; para o Claude, o
-campo de modelo já vem preenchido com um padrão sugerido
-(`claude-opus-5-5`), sem busca via API (lista de modelos curta e
-conhecida, não compensa a tela de busca). `Alt+R` troca a raiz a
-partir da qual o agente pode listar/ler/escrever (por padrão, o
-diretório de onde o goBaDig foi iniciado) - trocar a raiz reinicia a
-conversa. `Esc`/`F10` fecha o painel e volta pro desktop.
+provedor de IA (**Venice AI**, **Claude** ou **Gemini**, desde a
+`v1.70.0`) e, em seguida, sua configuração: chave de API e modelo.
+Para a Venice, um botão `Buscar Modelos` consulta o provedor e deixa
+escolher de uma lista em vez de digitar o ID do modelo de memória;
+para o Claude e o Gemini, o campo de modelo já vem preenchido com um
+padrão sugerido (`claude-opus-5-5`/`gemini-4-carbon`), sem busca via
+API (lista de modelos curta e conhecida em ambos, não compensa a tela
+de busca). `Alt+R` troca a raiz a partir da qual o agente pode
+listar/ler/escrever (por padrão, o diretório de onde o goBaDig foi
+iniciado) - trocar a raiz reinicia a conversa. `Esc`/`F10` fecha o
+painel e volta pro desktop.
 
-Provedores suportados hoje: **Venice AI** e **Claude**. A arquitetura
-interna é agnóstica de provedor (Gemini está planejado para o próximo
-release, ChatGPT depois disso). Conversa e histórico não são
-persistidos entre sessões - fecham junto com o painel.
+Provedores suportados hoje: **Venice AI**, **Claude** e **Gemini** -
+os 3 planejados desde a `v1.68.0`. ChatGPT fica fora de escopo por
+ora (seria trivial de adicionar depois, mesmo formato OpenAI-
+compatível da Venice); Copilot não tem API pública viável pra um
+cliente terceiro. Conversa e histórico não são persistidos entre
+sessões - fecham junto com o painel.
 
 O menu `Setup` da GUI também tem os mesmos 4 itens de configuração da
 TUI (desde a `v1.24.0`): **Basic Dignified**, **MSX**, **ZX81** e

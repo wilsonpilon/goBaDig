@@ -35,6 +35,57 @@ exata do pacote.
 
 ---
 
+## [1.70.0] — 2026-12-09 — bloco **NEW**, feature **ai-agent-gemini** (build 0)
+
+Terceiro e último provedor planejado do agente de IA da TUI
+(`internal/agent`, ver `v1.68.0`/`v1.69.0`): **Gemini**, sobre o SDK
+Go oficial do Google (`google.golang.org/genai`). Mesmo contrato
+`agent.Provider` das duas releases anteriores, nenhuma mudança em
+`internal/agent`.
+
+- `internal/agent/providers/gemini`: `Provider` sobre
+  `client.Models.GenerateContent` (não existe um "Tool Runner"
+  automático nesse SDK como no da Anthropic, então o loop manual que
+  `agent.Agent` já dirige é a única forma disponível de qualquer
+  jeito). Conversão de formato: mensagens genéricas do `agent` viram
+  `genai.Content`/`genai.Part`; a tradução que exigiu mais atenção é
+  que `agent.Message` do tipo `RoleTool` só carrega um `ToolCallID`,
+  não o nome da ferramenta, mas o `FunctionResponse` do Gemini exige
+  `Name` (o `ID` é opcional e nem sempre volta preenchido do modelo,
+  ao contrário do `tool_use_id` do Claude ou do `tool_call_id` da
+  Venice) - resolvido construindo um mapa `ID → Name` a partir das
+  chamadas de ferramenta das mensagens `RoleAssistant` anteriores,
+  antes de traduzir as mensagens `RoleTool`.
+- Esquema de ferramenta: `FunctionDeclaration.ParametersJsonSchema`
+  aceita o JSON Schema genérico de `agent.Tool.Parameters` direto, sem
+  precisar separar `properties`/`required` manualmente como o
+  provedor do Claude precisa fazer para o `input_schema`.
+- Modelo padrão sugerido: `gemini-4-carbon` (descrito pela própria
+  documentação do Google como o modelo de raciocínio mais forte,
+  voltado a "complex software engineering" - encaixa melhor no uso
+  deste agente do que os níveis mais rápidos/baratos Hydrogen ou
+  Flash). Sem busca de modelos via API (mesma decisão do Claude) - a
+  lista de modelos do Gemini também é curta e conhecida.
+- `internal/tui/agentpanel.go`: terceira entrada em
+  `supportedProviders` e no `switch` de `buildAgent` - a lista de
+  escolha de provedor em `Alt+P` (desde a `v1.69.0`) já era genérica,
+  só precisou do registro novo.
+- Testes novos em `internal/agent/providers/gemini` contra
+  `httptest.Server` (sem rede real, sem chave de API) confirmando: o
+  cabeçalho `x-goog-api-key`, o corpo da requisição
+  (`contents`/`tools` com `functionDeclarations`/
+  `parametersJsonSchema`), o parse de `functionCall` da resposta (com
+  e sem `id` do modelo - sintetiza um quando falta), a construção do
+  `functionResponse` a partir do `ID → Name` das chamadas anteriores,
+  e o tratamento de erro HTTP sem panic.
+
+Com esta release, os 3 provedores planejados desde a `v1.68.0` (Venice
+AI, Claude, Gemini) estão todos conectados - ChatGPT/Copilot continuam
+fora de escopo pelos mesmos motivos já registrados nas releases
+anteriores.
+
+---
+
 ## [1.69.0] — 2026-12-09 — bloco **NEW**, feature **ai-agent-claude** (build 0)
 
 Segundo provedor do agente de IA da TUI (`internal/agent`, ver
