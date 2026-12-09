@@ -19,6 +19,7 @@ import (
 	"github.com/wilsonpilon/goBaDig/internal/man"
 	"github.com/wilsonpilon/goBaDig/internal/options"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
+	"github.com/wilsonpilon/goBaDig/internal/platforms/zxspectrum"
 	"github.com/wilsonpilon/goBaDig/internal/theme"
 )
 
@@ -523,6 +524,10 @@ func (s *consoleState) executeCompile(path string) {
 		s.executeCompileAsm(path)
 		return
 	}
+	if strings.EqualFold(filepath.Ext(path), ".azs") {
+		s.executeDignifyZxSpectrum(path)
+		return
+	}
 	if err := s.openStore(); err != nil {
 		fmt.Fprintf(s.out, "erro ao abrir configurações: %v\n", err)
 		return
@@ -543,6 +548,19 @@ func (s *consoleState) executeCompile(path string) {
 		return
 	}
 	fmt.Fprintf(s.out, "Convertido: %s\n  -> %s\n  -> %s\n", path, classicPath, binaryPath)
+}
+
+// executeDignifyZxSpectrum implements the console's own "compile
+// <arquivo.azs>" - the interactive-mode counterpart to "goBaDig
+// <arquivo.azs>" at the non-interactive command line (ver cli.go's
+// own runDignifyZxSpectrum), both wrapping zxspectrum.DignifyFile.
+func (s *consoleState) executeDignifyZxSpectrum(path string) {
+	dzsPath, err := zxspectrum.DignifyFile(path)
+	if err != nil {
+		fmt.Fprintf(s.out, "erro: %v\n", err)
+		return
+	}
+	fmt.Fprintf(s.out, "Convertido: %s\n  -> %s\n", path, dzsPath)
 }
 
 // executeCompileAsm resolves the asMSX executable (internal/options'

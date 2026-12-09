@@ -116,6 +116,44 @@ func CompileFile(dzsPath string, settings *core.CompileSettings, reports *core.R
 	return azsPath, tapPath, nil
 }
 
+// DignifyFile reads a numbered Classic ZX Spectrum listing (azsPath)
+// and writes its Dignified equivalent next to it, under the same base
+// name with a ".dzs" extension - the reverse direction of CompileFile
+// (badig/zxspectrum/dignifier.py's own CLI, ported as Dignify above).
+//
+// Always lowercase/48K (dignifier.py's own factory defaults) - no
+// caller exposes -tl/--sp_model yet; see OUTLINE.md, Bloco 4, for the
+// scope note.
+//
+// Two deliberate divergences from the Python CLI, both documented in
+// docs/releases/v1.65.0.md: this overwrites an existing destination
+// silently, same as every other write in this package (CompileFile
+// included) - the Python refuses unless --force; and this reads/
+// writes raw bytes with no encoding/newline translation at all - same
+// as CompileFile's own tapPath, but UNLIKE CompileFile's own azsPath
+// (which deliberately writes "\r\n", mirroring the forward path's own
+// text-mode write). That asymmetry mirrors the Python original
+// exactly: dignifier.py's own write_output (tokenizer_interface.py:38)
+// opens its temp file in binary mode, with no newline translation,
+// while the FORWARD path's own IO.save_file opens in text mode - two
+// different writers in the original, each kept as it is.
+func DignifyFile(azsPath string) (dzsPath string, err error) {
+	source, err := os.ReadFile(azsPath)
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", azsPath, err)
+	}
+	result, err := Dignify(string(source), true, "48")
+	if err != nil {
+		return "", fmt.Errorf("dignify %s: %w", azsPath, err)
+	}
+	base := strings.TrimSuffix(azsPath, filepath.Ext(azsPath))
+	dzsPath = base + ".dzs"
+	if err := os.WriteFile(dzsPath, []byte(result), 0o644); err != nil {
+		return "", fmt.Errorf("write %s: %w", dzsPath, err)
+	}
+	return dzsPath, nil
+}
+
 // tapeName derives a .tap header name from a source file's own base
 // name (no directory, no extension) - mirrors the original's own
 // TK_NAME default ("nome do arquivo truncado em 10 chars", per the

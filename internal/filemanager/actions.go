@@ -9,6 +9,7 @@ import (
 
 	"github.com/wilsonpilon/goBaDig/internal/dialect"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
+	"github.com/wilsonpilon/goBaDig/internal/platforms/zxspectrum"
 )
 
 // compileSelected implements F2: compiles every entry tagged with
@@ -67,13 +68,16 @@ func (fm *FileManager) compileBatch(paths []string) {
 }
 
 // compileOneFile dispatches by extension: the three Dignified
-// dialects go through dialect.CompileByExtension, and ".asm" goes
-// through ASMSX instead (Fase 4 of the autocomplete+man/help+ASMSX
-// plan, ver OUTLINE.md) - not part of dialect.CompileByExtension's
-// own switch, since ASMSX is an MSX-specific tool, not a Dignified
-// dialect. Returns a short success message (no leading space/framing -
-// callers add their own) shared by both the single-file F2 path and
-// compileBatch above.
+// dialects go through dialect.CompileByExtension, ".asm" goes through
+// ASMSX instead (Fase 4 of the autocomplete+man/help+ASMSX plan, ver
+// OUTLINE.md), and ".azs" goes through zxspectrum.DignifyFile - the
+// REVERSE direction, Classic back to Dignified (ver internal/
+// platforms/zxspectrum/dignify.go). Neither ASMSX nor the DignifieR
+// is part of dialect.CompileByExtension's own switch: ASMSX is an
+// MSX-specific tool, not a Dignified dialect, and the DignifieR needs
+// no persisted settings at all. Returns a short success message (no
+// leading space/framing - callers add their own) shared by both the
+// single-file F2 path and compileBatch above.
 func (fm *FileManager) compileOneFile(path string) (string, error) {
 	if strings.EqualFold(filepath.Ext(path), ".asm") {
 		asmsxExe, err := msx.ResolveAsmsxPath(fm.store)
@@ -85,6 +89,13 @@ func (fm *FileManager) compileOneFile(path string) (string, error) {
 			return "", err
 		}
 		return fmt.Sprintf("compilado: %s", filepath.Base(binPath)), nil
+	}
+	if strings.EqualFold(filepath.Ext(path), ".azs") {
+		dzsPath, err := zxspectrum.DignifyFile(path)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("convertido: %s", filepath.Base(dzsPath)), nil
 	}
 	project, err := fm.store.ProjectForPath(path)
 	if err != nil {
