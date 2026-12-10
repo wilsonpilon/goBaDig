@@ -499,6 +499,45 @@ isso for possível (a unidade/caminho original realmente não existe
 mais), é pedida uma nova raiz de projetos, e **todo** projeto da lista
 que estiver com a pasta ausente é recriado ali de uma vez.
 
+### O editor da GUI (desde a `v1.73.0`)
+
+Abrir um arquivo no gerenciador da GUI - **Abrir**/duplo clique num
+arquivo, **Novo arquivo** ou o arquivo inicial de **Novo Projeto** -
+troca o conteudo da janela para o **WibEdit da GUI**: mesmo editor da
+TUI (mesmas teclas, mesmo modelo de documento), numa versao propria
+pra Fyne (`internal/editor/gui_*.go`). `Salvar` grava o arquivo;
+`Compilar` salva e compila (mesmo pipeline do resto do programa);
+`Voltar` fecha o editor e volta pro gerenciador de arquivos (pede
+confirmacao se ha alteracoes nao salvas).
+
+Teclas de edicao basica sao as mesmas da TUI: setas, `Home`/`End`,
+`PgUp`/`PgDn`, `Ctrl`+setas (pula palavra/paragrafo), `Backspace`/
+`Delete`, `Ctrl-W`/`Alt-W` (apaga palavra), `Ctrl-L`/`Alt-L` (apaga ate
+o inicio/fim da linha), `Alt-K` (apaga linha), `Ctrl-U` (desfaz a
+ultima exclusao), `Ctrl-A`/`Alt-A` (inverte maiusculas/minusculas),
+`Tab`/`Shift+Tab` (indenta/remove indentacao), `Insert` (alterna
+insercao/sobrescrita). Destaque de sintaxe por dialeto (palavras-
+chave, funcoes, comentarios, strings, numeros, labels) e o mesmo da
+TUI. Diferente da TUI, a quebra de linha automatica fica sempre ligada
+(uma janela da GUI e normalmente bem mais larga que as 79/80 colunas
+de um terminal).
+
+Desde a `v1.73.0` (Fase 2 de um plano de 5), busca/substituir e
+operacoes de bloco tambem funcionam, pelas mesmas teclas da TUI:
+`Ctrl-F` busca texto (com opcao de maiusculas/minusculas e direcao),
+`Ctrl-R` busca e **substitui todas** as ocorrencias de uma vez (sem o
+dialogo de confirmar cada uma que a TUI tem), `Alt-C`/`Ctrl-C`
+continuam a busca pra frente/tras, `Ctrl-]` salta pro parenteses/
+colchete/chave correspondente. Operacoes de bloco (marcar, copiar,
+mover, apagar, indentar, exportar pra arquivo) nao tem tecla propria
+nem na TUI (so o menu `F3`); o botao **Bloco** no editor da GUI abre a
+mesma lista de comandos. O bloco marcado e a ocorrencia encontrada
+numa busca ganham uma cor de destaque no texto.
+
+Fora de escopo por enquanto: autocomplete, impressao/PDF, o
+visualizador de manual embutido e a segunda janela (split) - fases 3 a
+5 do mesmo plano, ainda nao portadas pra GUI (ja existem na TUI).
+
 ### O agente de IA (menu `Agent`, TUI, desde a `v1.68.0`)
 
 Na TUI, entre os menus `Editor` e `Setup`, o menu **`Agent > Open`**
@@ -1000,10 +1039,12 @@ Suporte planejado, por ordem de prioridade (ver `OUTLINE.md`, Bloco 8):
 3. **Editor próprio** (baseado no Norton Editor 2.0) — **integrado a
    partir da `v1.2.0`**: o editor **WibEdit**, portado do projeto
    `wibworks` do mesmo autor, está embutido na TUI (`Editor > Open`,
-   ver seção 5). A versão GUI do mesmo editor (também disponível em
-   `wibworks`) ainda não foi portada. `msxide`/`paleobasic` (outras
-   implementações do NE do usuário) continuam só como referência, não
-   foram as escolhidas para esta integração. Ver `docs/RESOURCES.md`.
+   ver seção 5). Desde a `v1.73.0`, a GUI também tem sua própria versão
+   do WibEdit, com paridade de função/tecla com a da TUI (Fases 1 e 2
+   de um plano de 5 - ver seção 5 abaixo). `msxide`/`paleobasic`
+   (outras implementações do NE do usuário) continuam só como
+   referência, não foram as escolhidas para esta integração. Ver
+   `docs/RESOURCES.md`.
 4. **Notepad++ e UltraEdit** — avaliação de viabilidade (provavelmente
    via arquivos de realce de sintaxe/UDL próprios de cada editor),
    prioridade baixa, "se for possível".

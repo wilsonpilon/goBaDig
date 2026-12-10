@@ -35,6 +35,57 @@ exata do pacote.
 
 ---
 
+## [1.73.0] — 2026-12-10 — bloco **NEW**, feature **gui-editor** (build 0)
+
+Editor da GUI com paridade de funcao/tecla com o WibEdit da TUI
+(`internal/editor`, pacote `edit`), pedido explicito do usuario em
+2026-12-09 e retomado em 2026-12-10 - Fases 1 e 2 do plano de 5 fases
+registrado em `OUTLINE.md`.
+
+- **Fase 1 - edicao de janela unica**: `GUIEditorView`
+  (`internal/editor/gui_view.go`), um `widget.TextGrid` focavel que
+  despacha pelas MESMAS tabelas `commands()`/`neKeyCommands` que a TUI
+  ja usa - nenhuma logica de edicao foi reescrita, so a traducao de
+  tecla do Fyne (`gui_keys.go`), que normaliza os dois caminhos de
+  tecla do Fyne (`Focusable.TypedKey` sem Ctrl/Alt,
+  `Shortcutable.TypedShortcut` pra Ctrl/Alt, incluindo os atalhos
+  proprios do Fyne como `ShortcutUndo`/`ShortcutSelectAll`/
+  `ShortcutCopy` remapeados pra `cursor.scroll-down`/`edit.case-left`/
+  `search.reverse`) de volta pra essas mesmas strings de comando.
+  Destaque de sintaxe por dialeto reaproveita `syntax.go` sem
+  alteracao. Wrap sempre ligado (simplificacao deliberada: uma janela
+  da GUI e normalmente bem mais larga que as 79/80 colunas da TUI).
+- **Fase 2 - busca/substituir + bloco**: `gui_search.go`
+  (`search.find`/`Ctrl-F`, `search.replace`/`Ctrl-R` como "substituir
+  tudo" - sem o loop de confirmacao por ocorrencia do WibEdit,
+  `search.forward`/`Alt-C`, `search.reverse`/`Ctrl-C`,
+  `search.line`, `search.bracket`/`Ctrl-]`, `search.block`) e
+  `gui_block.go` (marcar/copiar/mover/apagar/indentar bloco,
+  exportar bloco pra arquivo) - reimplementados direto contra
+  `*document` (os mesmos `markedBlock`/`indentBlock`/`findText`/
+  `matchingBracket` que `search.go`/`block_operations.go`/
+  `brackets.go` ja tinham, so as versoes de `*Editor` acopladas a
+  dialogo do tview ganharam um par novo pra Fyne). A maioria dos
+  comandos de bloco nao tem tecla propria nem na TUI (so o menu F3);
+  um botao **Bloco** no editor da GUI abre a mesma lista. Bloco
+  marcado e ocorrencia de busca ganham destaque de cor no texto.
+- `GUIEditor` (`internal/editor/gui_editor.go`): toolbar (Salvar/
+  Compilar/Bloco/Voltar), linha de status (arquivo/linha/coluna/modo)
+  e abrir/salvar arquivo - a GUI equivalente do `Editor` da TUI, sem
+  importar `internal/gui` (a dependencia so corre o sentido contrario:
+  `internal/gui` e quem liga FileManager+editor).
+- `internal/gui/gui.go`: abrir um arquivo (duplo clique/Abrir/Novo
+  Arquivo no FileManager) troca o conteudo da janela pro editor;
+  Voltar/Compilar no editor chamam de volta no FileManager.
+- Testes novos em `internal/editor` (`gui_view_test.go`,
+  `gui_search_test.go`, `gui_block_test.go`, `gui_editor_test.go`),
+  usando `fyne.io/fyne/v2/test` pela primeira vez neste pacote.
+
+### Fora de escopo (continua)
+
+- Fases 3 (autocomplete + colchete), 4 (impressao/PDF) e 5 (manual/
+  outline/segunda janela) do mesmo plano - ver `OUTLINE.md`.
+
 ## [1.72.1] — 2026-12-10 — bloco **NEW**, feature **gui-batch-projects** (build 1)
 
 Tres correcoes relatadas em testes manuais da `v1.72.0`, todas na
