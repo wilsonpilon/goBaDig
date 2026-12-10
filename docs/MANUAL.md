@@ -528,15 +528,25 @@ operacoes de bloco tambem funcionam, pelas mesmas teclas da TUI:
 `Ctrl-R` busca e **substitui todas** as ocorrencias de uma vez (sem o
 dialogo de confirmar cada uma que a TUI tem), `Alt-C`/`Ctrl-C`
 continuam a busca pra frente/tras, `Ctrl-]` salta pro parenteses/
-colchete/chave correspondente. Operacoes de bloco (marcar, copiar,
-mover, apagar, indentar, exportar pra arquivo) nao tem tecla propria
-nem na TUI (so o menu `F3`); o botao **Bloco** no editor da GUI abre a
-mesma lista de comandos. O bloco marcado e a ocorrencia encontrada
-numa busca ganham uma cor de destaque no texto.
+colchete/chave correspondente. O bloco marcado e a ocorrencia
+encontrada numa busca ganham uma cor de destaque no texto. Desde a
+`v1.73.1`, Bloco e Busca sao menus de verdade na barra de menu da
+janela (em cascata, entre File e Setup, visiveis so com o editor
+aberto) em vez de um botao que abria uma lista num dialogo - os
+comandos de bloco (marcar, copiar, mover, apagar, indentar, exportar
+pra arquivo), que nao tem tecla propria nem na TUI (so o menu `F3`),
+ficam no menu **Bloco**; os de busca, no menu **Busca** (ao lado das
+mesmas teclas acima).
 
-Fora de escopo por enquanto: autocomplete, impressao/PDF, o
-visualizador de manual embutido e a segunda janela (split) - fases 3 a
-5 do mesmo plano, ainda nao portadas pra GUI (ja existem na TUI).
+Tambem desde a `v1.73.1` (Fase 3), digitar duas ou mais letras de uma
+palavra-chave ou funcao do dialeto ativo abre um popup de autocomplete
+- `Tab`/`Enter` confirma a sugestao selecionada, `Up`/`Down` navega
+entre as sugestoes, `Esc` fecha o popup sem mudar o texto - as mesmas
+teclas do autocomplete da TUI.
+
+Fora de escopo por enquanto: impressao/PDF, o visualizador de manual
+embutido e a segunda janela (split) - fases 4 e 5 do mesmo plano,
+ainda nao portadas pra GUI (ja existem na TUI).
 
 ### O agente de IA (menu `Agent`, TUI, desde a `v1.68.0`)
 

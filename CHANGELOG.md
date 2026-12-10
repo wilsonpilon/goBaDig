@@ -35,6 +35,38 @@ exata do pacote.
 
 ---
 
+## [1.73.1] — 2026-12-10 — bloco **NEW**, feature **gui-editor** (build 1)
+
+Continuacao da `v1.73.0`, pedido explicito do usuario: menu em
+cascata de verdade em vez do botao "Bloco", e a Fase 3 do plano
+(`OUTLINE.md`, Bloco 7) - autocomplete.
+
+- **Menu em cascata**: o botao **Bloco**, que abria uma lista num
+  dialogo (`dialog.NewCustom`, um pop-up), foi substituido por dois
+  menus de verdade - **Bloco** e **Busca** - na barra de menu da
+  janela (`fyne.NewMainMenu`), inseridos entre File e Setup so
+  enquanto o editor esta aberto (`internal/gui/gui.go`'s `showEditor`/
+  `showFileManager` agora trocam o menu junto com o conteudo, via a
+  nova `gobadigMenu`). `GUIEditor.BlockMenu`/`SearchMenu`
+  (`internal/editor/gui_editor.go`) constroem esses menus a partir das
+  MESMAS tabelas `neMenus['B']`/`neMenus['S']` que a TUI ja usa pros
+  seus menus F3/F5 - um comando se comporta igual seja por tecla ou
+  por este menu. `search.differences` fica fora do menu de Busca (so
+  faz sentido com a 2a janela, Fase 5, ainda nao implementada).
+- **Autocomplete (Fase 3)**: digitar 2+ letras de uma palavra-chave/
+  funcao do dialeto ativo abre um popup de sugestoes
+  (`internal/editor/gui_autocomplete.go`) - `Tab`/`Enter` confirma,
+  `Up`/`Down` navega, `Esc` fecha, as mesmas teclas do autocomplete da
+  TUI (`autocomplete.go`). Reaproveita o mesmo estado puro
+  (`autocompleteState`) e as mesmas funcoes (`wordPrefixBeforeCursor`,
+  `candidatesFor`) da TUI sem nenhuma mudanca - so o popup em si e novo
+  (um `widget.PopUp`/`widget.List` reaproveitado e reposicionado a
+  cada tecla, em vez do overlay redesenhado a cada quadro que a TUI
+  usa). `search.bracket` (Ctrl-]), ja ligado na Fase 2, cobre a parte
+  de "colchete" do plano - o WibEdit nao tem um destaque de colchete
+  sempre ligado pra portar, so o comando de saltar pro par
+  correspondente que as duas fases ja compartilham.
+
 ## [1.73.0] — 2026-12-10 — bloco **NEW**, feature **gui-editor** (build 0)
 
 Editor da GUI com paridade de funcao/tecla com o WibEdit da TUI
