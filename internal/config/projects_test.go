@@ -114,3 +114,40 @@ func TestListProjectsOrdersMostRecentFirst(t *testing.T) {
 		t.Fatalf("ListProjects() = %+v, want [Second, First]", projects)
 	}
 }
+
+func TestUpdateProjectPathChangesTheSavedPath(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	oldDir := filepath.Join(t.TempDir(), "Old")
+	if err := store.CreateProject("Relocated", oldDir, options.CategoryMSX); err != nil {
+		t.Fatalf("CreateProject: %v", err)
+	}
+	newDir := filepath.Join(t.TempDir(), "New")
+	if err := store.UpdateProjectPath("Relocated", newDir); err != nil {
+		t.Fatalf("UpdateProjectPath: %v", err)
+	}
+
+	projects, err := store.ListProjects()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(projects) != 1 || projects[0].Path != newDir {
+		t.Fatalf("ListProjects() = %+v, want one project with Path=%s", projects, newDir)
+	}
+}
+
+func TestUpdateProjectPathRejectsAnUnknownProject(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	if err := store.UpdateProjectPath("Nope", t.TempDir()); err == nil {
+		t.Fatal("UpdateProjectPath on an unknown project: want error, got nil")
+	}
+}

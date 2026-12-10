@@ -110,6 +110,25 @@ func (s *Store) ListProjects() ([]Project, error) {
 	return projects, nil
 }
 
+// UpdateProjectPath repoints an existing project at a new directory -
+// used when the project's original Path no longer exists on disk (the
+// drive/folder it lived on is gone) and the file manager relocates it
+// under a root directory the user supplies instead. name must already
+// be a saved project; this does not create or move anything on disk
+// itself, only the "projects" row - the caller is expected to
+// os.MkdirAll(newPath) (and recreate a starter file, if appropriate)
+// before or after this call.
+func (s *Store) UpdateProjectPath(name, path string) error {
+	res, err := s.db.Exec(`UPDATE projects SET path = ? WHERE name = ?`, path, name)
+	if err != nil {
+		return fmt.Errorf("update project %q path: %w", name, err)
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return fmt.Errorf("project %q not found", name)
+	}
+	return nil
+}
+
 // ProjectExists reports whether name is a saved project - the clear,
 // Portuguese-errorable check SetProjectOption's own callers (console,
 // TUI) run before writing an override, instead of letting an unknown

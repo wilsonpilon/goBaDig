@@ -380,13 +380,22 @@ type FileManager struct {
 	panels [2]*filePanel
 	active int
 	status *widget.Label
+
+	// onOpenInEditor is called with the path of a FILE (never a
+	// directory) the user opened - via the "Abrir" button or a
+	// double-click - exactly like internal/filemanager's own
+	// onOpenInEditor callback feeds the TUI's embedded WibEdit
+	// instance. The caller (gui.go) is expected to hand it to its own
+	// GUIEditor and switch the window's content to it.
+	onOpenInEditor func(path string)
 }
 
 // NewFileManager builds a ready-to-show file manager, both panels
 // starting at the current working directory, and returns its content
-// ready to place in a window.
-func NewFileManager(w fyne.Window, store *config.Store) *FileManager {
-	fm := &FileManager{window: w, store: store}
+// ready to place in a window. onOpenInEditor may be nil (enterSelected
+// below already guards the call).
+func NewFileManager(w fyne.Window, store *config.Store, onOpenInEditor func(path string)) *FileManager {
+	fm := &FileManager{window: w, store: store, onOpenInEditor: onOpenInEditor}
 	fm.status = widget.NewLabel("")
 
 	start, err := os.Getwd()
@@ -433,6 +442,7 @@ func (fm *FileManager) Content() fyne.CanvasObject {
 			widget.NewButton("Executar", fm.executeSelected),
 			widget.NewButton("Copiar", fm.copySelected),
 			widget.NewButton("Mover", fm.moveSelected),
+			widget.NewButton("Novo arquivo", fm.promptNewFile),
 			widget.NewButton("Nova pasta", fm.promptMkdir),
 			widget.NewButton("Apagar", fm.promptDelete),
 		),
@@ -447,7 +457,13 @@ func (fm *FileManager) Content() fyne.CanvasObject {
 func (fm *FileManager) enterSelected() {
 	p := fm.current()
 	e, ok := p.selected()
-	if !ok || !e.isDir {
+	if !ok {
+		return
+	}
+	if !e.isDir {
+		if fm.onOpenInEditor != nil {
+			fm.onOpenInEditor(filepath.Join(p.dir, e.name))
+		}
 		return
 	}
 	var next string
@@ -519,6 +535,14 @@ func (fm *FileManager) compileOneFile(path string) (string, error) {
 		return "", err
 	}
 	return fmt.Sprintf("compilado: %s + %s", filepath.Base(classicPath), filepath.Base(binaryPath)), nil
+}
+
+// CompileOneFile is compileOneFile exported for GUIEditor's own
+// Compilar button (internal/editor's GUIEditor takes a compile
+// callback rather than importing this package, to keep the
+// dependency one-directional - see gui_editor.go's doc comment).
+func (fm *FileManager) CompileOneFile(path string) (string, error) {
+	return fm.compileOneFile(path)
 }
 
 func (fm *FileManager) toggleMark() {
@@ -668,6 +692,49 @@ func (fm *FileManager) moveSelected() {
 	}, fm.window)
 }
 
+// promptNewFile and createFile are the GUI's equivalent of the TUI's
+// F3 ("Novo Arquivo"): a blank file in the active panel's current
+// directory, named by the user (so the extension picks the dialect -
+// .dmx/.dzx/.dzs for a source file the file manager can later
+// compile/execute, or anything else for a plain text file), opened in
+// the editor immediately via onOpenInEditor - the same reasoning
+// createProject's own starter file uses. Added alongside
+// StarterProgram (internal/dialect) after the user reported there was
+// no way to get a file open in the new GUI editor at all without one
+// of these two commands (2026-12-10).
+func (fm *FileManager) promptNewFile() {
+	entry := widget.NewEntry()
+	dialog.ShowForm("Novo Arquivo", "Criar", "Cancelar",
+		[]*widget.FormItem{widget.NewFormItem("Nome", entry)},
+		func(ok bool) {
+			if !ok {
+				return
+			}
+			fm.createFile(entry.Text)
+		}, fm.window)
+}
+
+func (fm *FileManager) createFile(name string) {
+	if name == "" {
+		fm.setStatus("o arquivo precisa de um nome")
+		return
+	}
+	path := filepath.Join(fm.current().dir, name)
+	if _, err := os.Stat(path); err == nil {
+		fm.setStatus(fmt.Sprintf("%q ja existe", name))
+		return
+	}
+	if err := os.WriteFile(path, []byte{}, 0o644); err != nil {
+		fm.setStatus("erro ao criar arquivo: " + err.Error())
+		return
+	}
+	_ = fm.current().reload()
+	fm.setStatus(fmt.Sprintf("arquivo %q criado", name))
+	if fm.onOpenInEditor != nil {
+		fm.onOpenInEditor(path)
+	}
+}
+
 func (fm *FileManager) promptMkdir() {
 	entry := widget.NewEntry()
 	dialog.ShowForm("Nova pasta", "Criar", "Cancelar",
@@ -728,7 +795,7 @@ func (fm *FileManager) createProject(name, parent, dialectID string) {
 	}
 	starter := filepath.Join(path, "main"+fmProjectExtensions[dialectID])
 	if _, statErr := os.Stat(starter); os.IsNotExist(statErr) {
-		_ = os.WriteFile(starter, []byte{}, 0o644)
+		_ = os.WriteFile(starter, []byte(dialect.StarterProgram(fmProjectExtensions[dialectID])), 0o644)
 	}
 	_ = fm.current().load(path)
 	fm.setStatus(fmt.Sprintf("projeto %q criado em %s", name, path))
@@ -750,22 +817,117 @@ func (fm *FileManager) promptProjectList() {
 		func() fyne.CanvasObject { return widget.NewLabel("") },
 		func(id widget.ListItemID, o fyne.CanvasObject) {
 			p := projects[id]
-			o.(*widget.Label).SetText(fmt.Sprintf("%s (%s) - %s", p.Name, p.Dialect, p.Path))
+			text := fmt.Sprintf("%s (%s) - %s", p.Name, p.Dialect, p.Path)
+			if _, err := os.Stat(p.Path); err != nil {
+				text += " (ausente)"
+			}
+			o.(*widget.Label).SetText(text)
 		},
 	)
 	var d dialog.Dialog
 	list.OnSelected = func(id widget.ListItemID) {
 		p := projects[id]
-		if err := fm.current().load(p.Path); err != nil {
-			fm.setStatus("erro: " + err.Error())
-		} else {
-			fm.setStatus(fmt.Sprintf("projeto %q aberto", p.Name))
-		}
 		d.Hide()
+		fm.openProject(p, projects)
 	}
 	d = dialog.NewCustom("Projetos", "Fechar", list, fm.window)
 	d.Resize(fyne.NewSize(480, 320))
 	d.Show()
+}
+
+// openProject jumps the active panel to p's folder - but if that
+// folder no longer exists on disk (its project was moved, deleted, or
+// lived on a drive that isn't attached right now, yet the project row
+// is still in settings.db), it tries to recreate it in place first
+// (same MkdirAll + starter-file content a brand new project gets), and
+// if even that fails - most often because the original drive letter
+// itself doesn't exist anymore - asks the user for a new projects
+// root and relocates every OTHER missing project from the same list
+// under that root too, not just this one (reported 2026-12-10, same
+// bug/gap as internal/filemanager/dialogs.go's own openProject).
+func (fm *FileManager) openProject(p config.Project, all []config.Project) {
+	if err := fm.current().load(p.Path); err == nil {
+		fm.setStatus(fmt.Sprintf("projeto %q aberto", p.Name))
+		return
+	}
+	if _, statErr := os.Stat(p.Path); statErr == nil {
+		fm.setStatus(fmt.Sprintf("erro ao abrir projeto %q: %v", p.Name, statErr))
+		return
+	}
+	if mkErr := os.MkdirAll(p.Path, 0o755); mkErr == nil {
+		fm.writeProjectStarter(p.Path, p.Dialect)
+		_ = fm.current().load(p.Path)
+		fm.setStatus(fmt.Sprintf("projeto %q nao estava mais no disco - recriado em %s", p.Name, p.Path))
+		return
+	}
+	fm.promptProjectRoot(p, all)
+}
+
+// writeProjectStarter writes a fresh starter file for dialectID into
+// path, the same content createProject itself writes for a brand new
+// project - so a recreated project directory is immediately usable
+// again, not just an empty folder.
+func (fm *FileManager) writeProjectStarter(path, dialectID string) {
+	starter := filepath.Join(path, "main"+fmProjectExtensions[dialectID])
+	if _, statErr := os.Stat(starter); os.IsNotExist(statErr) {
+		_ = os.WriteFile(starter, []byte(dialect.StarterProgram(fmProjectExtensions[dialectID])), 0o644)
+	}
+}
+
+// promptProjectRoot asks for a new projects root directory and, once
+// given, relocates every missing project from all under it.
+func (fm *FileManager) promptProjectRoot(missing config.Project, all []config.Project) {
+	rootEntry := widget.NewEntry()
+	dialog.ShowForm("Projeto nao encontrado", "Extrair", "Cancelar", []*widget.FormItem{
+		widget.NewFormItem("Raiz dos projetos", rootEntry),
+	}, func(ok bool) {
+		if !ok {
+			return
+		}
+		fm.relocateMissingProjects(rootEntry.Text, missing, all)
+	}, fm.window)
+}
+
+// relocateMissingProjects recreates every project in all whose own
+// Path is no longer on disk as root/<name> (not just missing, the one
+// that triggered the prompt - its own original path may be
+// unrecoverable, but every other missing project gets fixed in the
+// same pass instead of asking for the root again and again), updates
+// each one's saved Path, and opens missing's own new location.
+func (fm *FileManager) relocateMissingProjects(root string, missing config.Project, all []config.Project) {
+	if root == "" {
+		fm.setStatus("informe a raiz dos projetos")
+		return
+	}
+	var openPath string
+	relocated := 0
+	for _, p := range all {
+		if _, err := os.Stat(p.Path); err == nil {
+			continue // still on disk, nothing to relocate
+		}
+		newPath := filepath.Join(root, p.Name)
+		if err := os.MkdirAll(newPath, 0o755); err != nil {
+			fm.setStatus(fmt.Sprintf("erro ao recriar %q em %s: %v", p.Name, newPath, err))
+			continue
+		}
+		fm.writeProjectStarter(newPath, p.Dialect)
+		if err := fm.store.UpdateProjectPath(p.Name, newPath); err != nil {
+			fm.setStatus(fmt.Sprintf("erro ao atualizar projeto %q: %v", p.Name, err))
+			continue
+		}
+		relocated++
+		if p.Name == missing.Name {
+			openPath = newPath
+		}
+	}
+	if relocated == 0 {
+		fm.setStatus("nenhum projeto pode ser relocado em " + root)
+		return
+	}
+	if openPath != "" {
+		_ = fm.current().load(openPath)
+	}
+	fm.setStatus(fmt.Sprintf("%d projeto(s) ausente(s) recriado(s) em %s", relocated, root))
 }
 
 func (fm *FileManager) promptDelete() {

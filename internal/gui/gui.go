@@ -50,7 +50,12 @@ func Run() (runErr error) {
 	w := a.NewWindow("goBaDig v" + version.Version)
 	activeThemeLabel := widget.NewLabel("Tema ativo: " + activeTheme.Name)
 
-	fileManager := NewFileManager(w, store)
+	// onOpenInEditor is nil until the GUI editor itself exists (next
+	// release) - NewFileManager's signature already takes it so this
+	// release's "Novo arquivo"/double-click-opens-file plumbing can
+	// land now and get wired to a real editor afterward without
+	// touching FileManager's own code again.
+	fileManager := NewFileManager(w, store, nil)
 
 	fileMenu := fyne.NewMenu("File",
 		fyne.NewMenuItem("Exit", func() { a.Quit() }),

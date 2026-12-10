@@ -10,6 +10,8 @@ import (
 	"github.com/rivo/tview"
 
 	"github.com/wilsonpilon/goBaDig/internal/chrome"
+	"github.com/wilsonpilon/goBaDig/internal/config"
+	"github.com/wilsonpilon/goBaDig/internal/dialect"
 	"github.com/wilsonpilon/goBaDig/internal/options"
 )
 
@@ -180,7 +182,7 @@ func (fm *FileManager) createProject(name, parent, dialectID string) {
 	}
 	starter := filepath.Join(path, "main"+projectExtensions[dialectID])
 	if _, err := os.Stat(starter); os.IsNotExist(err) {
-		_ = os.WriteFile(starter, []byte{}, 0o644)
+		_ = os.WriteFile(starter, []byte(dialect.StarterProgram(projectExtensions[dialectID])), 0o644)
 	}
 	_ = fm.current().load(path)
 	fm.setStatus(fmt.Sprintf(" projeto %q criado em %s", name, path))
@@ -251,16 +253,16 @@ func (fm *FileManager) promptProjectList() {
 	list.SetSelectedTextColor(colors.SelectionFg)
 	for _, project := range projects {
 		p := project
+		secondary := fmt.Sprintf("%s - %s", p.Dialect, tview.Escape(p.Path))
+		if _, err := os.Stat(p.Path); err != nil {
+			secondary += " (ausente)"
+		}
 		// tview.Escape: p.Name/p.Path are user-controlled (typed into
 		// the New Project dialog) - see entryLabel in panel.go for
 		// why this isn't optional.
-		list.AddItem(tview.Escape(p.Name), fmt.Sprintf("%s - %s", p.Dialect, tview.Escape(p.Path)), 0, func() {
+		list.AddItem(tview.Escape(p.Name), secondary, 0, func() {
 			fm.closeDialog("project-list")
-			if err := fm.current().load(p.Path); err != nil {
-				fm.setStatus(fmt.Sprintf(" erro: %v", err))
-				return
-			}
-			fm.setStatus(fmt.Sprintf(" projeto %q aberto", p.Name))
+			fm.openProject(p, projects)
 		})
 	}
 	list.AddItem("Cancelar", "", 0, func() { fm.closeDialog("project-list") })
@@ -269,6 +271,107 @@ func (fm *FileManager) promptProjectList() {
 		AddItem(list, 1, 1, 1, 1, 0, 0, true)
 	window.SetBackgroundColor(tcell.ColorBlue)
 	fm.openDialog("project-list", window, list)
+}
+
+// openProject jumps the active panel to p's folder - but if that
+// folder no longer exists on disk (its project was moved, deleted, or
+// lived on a drive that isn't attached right now, yet the project row
+// is still in settings.db), it tries to recreate it in place first
+// (same MkdirAll + starter-file content a brand new project gets), and
+// if even that fails - most often because the original drive letter
+// itself doesn't exist anymore - asks the user for a new projects
+// root and relocates every OTHER missing project from the same list
+// under that root too, not just this one: "navegando nos diretorios...
+// se estiverem no SQLite, devem ser descompactados no diretorio
+// indicado, e senao for possivel o usuario deve informar a raiz dos
+// projetos para poder extrair tudo por la" (reported 2026-12-10).
+func (fm *FileManager) openProject(p config.Project, all []config.Project) {
+	if err := fm.current().load(p.Path); err == nil {
+		fm.setStatus(fmt.Sprintf(" projeto %q aberto", p.Name))
+		return
+	}
+	if _, statErr := os.Stat(p.Path); statErr == nil {
+		// The directory exists but load failed for some other reason -
+		// a real error, not a missing-project situation.
+		fm.setStatus(fmt.Sprintf(" erro ao abrir projeto %q: %v", p.Name, statErr))
+		return
+	}
+	if mkErr := os.MkdirAll(p.Path, 0o755); mkErr == nil {
+		fm.writeProjectStarter(p.Path, p.Dialect)
+		_ = fm.current().load(p.Path)
+		fm.setStatus(fmt.Sprintf(" projeto %q nao estava mais no disco - recriado em %s", p.Name, p.Path))
+		return
+	}
+	fm.promptProjectRoot(p, all)
+}
+
+// writeProjectStarter writes a fresh starter file for dialectID into
+// path, the same content createProject itself writes for a brand new
+// project - so a recreated project directory is immediately usable
+// again, not just an empty folder.
+func (fm *FileManager) writeProjectStarter(path, dialectID string) {
+	starter := filepath.Join(path, "main"+projectExtensions[dialectID])
+	if _, err := os.Stat(starter); os.IsNotExist(err) {
+		_ = os.WriteFile(starter, []byte(dialect.StarterProgram(projectExtensions[dialectID])), 0o644)
+	}
+}
+
+// promptProjectRoot asks for a new projects root directory and, once
+// given, relocates every missing project from all under it.
+func (fm *FileManager) promptProjectRoot(missing config.Project, all []config.Project) {
+	form := tview.NewForm()
+	form.AddInputField("Raiz dos projetos", "", 60, nil, nil)
+	form.AddButton("Extrair", func() {
+		root := form.GetFormItemByLabel("Raiz dos projetos").(*tview.InputField).GetText()
+		fm.closeDialog("project-root")
+		fm.relocateMissingProjects(root, missing, all)
+	})
+	form.AddButton("Cancelar", func() { fm.closeDialog("project-root") })
+	form.SetCancelFunc(func() { fm.closeDialog("project-root") })
+	window := fm.newDialogWindow(form, chrome.IconFolder, "Projeto nao encontrado", 7)
+	fm.openDialog("project-root", window, form)
+}
+
+// relocateMissingProjects recreates every project in all whose own
+// Path is no longer on disk as root/<name> (not just missing, the one
+// that triggered the prompt - its own original path may be
+// unrecoverable, but every other missing project gets fixed in the
+// same pass instead of asking for the root again and again), updates
+// each one's saved Path, and opens missing's own new location.
+func (fm *FileManager) relocateMissingProjects(root string, missing config.Project, all []config.Project) {
+	if root == "" {
+		fm.setStatus(" informe a raiz dos projetos")
+		return
+	}
+	var openPath string
+	relocated := 0
+	for _, p := range all {
+		if _, err := os.Stat(p.Path); err == nil {
+			continue // still on disk, nothing to relocate
+		}
+		newPath := filepath.Join(root, p.Name)
+		if err := os.MkdirAll(newPath, 0o755); err != nil {
+			fm.setStatus(fmt.Sprintf(" erro ao recriar %q em %s: %v", p.Name, newPath, err))
+			continue
+		}
+		fm.writeProjectStarter(newPath, p.Dialect)
+		if err := fm.store.UpdateProjectPath(p.Name, newPath); err != nil {
+			fm.setStatus(fmt.Sprintf(" erro ao atualizar projeto %q: %v", p.Name, err))
+			continue
+		}
+		relocated++
+		if p.Name == missing.Name {
+			openPath = newPath
+		}
+	}
+	if relocated == 0 {
+		fm.setStatus(" nenhum projeto pode ser relocado em " + root)
+		return
+	}
+	if openPath != "" {
+		_ = fm.current().load(openPath)
+	}
+	fm.setStatus(fmt.Sprintf(" %d projeto(s) ausente(s) recriado(s) em %s", relocated, root))
 }
 
 // showBatchLog displays compileBatch's per-file results (actions.go):

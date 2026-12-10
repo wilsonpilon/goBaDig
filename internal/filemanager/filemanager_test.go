@@ -448,12 +448,178 @@ func TestCreateProjectWritesAMainStarterFileWithTheRightExtension(t *testing.T) 
 	fm.createProject("Jogo81", parent, options.CategoryZX81)
 
 	want := filepath.Join(parent, "Jogo81", "main.dzx")
-	if _, err := os.Stat(want); err != nil {
+	data, err := os.ReadFile(want)
+	if err != nil {
 		t.Fatalf("expected a main.dzx starter file: %v", err)
+	}
+	// Regression check for the empty-starter-file bug the user
+	// reported (2026-12-10): the file must exist AND contain an
+	// actual runnable program, not just an empty placeholder.
+	if strings.TrimSpace(string(data)) == "" {
+		t.Fatalf("main.dzx starter file is empty, want a minimal Hello World program")
 	}
 	wantAbs, _ := filepath.Abs(want)
 	if opened != wantAbs {
 		t.Fatalf("onOpenInEditor called with %q, want the starter file %q", opened, wantAbs)
+	}
+}
+
+// TestOpenProjectRecreatesMissingDirectoryInPlace is a regression test
+// for the user's follow-up report (2026-12-10): "navegando nos
+// diretorios... alguns projetos que nao estao mais no HD aparecem
+// listados" - selecting a project whose directory was deleted (or
+// moved, or lived on a drive that's gone) used to just fail with "erro:
+// ...", leaving the project stuck in the list forever. openProject now
+// recreates it where it was, same as a brand new project.
+func TestOpenProjectRecreatesMissingDirectoryInPlace(t *testing.T) {
+	store := newTestStore(t)
+	parent := t.TempDir()
+	fm := NewFileManager(tview.NewApplication(), store, DefaultColors(), nil, nil)
+	fm.createProject("Jogo", parent, options.CategoryMSX)
+	projectDir := filepath.Join(parent, "Jogo")
+	if err := os.RemoveAll(projectDir); err != nil {
+		t.Fatal(err)
+	}
+
+	projects, err := store.ListProjects()
+	if err != nil || len(projects) != 1 {
+		t.Fatalf("ListProjects: %v, %+v", err, projects)
+	}
+	fm.openProject(projects[0], projects)
+
+	if info, statErr := os.Stat(projectDir); statErr != nil || !info.IsDir() {
+		t.Fatalf("expected %s to be recreated: %v", projectDir, statErr)
+	}
+	data, rerr := os.ReadFile(filepath.Join(projectDir, "main.dmx"))
+	if rerr != nil || strings.TrimSpace(string(data)) == "" {
+		t.Fatalf("expected a non-empty recreated starter file: %v", rerr)
+	}
+	wantAbs, _ := filepath.Abs(projectDir)
+	if fm.current().dir != wantAbs {
+		t.Fatalf("active panel dir = %q, want %q (jumped to the recreated project)", fm.current().dir, wantAbs)
+	}
+	if status := fm.status.GetText(true); !strings.Contains(status, "recriado") {
+		t.Fatalf("status = %q, want it to mention the recreation", status)
+	}
+}
+
+// TestOpenProjectPromptsForRootWhenRecreateFails covers the other half
+// of the same report: when even recreating the project in place fails
+// (its original drive/path is genuinely gone - simulated here by
+// putting a plain file where the project's own directory used to be,
+// so MkdirAll itself errors), the user is asked for a new projects
+// root instead of just failing silently.
+func TestOpenProjectPromptsForRootWhenRecreateFails(t *testing.T) {
+	store := newTestStore(t)
+	parent := t.TempDir()
+	fm := NewFileManager(tview.NewApplication(), store, DefaultColors(), nil, nil)
+	fm.createProject("Jogo", parent, options.CategoryMSX)
+	projectDir := filepath.Join(parent, "Jogo")
+	if err := os.RemoveAll(projectDir); err != nil {
+		t.Fatal(err)
+	}
+	// Replace the whole parent directory with a plain file, so
+	// projectDir itself doesn't exist (os.Stat fails, same as a
+	// genuinely missing project) AND os.MkdirAll(projectDir) also
+	// fails, since "parent" is no longer a directory it can create
+	// "Jogo" inside of - the same shape of failure a project whose
+	// original drive is gone would hit.
+	if err := os.RemoveAll(parent); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(parent, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	projects, err := store.ListProjects()
+	if err != nil || len(projects) != 1 {
+		t.Fatalf("ListProjects: %v, %+v", err, projects)
+	}
+	fm.openProject(projects[0], projects)
+
+	if !fm.dialogOpen {
+		t.Fatal("expected openProject to open the projects-root prompt when recreating in place fails")
+	}
+}
+
+// TestRelocateMissingProjectsRecreatesUnderNewRootAndUpdatesPath
+// covers relocateMissingProjects directly (bypassing the
+// promptProjectRoot dialog, same precedent as createFile/
+// createProject's own tests): given a new root, it must recreate the
+// project there, write its starter file, persist the new path, and
+// jump the active panel to it.
+func TestRelocateMissingProjectsRecreatesUnderNewRootAndUpdatesPath(t *testing.T) {
+	store := newTestStore(t)
+	parent := t.TempDir()
+	fm := NewFileManager(tview.NewApplication(), store, DefaultColors(), nil, nil)
+	fm.createProject("Jogo", parent, options.CategoryZXSpectrum)
+	if err := os.RemoveAll(filepath.Join(parent, "Jogo")); err != nil {
+		t.Fatal(err)
+	}
+
+	projects, err := store.ListProjects()
+	if err != nil || len(projects) != 1 {
+		t.Fatalf("ListProjects: %v, %+v", err, projects)
+	}
+	newRoot := t.TempDir()
+	fm.relocateMissingProjects(newRoot, projects[0], projects)
+
+	newDir := filepath.Join(newRoot, "Jogo")
+	if info, statErr := os.Stat(newDir); statErr != nil || !info.IsDir() {
+		t.Fatalf("expected %s to be recreated under the new root: %v", newDir, statErr)
+	}
+	data, rerr := os.ReadFile(filepath.Join(newDir, "main.dzs"))
+	if rerr != nil || strings.TrimSpace(string(data)) == "" {
+		t.Fatalf("expected a non-empty recreated starter file: %v", rerr)
+	}
+	updated, err := store.ListProjects()
+	if err != nil || len(updated) != 1 || updated[0].Path != newDir {
+		t.Fatalf("ListProjects() after relocation = %+v, want Path=%s", updated, newDir)
+	}
+	wantAbs, _ := filepath.Abs(newDir)
+	if fm.current().dir != wantAbs {
+		t.Fatalf("active panel dir = %q, want %q (jumped to the relocated project)", fm.current().dir, wantAbs)
+	}
+}
+
+// TestRelocateMissingProjectsLeavesExistingOnesAlone confirms
+// relocateMissingProjects only touches projects whose own directory is
+// actually gone - "extrair tudo" means every MISSING one, not a blind
+// bulk move of every saved project.
+func TestRelocateMissingProjectsLeavesExistingOnesAlone(t *testing.T) {
+	store := newTestStore(t)
+	parent := t.TempDir()
+	fm := NewFileManager(tview.NewApplication(), store, DefaultColors(), nil, nil)
+	fm.createProject("Missing", parent, options.CategoryMSX)
+	fm.createProject("Present", parent, options.CategoryMSX)
+	if err := os.RemoveAll(filepath.Join(parent, "Missing")); err != nil {
+		t.Fatal(err)
+	}
+
+	projects, err := store.ListProjects()
+	if err != nil || len(projects) != 2 {
+		t.Fatalf("ListProjects: %v, %+v", err, projects)
+	}
+	var missing config.Project
+	for _, p := range projects {
+		if p.Name == "Missing" {
+			missing = p
+		}
+	}
+	newRoot := t.TempDir()
+	fm.relocateMissingProjects(newRoot, missing, projects)
+
+	updated, err := store.ListProjects()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range updated {
+		if p.Name == "Present" && p.Path != filepath.Join(parent, "Present") {
+			t.Fatalf("Present project's path changed to %q; relocateMissingProjects should only touch missing ones", p.Path)
+		}
+	}
+	if _, statErr := os.Stat(filepath.Join(parent, "Present")); statErr != nil {
+		t.Fatalf("Present project's original directory is gone: %v", statErr)
 	}
 }
 
