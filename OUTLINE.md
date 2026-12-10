@@ -19,8 +19,8 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.72.0`** (bloco `NEW`, feature
-`gui-batch-projects`) — 2026-12-10. **Blocos 0-6 completos**
+**Versão publicada mais recente: `v1.73.0`** (bloco `NEW`, feature
+`gui-editor`) — 2026-12-10. **Blocos 0-6 completos**
 (fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI);
 **Bloco 7 (GUI) ganhou seu primeiro comando real** - um FileManager de
 duas colunas (navegar/compilar/executar/copiar/mover/criar pasta/
@@ -90,10 +90,20 @@ registrados nas releases anteriores. Resumo por bloco:
   Lista de Projetos - **chegaram em `v1.72.0`** (2026-12-10): botão
   **Marcar** + **Compilar** em modo lote, e botões **Novo Projeto**/
   **Projetos** abrindo os mesmos diálogos que a TUI já tinha (ver
-  `CHANGELOG.md`/`docs/releases/v1.72.0.md`). Editor GUI com
-  paridade de tecla com o WibEdit da TUI: pesquisa de viabilidade
-  feita e documentada (ver a entrada detalhada no backlog do Bloco 7
-  abaixo), implementação ainda adiada por pedido do usuário.
+  `CHANGELOG.md`/`docs/releases/v1.72.0.md`). **`v1.72.1`** corrigiu
+  três problemas relatados testando esse corte na prática: arquivo
+  inicial de projeto vazio (agora um programa mínimo real por
+  dialeto, `internal/dialect.StarterProgram`), GUI sem comando de
+  criar arquivo novo (botão **Novo arquivo**, espelha o `F3` da TUI) e
+  projeto com a pasta apagada/movida preso pra sempre na lista (agora
+  recriado no lugar, ou relocado pra uma nova raiz se o caminho
+  original não existir mais - `openProject`/`relocateMissingProjects`,
+  TUI e GUI). O **editor GUI com paridade de tecla com o WibEdit da
+  TUI**, cuja implementação tinha sido adiada por pedido do usuário,
+  foi retomado e chegou em `v1.73.0`: Fases 1 (edição de janela única)
+  e 2 (busca/substituir + bloco) de um plano de 5 - ver a entrada
+  detalhada no backlog do Bloco 7 abaixo. Fases 3-5 (autocomplete,
+  impressão/PDF, manual/outline/segunda janela) continuam pendentes.
 
 Estado anterior (histórico, mantido abaixo sem apagar): CLI/TUI/GUI com temas
 persistidos, TUI no visual retrô MS-DOS (ver Bloco 6), editor WibEdit
@@ -5127,6 +5137,21 @@ ainda não chamam nenhum desses comandos.
   `Ctrl+P`) abrem os mesmos diálogos da TUI via Fyne
   (`dialog.ShowForm`/`widget.NewList`), reaproveitando
   `config.Store.CreateProject`/`ListProjects` — `v1.72.0`, 2026-12-10.
+- [x] **Três correções no FileManager (TUI e GUI), relatadas testando
+  o corte acima na prática** — `v1.72.1`, 2026-12-10: (1) o arquivo
+  inicial `main<ext>` de `Ctrl+N`/**Novo Projeto** era vazio - agora é
+  um programa mínimo real por dialeto (limpa a tela, `HELLO WORLD`,
+  espera uma tecla), escrito a partir de exemplos reais do projeto e
+  verificado compilando cada um (`internal/dialect.StarterProgram`,
+  compartilhado pelas duas interfaces); (2) a GUI não tinha nenhum
+  comando de "criar arquivo novo" - novo botão **Novo arquivo**,
+  espelha o `F3` da TUI (nome, arquivo vazio, abre no editor); (3)
+  escolher em **Projetos**/`Ctrl+P` um projeto cuja pasta não existe
+  mais no disco só falhava - `openProject` agora recria a pasta no
+  mesmo lugar, e se isso também falhar (unidade/caminho original
+  realmente ausente) pede uma nova raiz e recria ali, de uma vez, todo
+  projeto da lista com o caminho ausente (`relocateMissingProjects` +
+  novo `config.Store.UpdateProjectPath`).
 - [x] Catálogo inicial de seis temas coloridos para GUI, com seleção
   pelo menu `Setup > Install`; a seleção ativa é gravada no SQLite e o
   tema é aplicado imediatamente e restaurado na próxima inicialização.
@@ -5141,13 +5166,14 @@ ainda não chamam nenhum desses comandos.
   Editor 2 já pronto no projeto `msxide`** do usuário como editor de
   texto integrado (ver seção 10.7) — ainda fora de escopo de
   implementação, só registrado como opção futura. — **A**, **3**
-- [ ] **Editor da GUI com paridade de função/tecla com o WibEdit da TUI
+- [x] **Editor da GUI com paridade de função/tecla com o WibEdit da TUI
   (`internal/editor`, pacote `edit`)** — pedido explícito do usuário em
-  2026-12-09, **documentado aqui pra retomar depois**; decidido começar
-  o Bloco 7 pelo FileManager primeiro, não pelo editor. Pesquisa de
-  viabilidade já feita nesta sessão, plano completo preservado em
-  `resume.txt` (seção "EDITOR DA GUI COM PARIDADE DE TECLA" de
-  2026-12-09) — resumo:
+  2026-12-09, documentado pra retomar depois (decidido começar o
+  Bloco 7 pelo FileManager primeiro); **retomado em 2026-12-10, Fases
+  1 e 2 concluídas e lançadas em `v1.73.0`** (Fases 3-5 continuam
+  pendentes, ver a lista de fases no fim deste item). Pesquisa de
+  viabilidade feita em 2026-12-09, plano completo preservado em
+  `resume.txt` (seção "EDITOR DA GUI COM PARIDADE DE TECLA") — resumo:
   - **Viável sem reescrever a lógica de edição**: `internal/editor`
     (pacote `edit`) já separa modelo puro (sem tview/tcell) de view -
     `document.go` ("This model has no terminal dependency"),
@@ -5184,7 +5210,9 @@ ainda não chamam nenhum desses comandos.
     (grade de célula com estilo = o papel do `TextGrid` do Fyne), mas
     não dá paridade de tecla de graça - código também não é
     reaproveitável (PureBasic, não Go).
-  - Fases propostas pra quando for retomado: 1) edição de janela única
+  - Fases propostas (1-2 concluídas em `v1.73.0`, 2026-12-10 - ver
+    `CHANGELOG.md`/`docs/releases/v1.73.0.md` para o detalhamento
+    completo de cada uma): 1) edição de janela única
     com as teclas de `neKeyCommands` + realce de sintaxe; 2) busca/
     substituição + bloco; 3) autocomplete + colchete; 4) impressão/
     PDF; 5) manual/outline/2ª janela (split). Cada fase candidata a
