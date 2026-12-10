@@ -15,6 +15,7 @@ import (
 
 	"github.com/wilsonpilon/goBaDig/internal/about"
 	"github.com/wilsonpilon/goBaDig/internal/config"
+	edit "github.com/wilsonpilon/goBaDig/internal/editor"
 	"github.com/wilsonpilon/goBaDig/internal/options"
 	"github.com/wilsonpilon/goBaDig/internal/theme"
 	"github.com/wilsonpilon/goBaDig/internal/version"
@@ -50,12 +51,29 @@ func Run() (runErr error) {
 	w := a.NewWindow("goBaDig v" + version.Version)
 	activeThemeLabel := widget.NewLabel("Tema ativo: " + activeTheme.Name)
 
-	// onOpenInEditor is nil until the GUI editor itself exists (next
-	// release) - NewFileManager's signature already takes it so this
-	// release's "Novo arquivo"/double-click-opens-file plumbing can
-	// land now and get wired to a real editor afterward without
-	// touching FileManager's own code again.
-	fileManager := NewFileManager(w, store, nil)
+	// fileManager and editor reference each other (fileManager opens a
+	// file INTO the editor; the editor's Voltar/Compilar buttons call
+	// back INTO fileManager) - editor is declared first, empty, and
+	// filled in once fileManager exists, same forward-reference shape
+	// the TUI's own app wiring needs for the same reason (internal/
+	// tui, Editor<->FileManager onOpenInEditor/onClose).
+	var editor *edit.GUIEditor
+	var fileManager *FileManager
+	showFileManager := func() {
+		w.SetContent(container.NewBorder(activeThemeLabel, nil, nil, nil, fileManager.Content()))
+	}
+	showEditor := func() {
+		w.SetContent(editor.Content())
+	}
+
+	fileManager = NewFileManager(w, store, func(path string) {
+		if err := editor.OpenFile(path); err != nil {
+			dialog.ShowError(err, w)
+			return
+		}
+		showEditor()
+	})
+	editor = edit.NewGUIEditor(w, showFileManager, fileManager.CompileOneFile)
 
 	fileMenu := fyne.NewMenu("File",
 		fyne.NewMenuItem("Exit", func() { a.Quit() }),
@@ -76,7 +94,7 @@ func Run() (runErr error) {
 	)
 	w.SetMainMenu(fyne.NewMainMenu(fileMenu, setupMenu, helpMenu))
 
-	w.SetContent(container.NewBorder(activeThemeLabel, nil, nil, nil, fileManager.Content()))
+	showFileManager()
 	w.Resize(fyne.NewSize(900, 560))
 	w.ShowAndRun()
 	return nil
