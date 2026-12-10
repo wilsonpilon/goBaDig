@@ -19,7 +19,7 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.73.0`** (bloco `NEW`, feature
+**Versão publicada mais recente: `v1.73.1`** (bloco `NEW`, feature
 `gui-editor`) — 2026-12-10. **Blocos 0-6 completos**
 (fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI);
 **Bloco 7 (GUI) ganhou seu primeiro comando real** - um FileManager de
@@ -5170,8 +5170,13 @@ ainda não chamam nenhum desses comandos.
   (`internal/editor`, pacote `edit`)** — pedido explícito do usuário em
   2026-12-09, documentado pra retomar depois (decidido começar o
   Bloco 7 pelo FileManager primeiro); **retomado em 2026-12-10, Fases
-  1 e 2 concluídas e lançadas em `v1.73.0`** (Fases 3-5 continuam
-  pendentes, ver a lista de fases no fim deste item). Pesquisa de
+  1, 2 e 3 concluídas e lançadas em `v1.73.0`/`v1.73.1`** (Fases 4-5
+  continuam pendentes, ver a lista de fases no fim deste item). A
+  mesma sessão de 2026-12-10 que fechou a Fase 3 (autocomplete)
+  também trocou o botão "Bloco" (uma lista num `dialog.NewCustom` -
+  um pop-up) por menus **Bloco**/**Busca** de verdade, em cascata, na
+  barra de menu da janela - pedido explícito do usuário, não fazia
+  parte do plano original de fases. Pesquisa de
   viabilidade feita em 2026-12-09, plano completo preservado em
   `resume.txt` (seção "EDITOR DA GUI COM PARIDADE DE TECLA") — resumo:
   - **Viável sem reescrever a lógica de edição**: `internal/editor`
@@ -5210,9 +5215,10 @@ ainda não chamam nenhum desses comandos.
     (grade de célula com estilo = o papel do `TextGrid` do Fyne), mas
     não dá paridade de tecla de graça - código também não é
     reaproveitável (PureBasic, não Go).
-  - Fases propostas (1-2 concluídas em `v1.73.0`, 2026-12-10 - ver
-    `CHANGELOG.md`/`docs/releases/v1.73.0.md` para o detalhamento
-    completo de cada uma): 1) edição de janela única
+  - Fases propostas (1-2 concluídas em `v1.73.0`, 3 em `v1.73.1`,
+    ambas 2026-12-10 - ver `CHANGELOG.md`/`docs/releases/v1.73.0.md`/
+    `docs/releases/v1.73.1.md` para o detalhamento completo de cada
+    uma): 1) edição de janela única
     com as teclas de `neKeyCommands` + realce de sintaxe; 2) busca/
     substituição + bloco; 3) autocomplete + colchete; 4) impressão/
     PDF; 5) manual/outline/2ª janela (split). Cada fase candidata a
