@@ -18,6 +18,7 @@ import (
 )
 
 func (v *GUIEditorView) runSearchCommand(id string) {
+	v.closeAutocomplete()
 	switch id {
 	case "search.find":
 		v.promptFind()

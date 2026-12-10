@@ -46,7 +46,21 @@ package edit
 // enough for this phase. search.replace is "Replace All" only, not
 // WibEdit's per-occurrence confirm loop - a deliberate simplification
 // noted here rather than ported, given the added UI complexity for
-// comparatively small value.
+// comparatively small value. Block and Search also gained their own
+// cascading fyne.Menu (GUIEditor.BlockMenu/SearchMenu, gui_editor.go),
+// set on the window's main menu while this editor is showing
+// (internal/gui/gui.go) in place of Fase 2's original "Bloco" button
+// that opened a plain list dialog.
+//
+// Fase 3 (gui_autocomplete.go) adds prefix-based autocomplete, reusing
+// autocomplete.go's own pure state/helpers (autocompleteState,
+// wordPrefixBeforeCursor, candidatesFor) unchanged - only the popup
+// itself (a *widget.PopUp instead of a screen overlay redrawn every
+// frame) and the Tab/Enter/Up/Down/Escape key interception below are
+// new. search.bracket (Ctrl-]), already wired in Fase 2, covers this
+// phase's "colchete" half: WibEdit itself has no separate always-on
+// bracket highlight to port, only the jump-to-match command both
+// phases share.
 //
 // Display wrapping is always forced on (document.wrap, set true once
 // in newGUIEditorView and never toggled) - a deliberate simplification
@@ -121,6 +135,13 @@ type GUIEditorView struct {
 	// state for Continue fwd/rev (search.forward/search.reverse) and
 	// Text in Block (search.block) across repeated commands.
 	lastSearch searchState
+
+	// ac mirrors Editor.ac (autocomplete.go) - nil whenever the popup is
+	// closed. acPopup/acList are the Fyne widgets showing it, built
+	// lazily and reused across the view's lifetime (gui_autocomplete.go).
+	ac      *autocompleteState
+	acPopup *widget.PopUp
+	acList  *widget.List
 
 	grid *widget.TextGrid
 
@@ -220,6 +241,7 @@ func (v *GUIEditorView) layoutDocument(size fyne.Size) {
 // type of the same method name in the same package.
 func (v *GUIEditorView) notify(changed bool) {
 	v.refreshGrid()
+	v.refreshAutocomplete()
 	if changed && v.changed != nil {
 		v.changed()
 	} else if v.moved != nil {
@@ -248,6 +270,7 @@ func (v *GUIEditorView) FocusGained() {
 func (v *GUIEditorView) FocusLost() {
 	v.focused = false
 	v.shiftHeld = false
+	v.closeAutocomplete()
 	v.refreshGrid()
 }
 
@@ -255,7 +278,30 @@ func (v *GUIEditorView) TypedRune(r rune) {
 	v.notify(v.document.insertText(string(r), v.over))
 }
 
+// TypedKey intercepts Tab/Enter/Up/Down/Escape first when the
+// autocomplete popup is open, the same priority editor.go's Capture
+// gives e.ac before falling through to its own normal key handling -
+// every other key (including the arrows that move within/off the
+// word, Backspace, and any printable rune via TypedRune) falls
+// through unchanged, and notify's own refreshAutocomplete call is what
+// actually updates or closes the popup for those.
 func (v *GUIEditorView) TypedKey(event *fyne.KeyEvent) {
+	if v.ac != nil {
+		switch event.Name {
+		case fyne.KeyTab, fyne.KeyReturn, fyne.KeyEnter:
+			v.confirmAutocomplete()
+			return
+		case fyne.KeyUp:
+			v.moveAutocompleteSelection(-1)
+			return
+		case fyne.KeyDown:
+			v.moveAutocompleteSelection(1)
+			return
+		case fyne.KeyEscape:
+			v.closeAutocomplete()
+			return
+		}
+	}
 	if command, ok := fyneCommandForKey(event.Name, v.shiftHeld); ok {
 		v.runCommand(command)
 	}

@@ -60,9 +60,11 @@ func Run() (runErr error) {
 	var editor *edit.GUIEditor
 	var fileManager *FileManager
 	showFileManager := func() {
+		w.SetMainMenu(gobadigMenu(a, w, store, activeThemeLabel, nil))
 		w.SetContent(container.NewBorder(activeThemeLabel, nil, nil, nil, fileManager.Content()))
 	}
 	showEditor := func() {
+		w.SetMainMenu(gobadigMenu(a, w, store, activeThemeLabel, editor))
 		w.SetContent(editor.Content())
 	}
 
@@ -75,6 +77,21 @@ func Run() (runErr error) {
 	})
 	editor = edit.NewGUIEditor(w, showFileManager, fileManager.CompileOneFile)
 
+	showFileManager()
+	w.Resize(fyne.NewSize(900, 560))
+	w.ShowAndRun()
+	return nil
+}
+
+// gobadigMenu builds the window's whole main menu: the three app-level
+// menus (File/Setup/Help) that are always present, plus - only while
+// editor is showing (non-nil) - the editor's own cascading Block and
+// Search menus (edit.GUIEditor.BlockMenu/SearchMenu) inserted between
+// File and Setup. Called again by showFileManager/showEditor every
+// time the window's content is swapped, same as that content itself -
+// a real fyne.NewMainMenu cascade in place of the earlier "Bloco"
+// button that opened a plain list dialog.
+func gobadigMenu(a fyne.App, w fyne.Window, store *config.Store, activeThemeLabel *widget.Label, editor *edit.GUIEditor) *fyne.MainMenu {
 	fileMenu := fyne.NewMenu("File",
 		fyne.NewMenuItem("Exit", func() { a.Quit() }),
 	)
@@ -92,12 +109,10 @@ func Run() (runErr error) {
 			dialog.ShowInformation("About goBaDig", about.Short(), w)
 		}),
 	)
-	w.SetMainMenu(fyne.NewMainMenu(fileMenu, setupMenu, helpMenu))
-
-	showFileManager()
-	w.Resize(fyne.NewSize(900, 560))
-	w.ShowAndRun()
-	return nil
+	if editor == nil {
+		return fyne.NewMainMenu(fileMenu, setupMenu, helpMenu)
+	}
+	return fyne.NewMainMenu(fileMenu, editor.BlockMenu(), editor.SearchMenu(), setupMenu, helpMenu)
 }
 
 func showThemeInstaller(a fyne.App, w fyne.Window, store *config.Store, activeThemeLabel *widget.Label) {

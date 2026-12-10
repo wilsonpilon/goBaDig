@@ -22,6 +22,7 @@ import (
 )
 
 func (v *GUIEditorView) runBlockCommand(id string) {
+	v.closeAutocomplete()
 	d := v.document
 	switch id {
 	case "block.set":

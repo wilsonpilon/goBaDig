@@ -24,19 +24,60 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// blockMenuCommands is neMenus' own "Block" (F3) menu, reused as-is for
-// the "Bloco" toolbar button below (blockMenuClicked) - the GUI has no
-// F3/menu-bar equivalent yet (Fase 2 scope, see gui_view.go), but
-// Search's own commands all keep their default keys (Ctrl-F, Ctrl-R,
-// Alt-C, Ctrl-C, Ctrl-]) so they need no button of their own; Block's
-// commands mostly have none, hence this one list dialog.
-func blockMenuCommands() []commandSpec {
+// menuCommandsFor returns one of neMenus' own menus (by its mnemonic
+// key) as-is - e.g. 'B' for Block, 'S' for Search - so the GUI's own
+// cascading menus (BlockMenu/SearchMenu below) show the exact same
+// items/labels/order as the TUI's F3/F5 menus, from the same table,
+// instead of maintaining a second list that could drift out of sync.
+func menuCommandsFor(key rune) []commandSpec {
 	for _, m := range neMenus {
-		if m.key == 'B' {
+		if m.key == key {
 			return m.items
 		}
 	}
 	return nil
+}
+
+// BlockMenu and SearchMenu build the cascading fyne.Menu internal/gui/
+// gui.go sets on the window's main menu while this editor is showing,
+// replacing Fase 2's original "Bloco" button (which opened a plain
+// widget.List in a dialog.NewCustom - a pop-up, not a real cascading
+// menu). Each item dispatches through GUIEditorView's own
+// runBlockCommand/runSearchCommand - the same dispatcher the keyboard
+// path (gui_view.go's runCommand) already uses - so a command behaves
+// identically whether it's reached by key or by this menu.
+// search.differences is left out of SearchMenu: it needs the second
+// window (Fase 5, not implemented yet).
+func (e *GUIEditor) BlockMenu() *fyne.Menu {
+	return commandMenu("Bloco", menuCommandsFor('B'), e.view.runBlockCommand)
+}
+
+func (e *GUIEditor) SearchMenu() *fyne.Menu {
+	all := menuCommandsFor('S')
+	commands := make([]commandSpec, 0, len(all))
+	for _, c := range all {
+		if c.id == "search.differences" {
+			continue
+		}
+		commands = append(commands, c)
+	}
+	return commandMenu("Busca", commands, e.view.runSearchCommand)
+}
+
+// commandMenu turns a neMenus slice into a cascading fyne.Menu, one
+// fyne.NewMenuItemSeparator preceding any item whose own separator
+// field is true - the same "divider drawn before this item" semantics
+// editor.go's own editorDropdown.Draw already gives that field.
+func commandMenu(label string, commands []commandSpec, run func(id string)) *fyne.Menu {
+	items := make([]*fyne.MenuItem, 0, len(commands))
+	for _, c := range commands {
+		if c.separator && len(items) > 0 {
+			items = append(items, fyne.NewMenuItemSeparator())
+		}
+		id := c.id
+		items = append(items, fyne.NewMenuItem(c.label, func() { run(id) }))
+	}
+	return fyne.NewMenu(label, items...)
 }
 
 // GUIEditor is the GUI's standalone text editor: one file at a time,
@@ -172,33 +213,6 @@ func (e *GUIEditor) compileClicked() {
 	e.setMessage(msg)
 }
 
-// blockMenuClicked shows the Block (F3) command list and runs whichever
-// one the user picks through the view's own runBlockCommand - same
-// dispatcher the keyboard path (gui_view.go's runCommand) already uses,
-// so a block command behaves identically whether it ever gets a key of
-// its own later or stays menu-only.
-func (e *GUIEditor) blockMenuClicked() {
-	commands := blockMenuCommands()
-	if len(commands) == 0 {
-		return
-	}
-	list := widget.NewList(
-		func() int { return len(commands) },
-		func() fyne.CanvasObject { return widget.NewLabel("") },
-		func(id widget.ListItemID, o fyne.CanvasObject) {
-			o.(*widget.Label).SetText(commands[id].label + " - " + commands[id].description)
-		},
-	)
-	var d dialog.Dialog
-	list.OnSelected = func(id widget.ListItemID) {
-		e.view.runBlockCommand(commands[id].id)
-		d.Hide()
-	}
-	d = dialog.NewCustom("Bloco", "Fechar", list, e.window)
-	d.Resize(fyne.NewSize(480, 320))
-	d.Show()
-}
-
 // requestClose confirms discarding unsaved changes before calling
 // onClose - the only close-confirmation flow this phase has (no File
 // menu, no Escape handling yet; see gui_view.go's own scope note).
@@ -222,7 +236,6 @@ func (e *GUIEditor) Content() fyne.CanvasObject {
 	buttons := container.NewHBox(
 		widget.NewButton("Salvar", e.saveClicked),
 		widget.NewButton("Compilar", e.compileClicked),
-		widget.NewButton("Bloco", e.blockMenuClicked),
 		widget.NewButton("Voltar", e.requestClose),
 	)
 	top := container.NewVBox(buttons, e.message)

@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"fyne.io/fyne/v2"
 )
 
 func TestGUIEditorOpenFileLoadsTextAndDialect(t *testing.T) {
@@ -87,6 +89,56 @@ func TestGUIEditorCompileClickedSavesThenCallsOnCompile(t *testing.T) {
 	if got := e.message.Text; got != "compilado: main.amx" {
 		t.Fatalf("status message = %q, want the onCompile result", got)
 	}
+}
+
+func TestGUIEditorBlockMenuRunsCommandsThroughTheView(t *testing.T) {
+	e := NewGUIEditor(nil, nil, nil)
+	e.view.SetText("ABCDE")
+	e.view.document.setCursor(documentPosition{character: 2}, false)
+	menu := e.BlockMenu()
+	if menu.Label != "Bloco" {
+		t.Fatalf("menu.Label = %q, want %q", menu.Label, "Bloco")
+	}
+	item := findMenuItem(t, menu, "Set marker")
+	item.Action()
+	if marker, _, ok := e.view.document.findBlockMarker(); !ok || marker != 0 {
+		t.Fatalf("after clicking %q, findBlockMarker() = (%d, _, %v), want (0, _, true)", item.Label, marker, ok)
+	}
+}
+
+func TestGUIEditorSearchMenuExcludesWindowDifferences(t *testing.T) {
+	e := NewGUIEditor(nil, nil, nil)
+	menu := e.SearchMenu()
+	if menu.Label != "Busca" {
+		t.Fatalf("menu.Label = %q, want %q", menu.Label, "Busca")
+	}
+	for _, item := range menu.Items {
+		if item.Label == "Window Differences" {
+			t.Fatalf("SearchMenu() includes %q, want it left out (needs the unimplemented 2nd window)", item.Label)
+		}
+	}
+}
+
+func TestGUIEditorSearchMenuRunsCommandsThroughTheView(t *testing.T) {
+	e := NewGUIEditor(nil, nil, nil)
+	e.view.SetText("10 20 30")
+	item := findMenuItem(t, e.SearchMenu(), "Line number...")
+	// promptGoToLine (behind "Line number...") opens a Fyne dialog, which
+	// needs a real window - e.window is nil here, so it's expected to be
+	// a no-op rather than panic, the same "nil window" precedent
+	// gui_search.go's other prompt* methods already follow.
+	item.Action()
+}
+
+func findMenuItem(t *testing.T, menu *fyne.Menu, label string) *fyne.MenuItem {
+	t.Helper()
+	for _, item := range menu.Items {
+		if item.Label == label {
+			return item
+		}
+	}
+	t.Fatalf("menu %q has no item labeled %q", menu.Label, label)
+	return nil
 }
 
 func TestGUIEditorRequestCloseAsksBeforeDiscardingChanges(t *testing.T) {
