@@ -5711,3 +5711,214 @@ o editor GUI com paridade de tecla com o WibEdit (pesquisa ja feita,
 ver OUTLINE.md/secao do editor acima) continua adiado, esperando o
 usuario decidir retomar. Setup/Configuracoes continua funcionalmente
 completo na GUI (nao mudou nesta release); Help continua minimo.
+
+-------------------------------------------------------------------
+MARCO 2026-12-10: FILEMANAGER (TUI+GUI) - ARQUIVO INICIAL, NOVO ARQUIVO NA GUI, PROJETOS FANTASMA (v1.72.1)
+-------------------------------------------------------------------
+Usuario testou a v1.72.0 (Novo Projeto/Lista de Projetos na GUI, do
+marco anterior) e relatou tres problemas na mesma area:
+
+1. O arquivo inicial criado por Ctrl+N (TUI) e Novo Projeto (GUI) era
+   literalmente vazio - sem nenhuma linha de BASIC. Corrigido criando
+   internal/dialect.StarterProgram(ext string) string: um programa
+   minimo real por dialeto (limpa a tela, HELLO WORLD, espera uma
+   tecla), escrito a partir de exemplos reais do projeto e verificado
+   COMPILANDO cada um antes de aceitar como correto (nao so "parece
+   certo"). Usado pelos dois FileManagers (TUI e GUI).
+2. A GUI nao tinha nenhum comando de "criar arquivo novo" (a TUI tem
+   F3). Acrescentado um botao Novo arquivo na GUI, espelhando o F3 da
+   TUI: pede o nome, cria vazio, abre (o que nessa epoca ainda nao
+   tinha editor real - ver marco seguinte).
+3. O pedido mais interessante do usuario: "quando mostra a lista de
+   projetos, alguns projetos que nao estao mais no HD aparecem
+   listados, estes projetos, se estiverem no SQLite, devem ser
+   descompactados no diretorio indicado, e se nao for possivel o
+   usuario deve informar a raiz dos projetos pra poder extrair tudo
+   por la". Antes de implementar qualquer coisa, fui ler
+   internal/config/projects.go pra confirmar o que realmente esta
+   guardado no SQLite - a tabela "projects" so tem name/path/dialect/
+   created_at, NENHUM conteudo de arquivo, nenhum zip. Ou seja, o
+   "descompactar" do usuario nao era literal (nao existe nada
+   compactado pra descompactar) - era "recriar". Implementado assim:
+   escolher um projeto cuja pasta nao existe mais recria a pasta e o
+   arquivo inicial NO MESMO LUGAR (openProject); se MkdirAll falhar de
+   verdade (unidade/caminho original realmente sumiu), pede uma nova
+   raiz (promptProjectRoot) e recria ALI, de uma vez, TODOS os
+   projetos da lista que estao com o caminho ausente, nao so o
+   selecionado (relocateMissingProjects) - atualizando o path salvo de
+   cada um via um metodo novo, config.Store.UpdateProjectPath. Mesma
+   logica duplicada em internal/filemanager (TUI) e internal/gui (GUI),
+   seguindo o padrao ja estabelecido no projeto de nao compartilhar
+   codigo entre as duas interfaces.
+
+Teste cross-platform cuidadoso pro caso "MkdirAll falha de verdade":
+a primeira ideia (substituir a propria pasta do projeto por um
+arquivo comum) nao funciona porque os.Stat nessa pasta continua
+tendo sucesso (e so um arquivo, nao "ausente" do ponto de vista do
+codigo) - corrigido substituindo a pasta PAI inteira por um arquivo,
+assim os.Stat falha (pasta realmente nao existe) E os.MkdirAll
+tambem falha (nao da pra criar diretorio dentro de algo que nao e
+diretorio) - confirmado com um script Go descartavel que o erro do
+Windows e real ("O sistema nao pode encontrar o caminho
+especificado").
+
+go build/go vet/go test ./... limpos. Release v1.72.1 (bloco NEW,
+feature gui-batch-projects, build 1) - so Z, mesma feature nomeada
+da v1.72.0, ja que e correcao do mesmo corte, nao feature nova.
+
+-------------------------------------------------------------------
+MARCO 2026-12-10: EDITOR DA GUI RETOMADO - FASES 1 E 2 (v1.73.0)
+-------------------------------------------------------------------
+Na mesma conversa, depois de corrigir o FileManager, o usuario pediu
+explicitamente pra seguir pra "proxima fase do editor" - ou seja,
+retomar o editor da GUI com paridade de tecla com o WibEdit da TUI,
+cuja pesquisa de viabilidade ja tinha sido feita e documentada no
+marco "EDITOR DA GUI COM PARIDADE DE TECLA" acima, mas cuja
+implementacao tinha sido deliberadamente adiada pra comecar o Bloco 7
+pelo FileManager primeiro.
+
+Implementado as Fases 1 e 2 do plano de 5 fases registrado no
+OUTLINE.md:
+
+Fase 1 (internal/editor/gui_view.go, gui_editor.go, gui_keys.go):
+GUIEditorView, um widget.TextGrid focavel que despacha pelas MESMAS
+tabelas commands()/neKeyCommands que a TUI ja usa - nenhuma logica de
+edicao foi reescrita, so a traducao de tecla do Fyne, que normaliza os
+dois caminhos de tecla disjuntos que o Fyne usa (Focusable.TypedKey
+pra tecla sem modificador, Shortcutable.TypedShortcut pra Ctrl/Alt,
+incluindo os atalhos PROPRIOS do Fyne como ShortcutUndo/
+ShortcutSelectAll que interceptam Ctrl-Z/Ctrl-A antes de um
+desktop.CustomShortcut generico chegar a existir - confirmado lendo o
+driver de desktop do Fyne direto do codigo fonte, nao da
+documentacao) de volta pras mesmas strings de comando que a TUI
+produz. Destaque de sintaxe por dialeto reaproveita syntax.go sem
+alteracao nenhuma. Decisao deliberada: quebra de linha automatica
+sempre ligada na GUI (document.wrap=true fixo), diferente da TUI que
+tem ela desligada por padrao - uma janela da GUI e normalmente bem
+mais larga que as 79/80 colunas de um terminal, e isso elimina um eixo
+inteiro de estado (document.left) que essa fase nao precisava.
+
+Fase 2 (gui_block.go, gui_search.go): busca/substituicao e operacoes
+de bloco. Toda a logica PURA ja existente (document.markedBlock,
+indentBlock, findText, matchingBracket, etc. - de search.go/
+block_operations.go/brackets.go) foi reaproveitada sem mudanca
+nenhuma; so os metodos de alto nivel que na TUI sao de *Editor
+(acoplados ao tview - dialogos, e.notice) ganharam um par novo pra
+Fyne (copyBlock, moveBlock, deleteMarkedBlock, promptBlockIndent,
+findSearchText, continueSearch, goToLine, jumpToMatchingBracket,
+replaceAll, etc.), reportando por um callback "say" em vez de
+e.notice, e usando dialog.ShowForm/dialog.ShowConfirm do Fyne em vez
+dos dialogos do tview. Simplificacoes documentadas no proprio codigo:
+block.copy/move perderam a logica de "arquivo parcial carregado"
+(file.load-more) que so existe na TUI; search.replace e "substituir
+tudo" de uma vez, nao o loop de confirmar cada ocorrencia que o
+WibEdit tem. Como a maioria dos comandos de Bloco nao tem tecla
+propria nem na TUI (so o menu F3), foi adicionado um botao "Bloco" que
+abria uma lista num dialog.NewCustom (um pop-up - isso seria trocado
+por um menu de verdade no proximo marco, a pedido do usuario). Busca
+ja tinha tecla pra quase tudo (Ctrl-F/Ctrl-R/Alt-C/Ctrl-C/Ctrl-]), sem
+precisar de botao.
+
+Bug real encontrado e corrigido durante essa fase: gui_keys.go nao
+resolvia Ctrl-C (que o Fyne intercepta como seu proprio
+ShortcutCopy, antes de um CustomShortcut generico) pra busca reversa
+("search.reverse") - a Fase 1 tinha deixado esse caso sem tratamento
+de proposito, porque busca ainda nao existia; a Fase 2 precisava dele,
+entao foi adicionado o case que faltava.
+
+Depois de terminar as duas fases, o usuario e eu decidimos (via
+AskUserQuestion, porque havia trabalho acumulado sem versao: os fixes
+do FileManager do marco anterior + a Fase 1, que nunca tinha sido
+lancada sozinha, + a Fase 2 recem-terminada) separar em 2 releases:
+v1.72.1 (fixes do FileManager, marco acima) e v1.73.0 (editor, Fases 1
+e 2 juntas, ja que a Fase 1 nunca saiu sozinha). Pra conseguir isso
+com um historico git limpo, internal/gui/gui.go (cujo diff mistura as
+duas entregas, porque so ele liga o FileManager ao editor) foi
+temporariamente reduzido pra uma versao sem a dependencia do editor
+pro commit da v1.72.1, verificado que builda/testa sozinho nesse
+estado reduzido, e so depois restaurado pra versao completa pro commit
+da v1.73.0.
+
+go build/go vet/go test ./... limpos. Release v1.73.0 (bloco NEW,
+feature gui-editor, build 0) - feature NOVA (primeira vez que esse
+nome aparece numa release), por isso Y sobe e Z volta a 0.
+
+-------------------------------------------------------------------
+MARCO 2026-12-10: EDITOR DA GUI - MENU EM CASCATA + FASE 3 AUTOCOMPLETE (v1.73.1)
+-------------------------------------------------------------------
+Perguntei ao usuario quais eram as proximas fases do editor e se os
+menus poderiam ser em cascata (de verdade, na barra de menu da
+janela) em vez de pop-up - respondi com uma recomendacao (trocar o
+menu principal da janela dinamicamente ao entrar/sair do editor, igual
+ja se troca o conteudo) sem implementar, por ser uma decisao de
+design. O usuario respondeu "ok, entao faca esta mudanca e a fase 3" -
+ou seja, pediu as duas coisas juntas nesta mesma sessao.
+
+Menu em cascata: o botao "Bloco" do marco anterior (uma lista num
+dialog.NewCustom) foi removido e substituido por dois fyne.Menu de
+verdade - Bloco e Busca - inseridos na barra de menu principal da
+janela, entre File e Setup, SO enquanto o editor esta mostrando (a
+funcao nova internal/gui/gui.go:gobadigMenu(a, w, store,
+activeThemeLabel, editor) constroi o menu completo cada vez que
+showFileManager/showEditor trocam o conteudo da janela - quando
+editor e nil, so File/Setup/Help; quando nao e nil, insere Bloco e
+Busca no meio). GUIEditor.BlockMenu()/SearchMenu()
+(internal/editor/gui_editor.go) constroem os itens a partir das
+MESMAS tabelas neMenus['B']/neMenus['S'] que a TUI ja usa pros seus
+proprios menus F3/F5 - um comando se comporta identico seja por tecla,
+por este menu novo, ou (na TUI) pelo menu de la. search.differences
+fica de fora do menu de Busca - so faz sentido com a 2a janela (Fase
+5, ainda nao implementada).
+
+Fase 3 - autocomplete (internal/editor/gui_autocomplete.go, arquivo
+novo): digitar duas ou mais letras de uma palavra-chave/funcao do
+dialeto ativo abre um popup de sugestoes; Tab/Enter confirma a
+selecionada, Up/Down navega, Esc fecha sem mudar o texto - exatamente
+as mesmas teclas e a mesma logica do autocomplete da TUI
+(autocomplete.go). Reaproveitado sem NENHUMA mudanca: a struct pura
+autocompleteState e as funcoes wordPrefixBeforeCursor/candidatesFor
+(essas ja eram desacopladas de tview/tcell desde que foram escritas).
+Novo so o lado de apresentacao: em vez do overlay que a TUI redesenha
+a cada quadro (drawAutocompletePopup, chamado direto do Editor.Draw),
+a GUI usa um widget.PopUp + widget.List persistente, construido uma
+vez e so reposicionado/re-renderizado a cada tecla - posicionado via
+PopUp.ShowAtRelativePosition relativo a propria GUIEditorView (mesmo
+mecanismo de CanvasForObject que requestFocus ja usava), usando a
+mesma matematica de linha/coluna que a TUI ja tinha pra calcular onde
+ancorar. Interceptacao de Tab/Enter/Up/Down/Esc feita em TypedKey,
+ANTES do despacho normal de tecla, com a mesma prioridade que o
+Capture da TUI ja dava ao e.ac. refreshAutocomplete passou a ser
+chamado de dentro de notify() (sempre, pra qualquer edicao ou
+movimento de cursor) - exatamente o mesmo padrao da TUI (bindWindow
+chama de dentro dos callbacks changed/moved, nao do tratamento de
+tecla direto), o que tem uma consequencia sutil e intencional: fechar
+o popup com closeAutocomplete() e so "instantaneo" - se o comando que
+fechou tambem chamar notify() com o cursor ainda no meio de uma
+palavra que bate o prefixo, o popup REABRE sozinho (isso NAO e um bug
+introduzido por mim, e assim que o design da TUI sempre funcionou;
+descobri isso quando um teste meu falhou exatamente por essa razao e
+corrigi o TESTE, nao o codigo, depois de confirmar que o mesmo
+aconteceria na TUI original).
+
+"Colchete" da Fase 3 (o nome completo no plano e "autocomplete +
+colchete"): confirmado que isso ja estava coberto pelo search.bracket
+(Ctrl-]) que a Fase 2 ja tinha ligado - o WibEdit nunca teve um
+destaque de colchete correspondente sempre-ligado pra portar, so o
+comando de SALTAR pro par (que e o mesmo nas duas fases). Documentado
+isso no codigo e no CHANGELOG em vez de inventar uma feature que nem a
+TUI tem.
+
+go build/go vet/go test ./... limpos (incluindo testes novos:
+gui_autocomplete_test.go, os de menu em gui_editor_test.go, e
+internal/gui/menu_test.go pra gobadigMenu). Release v1.73.1 (bloco
+NEW, feature gui-editor, build 1) - continuacao da MESMA feature
+nomeada da v1.73.0 (nao e feature nova), por isso so Z sobe.
+
+PROXIMOS PASSOS: Fases 4 (impressao/PDF) e 5 (manual/outline/2a
+janela/split) do editor da GUI continuam pendentes - cada uma
+candidata a release propria, como as 3 anteriores. Fora isso, Bloco 7
+(GUI) nao tem mais nenhum item marcado como pendente no backlog alem
+dessas duas fases e dos itens de menor prioridade ja registrados
+(tela de configuracao grafica equivalente a TUI, feedback visual de
+erro de pre-processamento, integracao com emulador, visualizador de
+manual embutido na GUI) - nenhum deles foi pedido ainda pelo usuario.
