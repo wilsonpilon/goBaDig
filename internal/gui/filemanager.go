@@ -11,10 +11,11 @@
 //
 // Scope for this first version, kept deliberately smaller than the
 // TUI's file manager: browse, Compile, Execute, Copy, Move, New
-// Folder, Delete. Not yet ported: Insert-to-mark + batch compile
-// (F2's multi-file mode) and the New Project/Project List dialogs
-// (Ctrl+N/Ctrl+P in the TUI) - both are real features, deferred to a
-// follow-up slice rather than growing this one further.
+// Folder, Delete. Mark-to-batch-compile (the "Marcar" button, GUI
+// equivalent of Insert+F2 in the TUI) and the New Project/Project
+// List dialogs (Ctrl+N/Ctrl+P in the TUI) were ported in a follow-up
+// slice - see toggleMark/compileBatch and promptNewProject/
+// promptProjectList below.
 package gui
 
 import (
@@ -36,10 +37,31 @@ import (
 	"github.com/wilsonpilon/goBaDig/internal/chrome"
 	"github.com/wilsonpilon/goBaDig/internal/config"
 	"github.com/wilsonpilon/goBaDig/internal/dialect"
+	"github.com/wilsonpilon/goBaDig/internal/options"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/zx81"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/zxspectrum"
 )
+
+// fmProjectExtensions/fmProjectDialectLabels mirror internal/
+// filemanager/dialogs.go's projectExtensions/projectDialectLabels -
+// duplicated here for the same reason fmCategory above duplicates
+// categorize: small, GUI-rendering-specific, not worth importing a
+// tview-coupled package for.
+var fmProjectExtensions = map[string]string{
+	options.CategoryMSX:        ".dmx",
+	options.CategoryZX81:       ".dzx",
+	options.CategoryZXSpectrum: ".dzs",
+}
+
+var fmProjectDialectLabels = []struct {
+	id    string
+	label string
+}{
+	{options.CategoryMSX, "MSX"},
+	{options.CategoryZX81, "ZX81"},
+	{options.CategoryZXSpectrum, "ZX Spectrum"},
+}
 
 // fmCategory and its extension sets mirror internal/filemanager/
 // panel.go's categorize/fileCategory exactly (same three extension
@@ -103,10 +125,19 @@ type fileRow struct {
 	date *widget.Label
 }
 
-func newFileRow(fm *FileManager, panel, index int, e fmEntry) *fileRow {
+// newFileRow renders marked exactly like internal/filemanager/
+// panel.go's entryLabel does for Insert-tagged entries: a leading
+// chrome.IconMarked plus bold text, so a batch marked for compile
+// looks the same way in both UIs.
+func newFileRow(fm *FileManager, panel, index int, e fmEntry, marked bool) *fileRow {
 	r := &fileRow{fm: fm, panel: panel, index: index}
 	r.bg = canvas.NewRectangle(color.Transparent)
-	r.name = canvas.NewText(fmEntryLabel(e), fmEntryColor(e))
+	label := fmEntryLabel(e)
+	if marked {
+		label = chrome.IconMarked + " " + label
+	}
+	r.name = canvas.NewText(label, fmEntryColor(e))
+	r.name.TextStyle = fyne.TextStyle{Bold: marked}
 	r.size = widget.NewLabel("")
 	r.date = widget.NewLabel("")
 	if !e.isDir {
@@ -154,6 +185,14 @@ type filePanel struct {
 	rows        []*fileRow
 	box         *fyne.Container
 	selectedRow int
+
+	// marked holds the names (not full paths) the user tagged via
+	// toggleMark for a batch operation (currently just compileSelected's
+	// batch-compile mode) - same contract as internal/filemanager/
+	// panel.go's own marked field: keyed by name so a reload() of the
+	// SAME directory keeps it, while a load() into a DIFFERENT
+	// directory clears it (see the dir-changed check in load below).
+	marked map[string]bool
 }
 
 func newFilePanel(fm *FileManager, index int) *filePanel {
@@ -232,19 +271,30 @@ func (p *filePanel) load(dir string) error {
 		}
 		return strings.ToLower(entries[i].name) < strings.ToLower(entries[j].name)
 	})
+	if abs != p.dir {
+		p.marked = nil
+	}
 	p.dir = abs
 	p.entries = entries
-	p.rows = make([]*fileRow, len(entries))
-	objects := make([]fyne.CanvasObject, len(entries))
-	for i, e := range entries {
-		row := newFileRow(p.fm, p.index, i, e)
+	p.selectedRow = -1
+	p.render()
+	return nil
+}
+
+// render rebuilds the panel's row widgets from its current entries and
+// marked set - split out of load so toggleMark/clearMarks (which only
+// change marked state, not the directory listing) can refresh the
+// panel without a fresh os.ReadDir.
+func (p *filePanel) render() {
+	p.rows = make([]*fileRow, len(p.entries))
+	objects := make([]fyne.CanvasObject, len(p.entries))
+	for i, e := range p.entries {
+		row := newFileRow(p.fm, p.index, i, e, p.marked[e.name])
 		p.rows[i] = row
 		objects[i] = row
 	}
 	p.box.Objects = objects
-	p.selectedRow = -1
 	p.box.Refresh()
-	return nil
 }
 
 func (p *filePanel) reload() error { return p.load(p.dir) }
@@ -276,6 +326,48 @@ func (p *filePanel) selectedPath() (string, bool) {
 		return "", false
 	}
 	return filepath.Join(p.dir, e.name), true
+}
+
+func (p *filePanel) toggleMark() {
+	e, ok := p.selected()
+	if !ok || e.isParent() || e.isDir {
+		return
+	}
+	if p.marked == nil {
+		p.marked = make(map[string]bool)
+	}
+	if p.marked[e.name] {
+		delete(p.marked, e.name)
+	} else {
+		p.marked[e.name] = true
+	}
+	next := p.selectedRow
+	p.render()
+	if next+1 < len(p.entries) {
+		next++
+	}
+	p.selectRow(next)
+}
+
+func (p *filePanel) markedPaths() []string {
+	if len(p.marked) == 0 {
+		return nil
+	}
+	paths := make([]string, 0, len(p.marked))
+	for _, e := range p.entries {
+		if p.marked[e.name] {
+			paths = append(paths, filepath.Join(p.dir, e.name))
+		}
+	}
+	return paths
+}
+
+func (p *filePanel) clearMarks() {
+	if len(p.marked) == 0 {
+		return
+	}
+	p.marked = nil
+	p.render()
 }
 
 // FileManager is the GUI's dual-panel browser, wired into the main
@@ -332,15 +424,22 @@ func (fm *FileManager) Content() fyne.CanvasObject {
 		container.NewBorder(widget.NewLabel("Painel 1"), nil, nil, nil, container.NewVScroll(fm.panels[0].box)),
 		container.NewBorder(widget.NewLabel("Painel 2"), nil, nil, nil, container.NewVScroll(fm.panels[1].box)),
 	)
-	toolbar := container.NewHBox(
-		widget.NewButton("Abrir", fm.enterSelected),
-		widget.NewButton("Subir", fm.goUp),
-		widget.NewButton("Compilar", fm.compileSelected),
-		widget.NewButton("Executar", fm.executeSelected),
-		widget.NewButton("Copiar →", fm.copySelected),
-		widget.NewButton("Mover →", fm.moveSelected),
-		widget.NewButton("Nova pasta", fm.promptMkdir),
-		widget.NewButton("Apagar", fm.promptDelete),
+	toolbar := container.NewVBox(
+		container.NewHBox(
+			widget.NewButton("Abrir", fm.enterSelected),
+			widget.NewButton("Subir", fm.goUp),
+			widget.NewButton("Marcar", fm.toggleMark),
+			widget.NewButton("Compilar", fm.compileSelected),
+			widget.NewButton("Executar", fm.executeSelected),
+			widget.NewButton("Copiar", fm.copySelected),
+			widget.NewButton("Mover", fm.moveSelected),
+			widget.NewButton("Nova pasta", fm.promptMkdir),
+			widget.NewButton("Apagar", fm.promptDelete),
+		),
+		container.NewHBox(
+			widget.NewButton("Novo Projeto", fm.promptNewProject),
+			widget.NewButton("Projetos", fm.promptProjectList),
+		),
 	)
 	return container.NewBorder(toolbar, fm.status, nil, nil, panels)
 }
@@ -422,19 +521,60 @@ func (fm *FileManager) compileOneFile(path string) (string, error) {
 	return fmt.Sprintf("compilado: %s + %s", filepath.Base(classicPath), filepath.Base(binaryPath)), nil
 }
 
+func (fm *FileManager) toggleMark() {
+	fm.current().toggleMark()
+}
+
 func (fm *FileManager) compileSelected() {
-	path, ok := fm.current().selectedPath()
-	if !ok {
-		fm.setStatus("selecione um arquivo pra compilar")
+	paths := fm.current().markedPaths()
+	if len(paths) == 0 {
+		path, ok := fm.current().selectedPath()
+		if !ok {
+			fm.setStatus("selecione um arquivo pra compilar")
+			return
+		}
+		paths = []string{path}
+	}
+	if len(paths) > 1 {
+		fm.compileBatch(paths)
 		return
 	}
-	msg, err := fm.compileOneFile(path)
+	msg, err := fm.compileOneFile(paths[0])
 	if err != nil {
 		fm.setStatus("erro ao compilar: " + err.Error())
 		return
 	}
 	_ = fm.current().reload()
 	fm.setStatus(msg)
+}
+
+func (fm *FileManager) compileBatch(paths []string) {
+	lines := make([]string, 0, len(paths))
+	ok, failed := 0, 0
+	for _, path := range paths {
+		base := filepath.Base(path)
+		msg, err := fm.compileOneFile(path)
+		if err != nil {
+			failed++
+			lines = append(lines, fmt.Sprintf("%s: erro: %v", base, err))
+			continue
+		}
+		ok++
+		lines = append(lines, fmt.Sprintf("%s: %s", base, msg))
+	}
+	fm.current().clearMarks()
+	_ = fm.current().reload()
+	_ = fm.other().reload()
+	fm.setStatus(fmt.Sprintf("lote: %d compilado(s), %d erro(s)", ok, failed))
+	fm.showBatchLog(fmt.Sprintf("Compilacao em lote (%d arquivos)", len(paths)), lines)
+}
+
+func (fm *FileManager) showBatchLog(title string, lines []string) {
+	content := widget.NewLabel(strings.Join(lines, "\n"))
+	content.Wrapping = fyne.TextWrapWord
+	d := dialog.NewCustom(title, "Fechar", container.NewVScroll(content), fm.window)
+	d.Resize(fyne.NewSize(480, 360))
+	d.Show()
 }
 
 func (fm *FileManager) executeSelected() {
@@ -543,6 +683,89 @@ func (fm *FileManager) promptMkdir() {
 			_ = fm.current().reload()
 			fm.setStatus("pasta criada: " + entry.Text)
 		}, fm.window)
+}
+
+func (fm *FileManager) promptNewProject() {
+	labels := make([]string, len(fmProjectDialectLabels))
+	for i, d := range fmProjectDialectLabels {
+		labels[i] = d.label
+	}
+	nameEntry := widget.NewEntry()
+	parentEntry := widget.NewEntry()
+	parentEntry.SetText(fm.current().dir)
+	dialectSelect := widget.NewSelect(labels, nil)
+	dialectSelect.SetSelected(labels[0])
+	items := []*widget.FormItem{
+		widget.NewFormItem("Nome", nameEntry),
+		widget.NewFormItem("Pasta", parentEntry),
+		widget.NewFormItem("Dialeto", dialectSelect),
+	}
+	dialog.ShowForm("Novo Projeto", "Criar", "Cancelar", items, func(ok bool) {
+		if !ok {
+			return
+		}
+		dialectID := fmProjectDialectLabels[0].id
+		for _, d := range fmProjectDialectLabels {
+			if d.label == dialectSelect.Selected {
+				dialectID = d.id
+			}
+		}
+		fm.createProject(nameEntry.Text, parentEntry.Text, dialectID)
+	}, fm.window)
+}
+
+func (fm *FileManager) createProject(name, parent, dialectID string) {
+	if name == "" {
+		fm.setStatus("o projeto precisa de um nome")
+		return
+	}
+	path := filepath.Join(parent, name)
+	err := fm.store.CreateProject(name, path, dialectID)
+	_ = fm.current().load(parent)
+	if err != nil {
+		fm.setStatus("erro ao criar projeto: " + err.Error())
+		return
+	}
+	starter := filepath.Join(path, "main"+fmProjectExtensions[dialectID])
+	if _, statErr := os.Stat(starter); os.IsNotExist(statErr) {
+		_ = os.WriteFile(starter, []byte{}, 0o644)
+	}
+	_ = fm.current().load(path)
+	fm.setStatus(fmt.Sprintf("projeto %q criado em %s", name, path))
+}
+
+func (fm *FileManager) promptProjectList() {
+	projects, err := fm.store.ListProjects()
+	if err != nil {
+		fm.setStatus("erro ao listar projetos: " + err.Error())
+		return
+	}
+	if len(projects) == 0 {
+		fm.setStatus("nenhum projeto salvo ainda")
+		return
+	}
+
+	list := widget.NewList(
+		func() int { return len(projects) },
+		func() fyne.CanvasObject { return widget.NewLabel("") },
+		func(id widget.ListItemID, o fyne.CanvasObject) {
+			p := projects[id]
+			o.(*widget.Label).SetText(fmt.Sprintf("%s (%s) - %s", p.Name, p.Dialect, p.Path))
+		},
+	)
+	var d dialog.Dialog
+	list.OnSelected = func(id widget.ListItemID) {
+		p := projects[id]
+		if err := fm.current().load(p.Path); err != nil {
+			fm.setStatus("erro: " + err.Error())
+		} else {
+			fm.setStatus(fmt.Sprintf("projeto %q aberto", p.Name))
+		}
+		d.Hide()
+	}
+	d = dialog.NewCustom("Projetos", "Fechar", list, fm.window)
+	d.Resize(fyne.NewSize(480, 320))
+	d.Show()
 }
 
 func (fm *FileManager) promptDelete() {

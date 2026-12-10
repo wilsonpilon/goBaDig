@@ -6,7 +6,20 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/wilsonpilon/goBaDig/internal/config"
+	"github.com/wilsonpilon/goBaDig/internal/options"
 )
+
+func newGUITestStore(t *testing.T) *config.Store {
+	t.Helper()
+	store, err := config.Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	return store
+}
 
 func TestFmCategorizeMatchesExtension(t *testing.T) {
 	cases := map[string]fmCategory{
@@ -198,5 +211,136 @@ func TestCopyFileCopiesContentAndCopyDirCopiesTree(t *testing.T) {
 
 	if err := copyDir(srcDir, destDir); err == nil {
 		t.Fatal("copyDir into an existing destination should fail, got nil error")
+	}
+}
+
+
+func TestFilePanelToggleMarkTagsEntryAndAdvancesSelection(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.dmx", "b.dmx"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fm := &FileManager{status: widget.NewLabel("")}
+	p := newFilePanel(fm, 0)
+	fm.panels[0] = p
+	fm.panels[1] = newFilePanel(fm, 1)
+	if err := p.load(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	idx := -1
+	for i, e := range p.entries {
+		if e.name == "a.dmx" {
+			idx = i
+		}
+	}
+	if idx < 0 {
+		t.Fatalf("expected an a.dmx entry, got %v", p.entries)
+	}
+	p.selectRow(idx)
+	p.toggleMark()
+
+	if !p.marked["a.dmx"] {
+		t.Fatalf("expected a.dmx to be marked")
+	}
+	if p.selectedRow != idx+1 {
+		t.Fatalf("selectedRow after toggleMark = %d, want %d (advanced by one)", p.selectedRow, idx+1)
+	}
+
+	paths := p.markedPaths()
+	want, _ := filepath.Abs(filepath.Join(dir, "a.dmx"))
+	if len(paths) != 1 || paths[0] != want {
+		t.Fatalf("markedPaths() = %v, want [%q]", paths, want)
+	}
+
+	p.clearMarks()
+	if len(p.marked) != 0 {
+		t.Fatalf("expected marks cleared, got %v", p.marked)
+	}
+	if paths := p.markedPaths(); paths != nil {
+		t.Fatalf("markedPaths() after clearMarks = %v, want nil", paths)
+	}
+}
+
+func TestFilePanelLoadIntoDifferentDirectoryClearsMarks(t *testing.T) {
+	root := t.TempDir()
+	sub := filepath.Join(root, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "a.dmx"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	fm := &FileManager{status: widget.NewLabel("")}
+	p := newFilePanel(fm, 0)
+	fm.panels[0] = p
+	fm.panels[1] = newFilePanel(fm, 1)
+	if err := p.load(root); err != nil {
+		t.Fatal(err)
+	}
+	for i, e := range p.entries {
+		if e.name == "a.dmx" {
+			p.selectRow(i)
+		}
+	}
+	p.toggleMark()
+	if len(p.marked) == 0 {
+		t.Fatal("expected a.dmx to be marked before navigating away")
+	}
+
+	if err := p.load(sub); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.marked) != 0 {
+		t.Fatalf("expected marks cleared after navigating to a different directory, got %v", p.marked)
+	}
+}
+
+func TestGUICreateProjectThenListAppearsInProjectsList(t *testing.T) {
+	store := newGUITestStore(t)
+	parent := t.TempDir()
+	fm := &FileManager{store: store, status: widget.NewLabel("")}
+	fm.panels[0] = newFilePanel(fm, 0)
+	fm.panels[1] = newFilePanel(fm, 1)
+	_ = fm.panels[0].load(parent)
+
+	fm.createProject("MeuJogo", parent, options.CategoryMSX)
+
+	projects, err := store.ListProjects()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(projects) != 1 || projects[0].Name != "MeuJogo" {
+		t.Fatalf("ListProjects() = %+v, want one project named MeuJogo", projects)
+	}
+	wantDir, _ := filepath.Abs(filepath.Join(parent, "MeuJogo"))
+	if fm.current().dir != wantDir {
+		t.Fatalf("active panel dir = %q, want %q", fm.current().dir, wantDir)
+	}
+	starter := filepath.Join(wantDir, "main.dmx")
+	if _, err := os.Stat(starter); err != nil {
+		t.Fatalf("expected starter file %s: %v", starter, err)
+	}
+}
+
+func TestGUICreateProjectRejectsEmptyName(t *testing.T) {
+	store := newGUITestStore(t)
+	parent := t.TempDir()
+	fm := &FileManager{store: store, status: widget.NewLabel("")}
+	fm.panels[0] = newFilePanel(fm, 0)
+	fm.panels[1] = newFilePanel(fm, 1)
+	_ = fm.panels[0].load(parent)
+
+	fm.createProject("", parent, options.CategoryMSX)
+
+	projects, err := store.ListProjects()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(projects) != 0 {
+		t.Fatalf("expected no project created, got %+v", projects)
 	}
 }
