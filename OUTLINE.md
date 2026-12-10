@@ -19,8 +19,8 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.71.0`** (bloco `NEW`, feature
-`gui-filemanager`) — 2026-12-09. **Blocos 0-6 completos**
+**Versão publicada mais recente: `v1.72.0`** (bloco `NEW`, feature
+`gui-batch-projects`) — 2026-12-10. **Blocos 0-6 completos**
 (fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI);
 **Bloco 7 (GUI) ganhou seu primeiro comando real** - um FileManager de
 duas colunas (navegar/compilar/executar/copiar/mover/criar pasta/
@@ -80,18 +80,20 @@ registrados nas releases anteriores. Resumo por bloco:
   vez com log combinado) e cópia recursiva de diretório (`v1.64.0`,
   2026-12-09 - fechou o último gap real da auditoria de paridade
   TUI/CLI de 2026-11-29; ver Bloco 6 abaixo).
-- **Bloco 7** (GUI): **primeiro comando real em `v1.71.0`**
-  (2026-12-09) - FileManager de duas colunas (`internal/gui/
-  filemanager.go`), mesma função de "centro de controle" da TUI:
-  navegar, Compilar, Executar, Copiar, Mover, Nova pasta, Apagar -
-  reaproveitando as mesmas funções de `internal/dialect`/`internal/
-  platforms/*` que a TUI já usa, sem lógica de conversão nova. Marcar
-  arquivos (lote) e Novo Projeto/Lista de Projetos ficaram de fora
-  deste primeiro corte, de propósito (ver `CHANGELOG.md`/`docs/
-  releases/v1.71.0.md`). Editor GUI com paridade de tecla com o
-  WibEdit da TUI: pesquisa de viabilidade feita e documentada (ver a
-  entrada detalhada no backlog do Bloco 7 abaixo), implementação
-  adiada por pedido do usuário - decidiu-se começar pelo FileManager.
+- **Bloco 7** (GUI): primeiro comando real em `v1.71.0` (2026-12-09)
+  - FileManager de duas colunas (`internal/gui/filemanager.go`),
+  mesma função de "centro de controle" da TUI: navegar, Compilar,
+  Executar, Copiar, Mover, Nova pasta, Apagar - reaproveitando as
+  mesmas funções de `internal/dialect`/`internal/platforms/*` que a
+  TUI já usa, sem lógica de conversão nova. Os dois itens deixados de
+  fora desse primeiro corte - marcar arquivos (lote) e Novo Projeto/
+  Lista de Projetos - **chegaram em `v1.72.0`** (2026-12-10): botão
+  **Marcar** + **Compilar** em modo lote, e botões **Novo Projeto**/
+  **Projetos** abrindo os mesmos diálogos que a TUI já tinha (ver
+  `CHANGELOG.md`/`docs/releases/v1.72.0.md`). Editor GUI com
+  paridade de tecla com o WibEdit da TUI: pesquisa de viabilidade
+  feita e documentada (ver a entrada detalhada no backlog do Bloco 7
+  abaixo), implementação ainda adiada por pedido do usuário.
 
 Estado anterior (histórico, mantido abaixo sem apagar): CLI/TUI/GUI com temas
 persistidos, TUI no visual retrô MS-DOS (ver Bloco 6), editor WibEdit
@@ -5114,6 +5116,17 @@ ainda não chamam nenhum desses comandos.
   deste primeiro corte, de propósito: marcar arquivos pra compilação
   em lote (`Insert`+`F2` na TUI) e Novo Projeto/Lista de Projetos
   (`Ctrl+N`/`Ctrl+P` na TUI) — `v1.71.0`, 2026-12-09.
+- [x] **Marcar arquivos + compilação em lote, e Novo Projeto/Lista de
+  Projetos na GUI** - os dois itens deixados de fora do primeiro
+  corte do FileManager acima: botão **Marcar** (equivalente ao
+  `Insert` da TUI, mesmo ícone `✓`+negrito de `panel.go`) tageia o
+  arquivo selecionado; com algo marcado, **Compilar** passa a
+  compilar o lote inteiro (`compileBatch`, um erro não para o resto)
+  e mostra o resultado numa janela com rolagem (`showBatchLog`);
+  botões **Novo Projeto**/**Projetos** (equivalentes a `Ctrl+N`/
+  `Ctrl+P`) abrem os mesmos diálogos da TUI via Fyne
+  (`dialog.ShowForm`/`widget.NewList`), reaproveitando
+  `config.Store.CreateProject`/`ListProjects` — `v1.72.0`, 2026-12-10.
 - [x] Catálogo inicial de seis temas coloridos para GUI, com seleção
   pelo menu `Setup > Install`; a seleção ativa é gravada no SQLite e o
   tema é aplicado imediatamente e restaurado na próxima inicialização.

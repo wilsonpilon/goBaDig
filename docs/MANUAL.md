@@ -461,10 +461,22 @@ confirmação). Compilar/Executar chamam exatamente a mesma conversão
 usada em todo o resto do programa (CLI, console, TUI) - mesmos
 dialetos, mesmos relatórios, mesmo comportamento.
 
-Ainda não portados da TUI pra GUI: marcar vários arquivos pra
-compilar em lote (`Insert` + `F2` na TUI) e os diálogos de Novo
-Projeto/Lista de Projetos (`Ctrl+N`/`Ctrl+P` na TUI) - pra esses dois,
-use a TUI (`--tui`) por enquanto.
+**Marcar** (desde a `v1.72.0`) tageia o arquivo selecionado (ícone
+`✓`, texto em negrito) e avança a seleção pra linha seguinte -
+equivalente ao `Insert` da TUI. Com um ou mais arquivos marcados,
+**Compilar** passa a compilar todos de uma vez (equivalente ao `F2`
+da TUI em modo lote), mostrando o resultado de cada arquivo numa
+janela com rolagem em vez da barra de status (que só cabe uma
+mensagem); as marcas são limpas ao final do lote.
+
+Uma segunda fileira de botões, também desde a `v1.72.0`: **Novo
+Projeto** (equivalente ao `Ctrl+N` da TUI) pede nome, pasta-pai
+(pré-preenchida com a pasta aberta na coluna ativa) e dialeto (MSX/
+ZX81/ZX Spectrum); cria uma subpasta com esse nome dentro da
+pasta-pai, um arquivo inicial `main` com a extensão do dialeto
+escolhido, e salva o projeto no mesmo catálogo SQLite que a TUI usa.
+**Projetos** (equivalente ao `Ctrl+P` da TUI) lista os projetos
+salvos; escolher um navega a coluna ativa direto pra sua pasta.
 
 ### O agente de IA (menu `Agent`, TUI, desde a `v1.68.0`)
 

@@ -35,6 +35,54 @@ exata do pacote.
 
 ---
 
+## [1.72.0] — 2026-12-10 — bloco **NEW**, feature **gui-batch-projects** (build 0)
+
+Completa, no FileManager da GUI (`internal/gui/filemanager.go`), os
+dois itens deixados de propósito fora do primeiro corte da `v1.71.0`
+("os dois ficam pra uma entrega seguinte"): marcar vários arquivos pra
+compilar em lote, e os diálogos de Novo Projeto/Lista de Projetos -
+os mesmos dois recursos que o equivalente da TUI (`internal/
+filemanager`) já tinha.
+
+- **Marcar + compilação em lote** (botão **Marcar**, equivalente ao
+  `Insert` da TUI): tageia o arquivo selecionado no painel ativo
+  (ícone `✓` + negrito, mesmo tratamento visual que `panel.go`
+  (TUI) da a uma entrada marcada) e avança a seleção em uma linha.
+  `filePanel.toggleMark`/`markedPaths`/`clearMarks` espelham os
+  métodos de mesmo nome em `internal/filemanager/panel.go`; `marked`
+  é mantido num `map[string]bool` que sobrevive a um `reload()` da
+  MESMA pasta mas é limpo ao `load()` de uma pasta diferente - mesma
+  regra da TUI. O botão **Compilar** passou a checar `markedPaths()`
+  primeiro: com um ou mais arquivos marcados, chama o novo
+  `compileBatch` (um erro não interrompe o resto do lote) e mostra o
+  resultado por arquivo numa janela com rolagem (`showBatchLog`,
+  `dialog.NewCustom` + `container.NewVScroll`) em vez da barra de
+  status, que só comporta uma mensagem; sem nenhuma marca, o
+  comportamento de arquivo único de antes continua idêntico.
+- **Novo Projeto/Lista de Projetos** (botões **Novo Projeto**/
+  **Projetos**, equivalentes a `Ctrl+N`/`Ctrl+P` na TUI):
+  `promptNewProject` pede nome, pasta-pai (pré-preenchida com a pasta
+  da coluna ativa) e dialeto (MSX/ZX81/ZX Spectrum, via
+  `widget.Select`); `createProject` cria uma subpasta com esse nome
+  dentro da pasta-pai, grava um arquivo inicial `main<ext>` vazio e
+  salva o projeto em `config.Store` (mesma tabela `projects` que a
+  TUI usa) - mesma lógica que `internal/filemanager/dialogs.go`'s
+  `createProject`, sem o passo de abrir no editor (a GUI ainda não
+  tem um editor embutido). `promptProjectList` lista os projetos
+  salvos (`widget.NewList`) e navega a coluna ativa pra sua pasta ao
+  escolher um. `fmProjectExtensions`/`fmProjectDialectLabels`
+  duplicam os mapas equivalentes de `dialogs.go` pelo mesmo motivo
+  que `fmCategorize` já duplicava `categorize` nesse arquivo: GUI-
+  específico, pequeno, não compensa importar um pacote acoplado a
+  `tview`/`tcell` só por isso.
+- Testes novos em `internal/gui/filemanager_test.go`: `toggleMark`
+  marca e avança a seleção, `markedPaths`/`clearMarks`, marcas
+  perdidas ao navegar para outra pasta mas preservadas num
+  `reload()`, criação de projeto (aparece em `ListProjects`, cria o
+  arquivo inicial, rejeita nome vazio).
+- `docs/MANUAL.md`: subseção do gerenciador de arquivos da GUI
+  atualizada com os dois recursos novos.
+
 ## [1.71.0] — 2026-12-09 — bloco **NEW**, feature **gui-filemanager** (build 0)
 
 Primeiro comando real do Bloco 7 (GUI, Fyne) além do stub (`File >
