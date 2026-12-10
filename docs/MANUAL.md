@@ -396,9 +396,14 @@ emulador padrão daquela plataforma; `Ctrl+N` cria um **projeto** novo
 (nome, pasta pai - criada se não existir -, dialeto; o projeto ganha
 sua própria subpasta dentro dela, nomeada igual o projeto, pra manter
 os arquivos organizados; já gera `main<ext>` -
-`main.dmx`/`main.dzx`/`main.dzs` - e abre no editor) e `Ctrl+P` lista
-os projetos já salvos, pulando o painel ativo direto pra pasta
-escolhida. `Esc`/`F10` fecha o gerenciador e volta pro desktop.
+`main.dmx`/`main.dzx`/`main.dzs` - e abre no editor; desde a `v1.72.1`
+esse arquivo inicial não é mais vazio, é um programa mínimo de verdade
+por dialeto) e `Ctrl+P` lista os projetos já salvos, pulando o painel
+ativo direto pra pasta escolhida - desde a `v1.72.1`, escolher um
+projeto cuja pasta não existe mais a recria no mesmo lugar (ou, se
+nem isso for possível, pede uma nova raiz de projetos e recria ali
+todo projeto da lista com a pasta ausente, não só o escolhido).
+`Esc`/`F10` fecha o gerenciador e volta pro desktop.
 Operações de arquivo são só locais nesta versão (nenhuma integração
 com um `.DSK` montado ainda).
 
@@ -477,6 +482,22 @@ pasta-pai, um arquivo inicial `main` com a extensão do dialeto
 escolhido, e salva o projeto no mesmo catálogo SQLite que a TUI usa.
 **Projetos** (equivalente ao `Ctrl+P` da TUI) lista os projetos
 salvos; escolher um navega a coluna ativa direto pra sua pasta.
+Desde a `v1.72.1`, essa fileira também tem **Novo arquivo**
+(equivalente ao `F3` da TUI): pede um nome, cria um arquivo vazio na
+pasta aberta na coluna ativa e já abre no editor; **Abrir**/duplo
+clique num arquivo (não numa pasta) também abre no editor.
+
+Desde a `v1.72.1`, o arquivo inicial de **Novo Projeto** (GUI e TUI)
+não é mais vazio: é um programa mínimo de verdade por dialeto - limpa
+a tela, escreve `HELLO WORLD` e espera uma tecla ser pressionada -
+verificado compilando cada um (`internal/dialect.StarterProgram`).
+Também desde a `v1.72.1`, escolher em **Projetos**/`Ctrl+P` um projeto
+cuja pasta não existe mais (apagada, movida, ou numa unidade que não
+está mais acessível) não falha mais em silêncio: a pasta é recriada no
+mesmo lugar, com o mesmo arquivo inicial de um projeto novo; se nem
+isso for possível (a unidade/caminho original realmente não existe
+mais), é pedida uma nova raiz de projetos, e **todo** projeto da lista
+que estiver com a pasta ausente é recriado ali de uma vez.
 
 ### O agente de IA (menu `Agent`, TUI, desde a `v1.68.0`)
 

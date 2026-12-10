@@ -35,6 +35,35 @@ exata do pacote.
 
 ---
 
+## [1.72.1] — 2026-12-10 — bloco **NEW**, feature **gui-batch-projects** (build 1)
+
+Tres correcoes relatadas em testes manuais da `v1.72.0`, todas na
+mesma area (criacao/listagem de projetos no FileManager, TUI e GUI):
+
+- **Arquivo inicial de projeto nao era mais vazio**: `Ctrl+N` (TUI) e
+  **Novo Projeto** (GUI) escreviam um `main.dmx`/`.dzx`/`.dzs` vazio.
+  Agora escrevem um programa minimo de verdade por dialeto - limpa a
+  tela, escreve `HELLO WORLD`, espera uma tecla - escrito a mao a
+  partir de exemplos reais do projeto (`badig/examples/`) e verificado
+  compilando cada um pelo pipeline real (`internal/dialect.
+  StarterProgram`, usado pelas duas interfaces, sem duplicar o texto
+  do programa).
+- **GUI sem comando de "criar arquivo novo"**: a TUI ja tinha `F3`
+  desde a `v1.42.0`; a GUI nao tinha equivalente nenhum, entao nao
+  havia como colocar um arquivo no editor pra testar. Novo botao
+  **Novo arquivo** no FileManager da GUI, espelhando o `F3` da TUI:
+  pede um nome, cria um arquivo vazio na pasta ativa e abre direto no
+  editor.
+- **Projeto com a pasta apagada/movida ficava preso na lista pra
+  sempre**: escolher um projeto em **Projetos**/`Ctrl+P` cuja pasta nao
+  existe mais no disco so mostrava "erro: ..." e nada mudava. Agora
+  `openProject` recria a pasta no mesmo lugar (com o mesmo arquivo
+  inicial de um projeto novo); se isso tambem falhar - a unidade/
+  caminho original de fato nao existe mais -, pede uma nova raiz de
+  projetos e recria ali, de uma vez, TODO projeto da lista cujo
+  caminho esteja ausente (`relocateMissingProjects` +
+  `config.Store.UpdateProjectPath`, novo), nao so o escolhido.
+
 ## [1.72.0] — 2026-12-10 — bloco **NEW**, feature **gui-batch-projects** (build 0)
 
 Completa, no FileManager da GUI (`internal/gui/filemanager.go`), os
