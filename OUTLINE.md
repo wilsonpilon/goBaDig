@@ -21,12 +21,13 @@
 
 **Versão publicada mais recente: `v1.73.1`** (bloco `NEW`, feature
 `gui-editor`) — 2026-12-10. **Blocos 0-6 completos**
-(fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI);
-**Bloco 7 (GUI) ganhou seu primeiro comando real** - um FileManager de
-duas colunas (navegar/compilar/executar/copiar/mover/criar pasta/
-apagar), ver abaixo - mas ainda é a maior parte stub (`File > Exit`/
-`Help > About` sem mudança). Além dos blocos planejados, o projeto
-entregou o
+(fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI).
+**Bloco 7 (GUI)** já tem um FileManager funcional e o editor WibEdit
+integrado, com as Fases 1-3 do editor concluídas; a release `v1.73.1`
+entregou autocomplete e menus em cascata. Permanecem pendentes as Fases
+4-5 do editor (impressão/PDF e manual/outline/segunda janela), além dos
+itens gráficos listados no backlog abaixo. Além dos blocos planejados,
+o projeto entregou o
 **agente de IA embutido na TUI** (ideia do usuário; existia um
 `VENICE.md`/`venice/` com outro objetivo - dar contexto a uma IA
 externa pra gerar um plugin por fora, nunca executado - esta entrega é
@@ -100,10 +101,11 @@ registrados nas releases anteriores. Resumo por bloco:
   original não existir mais - `openProject`/`relocateMissingProjects`,
   TUI e GUI). O **editor GUI com paridade de tecla com o WibEdit da
   TUI**, cuja implementação tinha sido adiada por pedido do usuário,
-  foi retomado e chegou em `v1.73.0`: Fases 1 (edição de janela única)
-  e 2 (busca/substituir + bloco) de um plano de 5 - ver a entrada
-  detalhada no backlog do Bloco 7 abaixo. Fases 3-5 (autocomplete,
-  impressão/PDF, manual/outline/segunda janela) continuam pendentes.
+  foi retomado e chegou em `v1.73.0`/`v1.73.1`: Fases 1 (edição de
+  janela única), 2 (busca/substituir + bloco) e 3 (autocomplete) de um
+  plano de 5 concluídas - ver a entrada detalhada no backlog do Bloco 7
+  abaixo. Fases 4-5 (impressão/PDF e manual/outline/segunda janela)
+  continuam pendentes.
 
 Estado anterior (histórico, mantido abaixo sem apagar): CLI/TUI/GUI com temas
 persistidos, TUI no visual retrô MS-DOS (ver Bloco 6), editor WibEdit
@@ -5258,7 +5260,9 @@ Notepad++/UltraEdit (opcional, "se for possível").
 - [x] Editor próprio baseado no Norton Editor 2.0 — **integrado em
   2026-11-21** como WibEdit (`internal/editor`, portado de
   `E:\wibworks`), embutido na TUI via menu **Editor > Open**. Ver
-  Bloco 6. Versão GUI do mesmo editor ainda não portada. **Destaque
+  Bloco 6. A versão GUI do mesmo editor foi portada em `v1.73.0` e
+  recebeu busca/blocos e autocomplete em `v1.73.0`/`v1.73.1`; as Fases
+  4-5 seguem pendentes no Bloco 7. **Destaque
   de sintaxe por dialeto adicionado em 2026-11-27 (v1.46.0)** -
   baseado no MESMO material Sublime/VSCode listado acima, ver Bloco
   6 pro detalhamento completo (tokenizador próprio, independente do

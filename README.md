@@ -1,31 +1,16 @@
 # goBaDig
 
-**Basic Dignified Suite, em Go** — um pré-processador de BASIC para
-**MSX**, **ZX81** e **ZX Spectrum**, com CLI, TUI e GUI, e um VSIX único
-para VSCode cobrindo os três dialetos.
+**Basic Dignified Suite, reescrita em Go**: ferramentas para escrever
+e converter BASIC Dignified para **MSX**, **ZX81** e **ZX Spectrum**.
+O programa oferece linha de comando (CLI), interface de terminal (TUI)
+e interface gráfica (GUI).
 
-> Status: **v1.60.0**. Ciclo completo **editar→compilar→testar num
-> emulador real** funciona via CLI/console/TUI nas **3 plataformas**
-> (MSX/ZX81/ZX Spectrum): `goBaDig <arquivo.dmx|.dzx|.dzs>` compila
-> (gera a listagem Classic numerada + o binário/fita tokenizado) e
-> `goBaDig --execute <arquivo>` compila e abre num emulador real
-> (openMSX/fMSX/blueMSX+ no MSX; EightyOne/ZEsarUX no ZX81/ZX
-> Spectrum, via `--emulator <nome>`) — validado byte a byte contra o
-> `badig.py` original. **Bloco 5 (CLI) fechado por completo**: toda
-> opção de configuração (comum + por plataforma, os 5 relatórios de
-> depuração, nível de verbosidade) chega de verdade na compilação,
-> com override de uma chamada só (`goBaDig --<opção> <arquivo>`) ou
-> persistida (`set`/`settings` no console/CLI, painéis `Setup` na
-> TUI). A **TUI** tem um editor de texto completo integrado — WibEdit,
-> com destaque de sintaxe pros três dialetos + Z80/asMSX, manual
-> embutido (`Shift+F1`) — e um **gerenciador de arquivos de dois
-> painéis** como centro de controle (compila/executa/cria/move
-> arquivos e projetos). A **GUI** ainda não chama nenhum desses
-> comandos (só abre/fecha). Ver [`OUTLINE.md`](OUTLINE.md) — seção
-> "Estado atual" no topo — para o estado real de cada bloco de
-> trabalho (é a fonte de verdade que sobrevive a uma máquina nova;
-> [`resume.txt`](resume.txt) é local e não versionado, só existe nesta
-> máquina).
+> **Estado: `v1.73.1` — 10 de dezembro de 2026.** A conversão pelas
+> três plataformas está disponível no CLI e na TUI. A GUI já tem
+> gerenciador de arquivos e editor integrado, incluindo busca,
+> operações de bloco e autocomplete. As próximas etapas do editor GUI
+> são impressão/PDF e manual/outline/segunda janela; veja o
+> [`OUTLINE.md`](OUTLINE.md) para o estado detalhado.
 
 ## O que é
 
@@ -48,71 +33,78 @@ depender de Python/venv para o caminho principal. O suporte a **CoCo**
 
 ## Plataformas suportadas
 
-| Plataforma | Extensão Dignified | Extensão Classic | Binário / mídia |
+| Plataforma | Fonte Dignified | Listagem BASIC | Saída tokenizada |
 | :-- | :-- | :-- | :-- |
-| MSX | `.DMX` | `.AMX` | `.BMX`, planejado `.CAS` e `.DSK` |
-| ZX81 | `.DZX` | `.AZX` | `.p`, planejado `.81`/`.p81` |
-| ZX Spectrum 48K/128K | `.DZS` | `.AZS` | `.TAP` / `.TZX` (Z80/SNA e `.DSK` +3 planejados) |
+| MSX | `.dmx` | `.amx` | `.bmx` |
+| ZX81 | `.dzx` | `.azx` | `.p` |
+| ZX Spectrum | `.dzs` | `.azs` | `.tap` |
 
-Ver [`docs/RESOURCES.md`](docs/RESOURCES.md) para a especificação de
-cada formato de mídia/fita/disco.
+Os emuladores são instalados à parte. Consulte
+[`docs/RESOURCES.md`](docs/RESOURCES.md) para plataformas, formatos e
+recursos externos.
 
-## Como vai funcionar
+## Começar
 
-- **CLI**: parâmetros de linha de comando, igual ao projeto original,
-  scriptável e pronto para CI/editor.
-- **Modo interativo (`--cli`)**: comandos digitados diretamente, seleção
-  de tema com `theme <nome>` e conclusão com `Tab` (duplo `Tab` lista as
-  opções disponíveis).
-- **TUI**: interface de terminal (`tview`/`tcell`) com visual retrô
-  MS-DOS, menu suspenso estilo Turbo Pascal 7, temas selecionáveis em
-  `Setup > Install`, painéis de configuração por categoria (`Setup >
-  Basic Dignified`/`MSX`/`ZX81`/`ZX Spectrum`), e um editor de texto
-  completo integrado (`Editor > Open`, portado do WibEdit) como base
-  da futura IDE — com destaque de sintaxe próprio por dialeto ao abrir
-  um fonte/listagem de qualquer um dos três —, e um gerenciador de
-  arquivos de dois painéis estilo
-  Norton Commander (`File > File Manager`) que é o centro de controle
-  do programa: cria arquivo/projeto, edita, compila e executa, tudo
-  sem sair dele.
-- **GUI**: interface gráfica (`Fyne`), mesma ideia da TUI, para quem
-  prefere mouse.
-- **VSIX único**: uma extensão VSCode só, cobrindo os três dialetos,
-  publicável na loja oficial. Sublime Text também é alvo de suporte.
-  Um editor próprio, baseado no Norton Editor 2.0, é mencionado como
-  objetivo futuro mas **fica fora de escopo por enquanto**. Notepad++ e
-  UltraEdit são alvos opcionais, "se for possível".
+Baixe o pacote da [release `v1.73.1`](https://github.com/wilsonpilon/goBaDig/releases/tag/v1.73.1),
+extraia o ZIP e execute `goBaDig.exe`. O pacote Windows não precisa de
+Python; para abrir programas em um emulador, instale também o emulador
+da plataforma e configure-o conforme o manual.
+
+```text
+goBaDig programa.dmx       # compila um fonte Dignified
+goBaDig --execute programa.dmx
+goBaDig --tui               # interface de terminal
+goBaDig --gui               # interface gráfica
+goBaDig --cli               # console interativo
+goBaDig --help
+```
+
+Troque a extensão do exemplo conforme o dialeto (`.dzx` ou `.dzs`). A
+opção `--execute` compila e inicia o emulador configurado. Veja
+[`docs/MANUAL.md`](docs/MANUAL.md) para instalação, configuração,
+compilação e opções disponíveis.
+
+## O que já está disponível
+
+- **CLI e console interativo**: compilar os três dialetos, ajustar
+  configurações e, quando há emulador instalado, executar o programa.
+- **TUI**: gerenciador de arquivos de dois painéis, editor WibEdit com
+  realce de sintaxe, autocomplete e manual BASIC integrado; também
+  compila e executa programas.
+- **GUI**: gerenciador de arquivos com operações de projeto e
+  compilação, e editor integrado com realce de sintaxe, busca,
+  substituição, operações de bloco e autocomplete.
+- **Sem dependência de Python** para usar o conversor. Emuladores são
+  opcionais e externos.
 
 ## Ferramentas e tecnologias usadas
 
-- [Go](https://go.dev/) — linguagem do projeto.
-- SQLite (`modernc.org/sqlite`, puro Go) —
-  armazenamento de configuração, palavras-chave e opções.
-- [tview](https://github.com/rivo/tview) / [tcell](https://github.com/gdamore/tcell) — interface TUI.
-- [Fyne](https://fyne.io/) — interface GUI.
-- Emuladores externos (não bundlados), por plataforma:
-  - **MSX**: openMSX, fMSX.
-  - **ZX81**: EightyOne, ZEsarUX, sz81/XZ81.
-  - **ZX Spectrum**: EightyOne, Spectaculator, ZEsarUX.
+O projeto é escrito em [Go](https://go.dev/), usa SQLite para guardar
+configurações e temas, [tview/tcell](https://github.com/rivo/tview)
+na TUI e [Fyne](https://fyne.io/) na GUI. O código-fonte e as instruções
+para compilar estão no repositório.
 
-  Ver [`docs/RESOURCES.md`](docs/RESOURCES.md) para onde baixar cada um,
-  licenças e observações de automação (o ZEsarUX tem um protocolo de
-  controle remoto, o ZRCP, que é candidato a viabilizar monitoramento
-  de erro em tempo real também em ZX81/Spectrum).
+## Capturas de tela
 
-## Screenshots
+### TUI — gerenciador de arquivos e editor
 
-_(CLI/TUI/GUI já funcionam, mas esta seção ainda não foi preenchida
-com capturas de tela.)_
+| Gerenciador de arquivos | Editor WibEdit |
+| :-- | :-- |
+| ![Gerenciador de arquivos da TUI](images/tui-file-manager.png) | ![Editor WibEdit na TUI](images/tui-editor.png) |
+
+### GUI — gerenciador de arquivos e editor
+
+| Gerenciador de arquivos | Editor |
+| :-- | :-- |
+| ![Gerenciador de arquivos da GUI](images/gui-file-manager.png) | ![Editor da GUI](images/gui-editor.png) |
 
 ## Documentação
 
-- [`OUTLINE.md`](OUTLINE.md) — plano de arquitetura e divisão de tarefas (documento vivo).
-- [`docs/MANUAL.md`](docs/MANUAL.md) — manual completo: download, compilação, execução, testes, editores.
-- [`docs/RESOURCES.md`](docs/RESOURCES.md) — recursos externos necessários (emuladores, ROMs, fontes) e onde obtê-los.
+- [`OUTLINE.md`](OUTLINE.md) — arquitetura e próximos passos do projeto.
+- [`docs/MANUAL.md`](docs/MANUAL.md) — download, execução, conversão e integração com editores.
+- [`docs/RESOURCES.md`](docs/RESOURCES.md) — recursos externos e emuladores.
 - [`CHANGELOG.md`](CHANGELOG.md) — histórico de versões.
-- [`examples/`](examples/README.md) — programas de exemplo em cada dialeto.
-- `badig/` — projeto Python original (referência de arquitetura, especificação de dialeto e testes de referência durante o port).
+- [`examples/`](examples/README.md) — estrutura dos exemplos por plataforma.
 
 ## Créditos
 
