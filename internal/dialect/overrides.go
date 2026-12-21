@@ -1,4 +1,4 @@
-package cli
+package dialect
 
 import (
 	"fmt"
@@ -15,12 +15,37 @@ import (
 // Bloco 5, Fase 1) - a nil field means "keep whatever the store
 // already has", so applyTo only ever touches the fields the user
 // actually passed a flag for.
+//
+// Lives in this package (not cli) so the ARGUMENTS remtag, which
+// carries the very same flags inside a source file, works for every
+// caller of CompileByExtension - ver ApplyArgumentsRemtag.
 type compileOverrides struct {
 	initialLine, lineIncrement, tabSize, verboseLevel       *int
 	remHeader, translateUnicode, stripSpaces, capitalizeAll *bool
 	variableReport, lineReport, printReportsToConsole       *bool
 	lexerReport, parserReport, labelReport                  *bool
 	convertPrint, stripThenGoto                             *string
+}
+
+// CompileOverrides is the exported face of compileOverrides, for the
+// CLI's own flag handling.
+type CompileOverrides = compileOverrides
+
+// ParseCompileOverrides reads every compile-override flag in args.
+func ParseCompileOverrides(args []string) (CompileOverrides, error) {
+	return parseCompileOverrides(args)
+}
+
+// StripCompileOverrideFlags removes every override flag (and its
+// value) from args.
+func StripCompileOverrideFlags(args []string) []string {
+	return stripCompileOverrideFlags(args)
+}
+
+// ApplyTo overwrites settings/parser/reports with the overrides
+// present, for this one compile only.
+func (o compileOverrides) ApplyTo(settings *core.CompileSettings, parser *msx.Parser, reports *core.ReportSettings) {
+	o.applyTo(settings, parser, reports)
 }
 
 // applyTo overwrites settings/parser/reports' own fields with

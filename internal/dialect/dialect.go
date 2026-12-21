@@ -115,6 +115,10 @@ func ResolveCompileInputs(store *config.Store, project string) (*core.CompileSet
 // ignored for ".dzx"/".dzs" (ZX81/ZX Spectrum have no Parser-level
 // options yet).
 func CompileByExtension(path string, settings *core.CompileSettings, msxParser *msx.Parser, reports *core.ReportSettings) (classicPath, binaryPath string, err error) {
+	settings, msxParser, reports, err = ApplyArgumentsRemtag(path, settings, msxParser, reports)
+	if err != nil {
+		return "", "", err
+	}
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".dmx":
 		return msx.CompileFile(path, settings, msxParser, reports)
@@ -156,14 +160,14 @@ func RunInEmulatorByExtension(path, backend string) (artifactPath string, err er
 		case "bluemsx+":
 			err = msx.RunInBlueMSX(diskPath)
 		default:
-			err = msx.RunInEmulator(diskPath)
+			err = msx.RunInEmulatorWith(diskPath, msx.LoadEmulatorOptions(path))
 		}
 		if err != nil {
 			return "", err
 		}
 		return diskPath, nil
 	case ".dzx":
-		_, pPath, err := zx81.CompileFile(path, nil, nil)
+		_, pPath, err := zx81.BuildForRun(path)
 		if err != nil {
 			return "", err
 		}
@@ -177,14 +181,15 @@ func RunInEmulatorByExtension(path, backend string) (artifactPath string, err er
 		}
 		return pPath, nil
 	default: // ".dzs"
-		_, tapPath, err := zxspectrum.CompileFile(path, nil, nil)
+		_, tapPath, err := zxspectrum.BuildForRun(path)
 		if err != nil {
 			return "", err
 		}
 		if resolved == "zesarux" {
 			err = zxspectrum.RunInZEsarUX(tapPath)
 		} else {
-			err = zxspectrum.RunInEmulator(tapPath)
+			exePath, settingFile := zxspectrum.EmulatorFromSource(path)
+			err = zxspectrum.RunInEmulatorWith(tapPath, exePath, settingFile)
 		}
 		if err != nil {
 			return "", err

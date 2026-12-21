@@ -44,7 +44,7 @@ func (v *GUIEditorView) refreshAutocomplete() {
 		return
 	}
 	prefix, anchor := wordPrefixBeforeCursor(v.document)
-	candidates := candidatesFor(v.dialect, prefix)
+	candidates := candidatesFor(resolveDialect(v.dialect, v.document.text), prefix)
 	if len(candidates) == 0 {
 		v.closeAutocomplete()
 		return

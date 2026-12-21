@@ -345,3 +345,61 @@ início, gerado pela diretiva ".BASIC"), ele é removido automaticamente
 antes de escrever o ".inc" - só os bytes da rotina em si. Um ".bin"
 sem esse cabeçalho (uma rotina compilada sem ".BASIC", já que nunca
 precisou ser carregada direto por um "BLOAD") é usado como está.
+
+# remtags
+
+## SINOPSE
+
+```
+##BB:nome=valor
+```
+
+## DESCRIÇÃO
+
+Uma remtag é uma linha inteira "##BB:nome=valor" (nome sem distinção de
+maiúsculas) que configura a conversão a partir do próprio código-fonte
+(.dmx/.dzx/.dzs) - a camada de maior prioridade: vence as opções
+persistidas e as flags da linha de comando. Pro lexer é só um
+comentário "##". Valor vazio mantém o valor atual; valor inválido
+aborta a conversão. "##BB:HELP=true" lista as remtags do dialeto e para.
+Uma remtag desconhecida gera o aviso "Remtag not available: NOME".
+
+## REMTAGS
+
+```
+EXPORT_FILE    nome/caminho da listagem ASCII (e do binário/relatórios)
+ARGUMENTS      flags de conversão do CLI (--initial-line 100 ...)
+HELP           true: lista as remtags e para
+TK_TOKENIZE    false: para na listagem ASCII, sem gerar o binário
+TK_DEL_ASCII   true: apaga a listagem depois de gerar o binário
+EM_RUN         true: abre o emulador depois de converter
+EM_MACHINE, EM_EXTENSION (nome ou nome:extX), EM_SETTING,
+EM_NOTHROTTLE  (MSX) opções do openMSX
+SP_MODEL       (Spectrum) 48 ou 128
+TK_NAME, TK_FORMAT (tap, tzx, both), TK_AUTORUN (-1 ou 0-9999),
+EM_PATH, EM_SETTING   (Spectrum)
+BAS2ROM        (MSX) true: dialeto/compilador MSXBAS2ROM
+BAS2ROM_ARGS   (MSX) argumentos extras pro msxbas2rom (-x --scc ...)
+```
+
+Reconhecidas mas ainda não suportadas (só avisam): TK_LIST, TK_VERBOSE,
+EM_MONITOR, EM_VERBOSE; os formatos z80/sna/all do TK_FORMAT são
+recusados. Detalhes completos em docs/MANUAL.md ("Remtags").
+
+# installbas2rom
+
+## SINOPSE
+
+```
+installbas2rom
+goBaDig --install-bas2rom
+```
+
+## DESCRIÇÃO
+
+Baixa a release oficial mais recente do MSXBAS2ROM (GitHub) e instala o
+executável em "bin/" ao lado do goBaDig. Usado pelos programas .dmx com
+"##BB:BAS2ROM=true", que viram uma ROM em vez de um .bmx tokenizado. O
+caminho também pode ser configurado na opção BAS2ROM_PATH (painel
+Setup > MSX); o goBaDig procura, nesta ordem, BAS2ROM_PATH, bin/ e o
+PATH. A referência da linguagem do MSXBAS2ROM está em "man bas2rom".

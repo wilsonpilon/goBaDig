@@ -13,6 +13,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"github.com/wilsonpilon/goBaDig/internal/man"
+	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
 )
 
 // maxAutocompleteCandidates caps how many matches the popup ever shows
@@ -41,7 +42,7 @@ func (e *Editor) refreshAutocomplete() {
 		return
 	}
 	prefix, anchor := wordPrefixBeforeCursor(e.area.document)
-	candidates := candidatesFor(dialect, prefix)
+	candidates := candidatesFor(resolveDialect(dialect, e.area.document.text), prefix)
 	if len(candidates) == 0 {
 		e.closeAutocomplete()
 		return
@@ -157,7 +158,7 @@ func candidatesFor(dialect syntaxDialect, prefix string) []string {
 	upperPrefix := strings.ToUpper(prefix)
 	var words []string
 	switch dialect {
-	case dialectMSX:
+	case dialectMSX, dialectMSXBas2Rom:
 		// The book-derived dictionary (internal/man) is the richer
 		// source - it also knows compound keywords the plain syntax
 		// table doesn't split out (e.g. "RETURN" out of "GOSUB-
@@ -170,6 +171,9 @@ func candidatesFor(dialect syntaxDialect, prefix string) []string {
 		}
 		for word := range msxFunctions {
 			words = append(words, word)
+		}
+		if dialect == dialectMSXBas2Rom {
+			words = append(words, msx.Bas2RomKeywords()...)
 		}
 	case dialectZX81:
 		for word := range zx81Keywords {

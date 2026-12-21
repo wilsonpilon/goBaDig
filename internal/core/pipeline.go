@@ -837,7 +837,7 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 	// one up, simply drops them).
 	readDeclares := func() error {
 		aliasLen := platform.Description.VariableAliasLength()
-		reserved := platform.Description.ReservedKeywords()
+		reserved := reservedKeywords(ctx, platform.Description)
 		isReserved := func(name string) bool {
 			upper := strings.ToUpper(name)
 			for _, w := range reserved {
@@ -1381,7 +1381,7 @@ func pass2Functions(ctx *CompileContext, tokens []Token, functions map[string]fu
 
 	sep := platform.Description.StatementSeparator()
 	eq := platform.Description.AssignmentOperator()
-	boundaryWords := platform.Description.FunctionCallBoundaryWords()
+	boundaryWords := boundaryKeywords(ctx, platform.Description)
 	isBoundaryWord := func(tok Token) bool {
 		upper := strings.ToUpper(tok.String())
 		for _, w := range boundaryWords {
@@ -2332,7 +2332,7 @@ func Generate(ctx *CompileContext, tokens []Token, platform Platform) (GenerateR
 	}
 
 	reserved := map[string]bool{}
-	for _, w := range platform.Description.ReservedKeywords() {
+	for _, w := range reservedKeywords(ctx, platform.Description) {
 		reserved[strings.ToUpper(w)] = true
 	}
 	compound := map[string]bool{}

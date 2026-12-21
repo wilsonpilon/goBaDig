@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/wilsonpilon/goBaDig/internal/core"
 )
 
 // eightyOne48INI mirrors eightyone48.ini (badig/zxspectrum, read in
@@ -50,16 +52,51 @@ AutoLoad=1
 // same tradeoff the "don't wait" decision above already accepts
 // elsewhere (a tiny, harmless leftover file in the OS temp directory).
 func RunInEmulator(tapPath string) error {
-	exePath, err := exec.LookPath("eightyone")
+	return RunInEmulatorWith(tapPath, "", "")
+}
+
+// EmulatorFromSource reads the EM_PATH/EM_SETTING remtags of the
+// source at dzsPath, for callers (`execute`) that launch EightyOne
+// themselves. Anything unreadable or invalid yields ("", "") - the
+// compile that precedes the launch already reports those problems.
+func EmulatorFromSource(dzsPath string) (exePath, settingFile string) {
+	lines, err := core.LoadLines(dzsPath, 4)
 	if err != nil {
-		return fmt.Errorf("eightyone not found in PATH: %w", err)
+		return "", ""
+	}
+	var settings core.CompileSettings
+	if core.ApplyRemtags(&settings, core.ReadRemtags(lines)) != nil {
+		return "", ""
+	}
+	return settings.EmPath, settings.EmSetting
+}
+
+// RunInEmulatorWith is RunInEmulator with the EM_PATH/EM_SETTING
+// remtags: exePath names the EightyOne executable ("" = look it up in
+// PATH) and settingFile an EightyOne INI to copy for this session
+// ("" = the built-in 48K profile).
+func RunInEmulatorWith(tapPath, exePath, settingFile string) error {
+	if exePath == "" {
+		found, err := exec.LookPath("eightyone")
+		if err != nil {
+			return fmt.Errorf("eightyone not found in PATH: %w", err)
+		}
+		exePath = found
 	}
 
+	profile := []byte(eightyOne48INI)
+	if settingFile != "" {
+		data, err := os.ReadFile(settingFile)
+		if err != nil {
+			return fmt.Errorf("read EightyOne setting %s: %w", settingFile, err)
+		}
+		profile = data
+	}
 	tmp, err := os.CreateTemp("", "badig-spectrum-*.ini")
 	if err != nil {
 		return fmt.Errorf("create temporary EightyOne profile: %w", err)
 	}
-	if _, err := tmp.WriteString(eightyOne48INI); err != nil {
+	if _, err := tmp.Write(profile); err != nil {
 		tmp.Close()
 		return fmt.Errorf("write temporary EightyOne profile: %w", err)
 	}

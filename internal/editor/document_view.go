@@ -133,6 +133,7 @@ func (v *documentView) Draw(screen tcell.Screen) {
 	d.resize(contentWidth, height, d.wrap)
 	style := contentStyle
 	start, end := d.selection()
+	dialect := resolveDialect(v.dialect, d.text)
 	for index := 0; index < d.blockMarkerCount; index++ {
 		row := d.rowAt(d.positionAtByte(d.blockMarkers[index]))
 		if row >= d.top && row < d.top+height {
@@ -155,8 +156,8 @@ func (v *documentView) Draw(screen tcell.Screen) {
 		// the rows actually on screen ever get tokenized, so the cost
 		// stays proportional to terminal height, not document size.
 		var spans []syntaxSpan
-		if v.dialect != dialectNone {
-			spans = tokenizeLine(v.dialect, d.text[line.start:line.end])
+		if dialect != dialectNone {
+			spans = tokenizeLine(dialect, d.text[line.start:line.end])
 		}
 		for _, cell := range line.cells[first:] {
 			cx := cell.column - left

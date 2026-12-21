@@ -214,6 +214,8 @@ func Catalog() []Field {
 			Description: "Caminho do executável do openMSX."}, // emulator_path
 		{Category: CategoryMSX, Key: "ASMSX_PATH", Type: TypeString, Default: "",
 			Description: "Caminho do executável do asMSX (compilador Z80 Assembly)."}, // no Python equivalent - goBaDig-only, ver OUTLINE.md "suporte ao ASMSX"
+		{Category: CategoryMSX, Key: "BAS2ROM_PATH", Type: TypeString, Default: "",
+			Description: "Caminho do executável do MSXBAS2ROM (usado com ##BB:BAS2ROM=true); vazio = bin/ ao lado do goBaDig, depois PATH."}, // goBaDig-only
 
 		// --- zx81 (zx81/tokenizer_interface.py + emulator_interface.py; badig_zx81.py has no dialect-specific options of its own) ---
 		{Category: CategoryZX81, Key: "TOKENIZE", Type: TypeBool, Default: "true",

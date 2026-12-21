@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/wilsonpilon/goBaDig/internal/core"
@@ -31,14 +32,13 @@ func DefaultCompileSettings() *core.CompileSettings {
 // zx81.CompileFile, Spectrum's own extensions (Description.SysInfo)
 // and tokenizer/tape packaging swapped in.
 //
-// Always targets the 48K model - the 128K model (SPECTRUM/PLAY
-// tokens, a different EightyOne profile) is deliberately out of
-// scope for this round's emulator integration (ver OUTLINE.md, Bloco
-// 4 - the tokenizer itself, Etapa 1, already supports model="128" for
-// whoever calls Tokenize directly; there just isn't a --sp_model-style
-// setting wired to this entry point yet).
+// The 48K model is the default; "##BB:SP_MODEL=128" targets the 128K
+// tokens (SPECTRUM/PLAY) - the emulator profile used by EM_RUN/`execute`
+// is still the 48K one (ver OUTLINE.md, Bloco 4).
 //
 // settings may be nil, in which case DefaultCompileSettings is used.
+// The source's own remtags (EXPORT_FILE, TK_*, SP_MODEL, EM_*) are
+// applied on top, and EM_RUN opens EightyOne after the conversion.
 //
 // reports, when non-nil (OUTLINE.md, Bloco 5, Fase 3), asks
 // core.RunWithReports to also write/print VARIABLE_REPORT/LINE_REPORT
@@ -51,6 +51,55 @@ func DefaultCompileSettings() *core.CompileSettings {
 // text-mode write translates that to "\r\n" on Windows, confirmed
 // against real badig.py output on this machine).
 func CompileFile(dzsPath string, settings *core.CompileSettings, reports *core.ReportSettings) (azsPath, tapPath string, err error) {
+	azsPath, tapPath, resolved, err := compileFile(dzsPath, settings, reports)
+	if err != nil {
+		return azsPath, tapPath, err
+	}
+	if !resolved.EmRun {
+		return azsPath, tapPath, nil
+	}
+	// EM_RUN: open EightyOne once the conversion is done (`execute`
+	// goes through compileFile and launches on its own). Like the
+	// original, running needs the tape, so TK_TOKENIZE=false conflicts.
+	if tapPath == "" {
+		return azsPath, tapPath, fmt.Errorf("EM_RUN requires tokenization; TK_TOKENIZE=False conflicts with it")
+	}
+	return azsPath, tapPath, RunInEmulatorWith(tapPath, resolved.EmPath, resolved.EmSetting)
+}
+
+// BuildForRun is CompileFile for `execute`: same outputs, but it never
+// opens the emulator itself (the caller launches the backend the user
+// picked), and it fails when TK_TOKENIZE=false left nothing to run.
+func BuildForRun(dzsPath string) (azsPath, tapPath string, err error) {
+	azsPath, tapPath, _, err = compileFile(dzsPath, nil, nil)
+	if err == nil && tapPath == "" {
+		err = fmt.Errorf("%s: nothing to run - TK_TOKENIZE=false skipped the tape", dzsPath)
+	}
+	return azsPath, tapPath, err
+}
+
+// remtagGroups mirrors zxspectrum/tokenizer_interface.py's,
+// emulator_interface.py's and badig_zxspectrum.py's remtags.
+var remtagGroups = []core.RemtagGroup{
+	{Program: "Spectrum", Tags: []core.Remtag{
+		{Name: "SP_MODEL", Help: "Target 48K or 128K Spectrum ROM tokens.", Metavar: "48 or 128"},
+	}},
+	{Program: "Spectrum output", Tags: []core.Remtag{
+		{Name: "TK_TOKENIZE", Help: "Generate Spectrum tapes or snapshots.", Metavar: "True or false"},
+		{Name: "TK_NAME", Help: "Name stored in the tape header.", Metavar: "1-10 ASCII characters"},
+		{Name: "TK_FORMAT", Help: "Tape/snapshot format to generate.", Metavar: "tap, tzx, both, z80, sna, all"},
+		{Name: "TK_AUTORUN", Help: "BASIC autorun line (-1 disables).", Metavar: "-1 or 0-9999"},
+	}},
+	{Program: "EightyOne", Tags: []core.Remtag{
+		{Name: "EM_RUN", Help: "Open EightyOne and load the tape or snapshot.", Metavar: "True or false"},
+		{Name: "EM_PATH", Help: "Path to EightyOne.exe.", Metavar: "Executable"},
+		{Name: "EM_SETTING", Help: "Spectrum INI to copy for this session.", Metavar: "INI file"},
+	}},
+}
+
+// compileFile is CompileFile without EM_RUN; it also returns the
+// settings as the source's remtags left them.
+func compileFile(dzsPath string, settings *core.CompileSettings, reports *core.ReportSettings) (azsPath, tapPath string, resolved *core.CompileSettings, err error) {
 	if settings == nil {
 		settings = DefaultCompileSettings()
 	}
@@ -69,11 +118,27 @@ func CompileFile(dzsPath string, settings *core.CompileSettings, reports *core.R
 
 	absPath, err := filepath.Abs(dzsPath)
 	if err != nil {
-		return "", "", fmt.Errorf("resolve path %s: %w", dzsPath, err)
+		return "", "", nil, fmt.Errorf("resolve path %s: %w", dzsPath, err)
 	}
 	lines, err := core.LoadLines(absPath, settings.TabLength)
 	if err != nil {
-		return "", "", fmt.Errorf("load %s: %w", dzsPath, err)
+		return "", "", nil, fmt.Errorf("load %s: %w", dzsPath, err)
+	}
+
+	settings, err = core.ApplySourceRemtags(settings, lines, logger, remtagGroups...)
+	if err != nil {
+		return "", "", nil, err
+	}
+	model := settings.SpectrumModel
+	if model == "" {
+		model = "48"
+	}
+	formats, err := tapeFormats(settings.TapeFormat)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if model == "128" && settings.EmRun {
+		logger.Log(2, "SP_MODEL=128: the emulator profile is still the 48K one")
 	}
 
 	ctx := &core.CompileContext{
@@ -87,33 +152,87 @@ func CompileFile(dzsPath string, settings *core.CompileSettings, reports *core.R
 	}
 	platform := core.Platform{Description: Description, Lexer: Lexer{}, Parser: NewParser()}
 
-	base := strings.TrimSuffix(dzsPath, filepath.Ext(dzsPath))
-	azsPath = base + ".azs"
-	tapPath = base + ".tap"
+	// EXPORT_FILE redirects every output to its own base name.
+	azsPath = core.ExportPath(dzsPath, settings.ExportFile, ".azs")
+	base := strings.TrimSuffix(azsPath, filepath.Ext(azsPath))
 
 	result, err := core.RunWithReports(ctx, platform, base, reports)
 	if err != nil {
-		return "", "", fmt.Errorf("compile %s: %w", dzsPath, err)
-	}
-	program, err := Tokenize(strings.Join(result.Code, "\n"), "48")
-	if err != nil {
-		return "", "", fmt.Errorf("tokenize %s: %w", dzsPath, err)
-	}
-
-	tap, err := MakeTap(program, tapeName(base), nil)
-	if err != nil {
-		return "", "", fmt.Errorf("package %s: %w", dzsPath, err)
+		return "", "", nil, fmt.Errorf("compile %s: %w", dzsPath, err)
 	}
 
 	logger.Log(4, "Saving file: %s", azsPath)
 	azsContent := strings.Join(result.Code, "\r\n") + "\r\n"
 	if err := os.WriteFile(azsPath, []byte(azsContent), 0o644); err != nil {
-		return "", "", fmt.Errorf("write %s: %w", azsPath, err)
+		return "", "", nil, fmt.Errorf("write %s: %w", azsPath, err)
 	}
-	if err := os.WriteFile(tapPath, tap, 0o644); err != nil {
-		return "", "", fmt.Errorf("write %s: %w", tapPath, err)
+	// TK_TOKENIZE=false stops at the listing.
+	if settings.Tokenize != nil && !*settings.Tokenize {
+		return azsPath, "", settings, nil
 	}
-	return azsPath, tapPath, nil
+	program, err := Tokenize(strings.Join(result.Code, "\n"), model)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("tokenize %s: %w", dzsPath, err)
+	}
+
+	name := settings.TapeName
+	if name == "" {
+		name = tapeName(base)
+	}
+	// TK_AUTORUN: unset or -1 = no autorun. Like the original, an
+	// EM_RUN with no explicit TK_AUTORUN autoruns line 0, so the
+	// emulator actually starts the program.
+	var autorun *int
+	switch {
+	case settings.AutorunLine != nil && *settings.AutorunLine >= 0:
+		autorun = settings.AutorunLine
+	case settings.AutorunLine == nil && settings.EmRun:
+		zero := 0
+		autorun = &zero
+	}
+
+	tap, err := MakeTap(program, name, autorun)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("package %s: %w", dzsPath, err)
+	}
+	tapes := map[string][]byte{".tap": tap}
+	if slices.Contains(formats, ".tzx") {
+		if tapes[".tzx"], err = MakeTzx(program, name, autorun); err != nil {
+			return "", "", nil, fmt.Errorf("package %s: %w", dzsPath, err)
+		}
+	}
+	for _, ext := range formats {
+		path := base + ext
+		if tapPath == "" {
+			tapPath = path
+		}
+		if err := os.WriteFile(path, tapes[ext], 0o644); err != nil {
+			return "", "", nil, fmt.Errorf("write %s: %w", path, err)
+		}
+	}
+	// TK_DEL_ASCII: the tape is the product, the listing is not kept.
+	if settings.DeleteAscii {
+		if err := os.Remove(azsPath); err != nil {
+			return "", "", nil, fmt.Errorf("delete %s: %w", azsPath, err)
+		}
+	}
+	return azsPath, tapPath, settings, nil
+}
+
+// tapeFormats turns TK_FORMAT into the tape extensions to write (empty
+// = tap). The original's z80/sna snapshots come from a separate
+// emulation engine this port does not have, so they are refused up
+// front instead of being quietly skipped.
+func tapeFormats(format string) ([]string, error) {
+	switch format {
+	case "", "tap":
+		return []string{".tap"}, nil
+	case "tzx":
+		return []string{".tzx"}, nil
+	case "both":
+		return []string{".tap", ".tzx"}, nil
+	}
+	return nil, fmt.Errorf("TK_FORMAT=%s needs the snapshot engine, which is not ported yet - use tap, tzx or both", format)
 }
 
 // DignifyFile reads a numbered Classic ZX Spectrum listing (azsPath)

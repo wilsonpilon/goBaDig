@@ -19,6 +19,7 @@ import (
 	"github.com/wilsonpilon/goBaDig/internal/editor"
 	"github.com/wilsonpilon/goBaDig/internal/filemanager"
 	"github.com/wilsonpilon/goBaDig/internal/options"
+	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
 	"github.com/wilsonpilon/goBaDig/internal/theme"
 	"github.com/wilsonpilon/goBaDig/internal/version"
 )
@@ -365,9 +366,9 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 		pages.AddPage("theme-picker", window, true, true)
 		app.SetFocus(form)
 	}
-	showError = func(context string, err error) {
+	showMessage := func(text string) {
 		parentFocus := dialogFocus
-		modal := tview.NewModal().SetText(fmt.Sprintf("%s:\n%v", context, err)).
+		modal := tview.NewModal().SetText(text).
 			AddButtons([]string{"OK"}).
 			SetDoneFunc(func(int, string) {
 				pages.RemovePage("dialog-error")
@@ -382,6 +383,9 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 		dialogFocus = modal
 		pages.AddPage("dialog-error", modal, true, true)
 		app.SetFocus(modal)
+	}
+	showError = func(context string, err error) {
+		showMessage(fmt.Sprintf("%s:\n%v", context, err))
 	}
 	// showOptionsPanel builds one category's configuration form (Basic
 	// Dignified / MSX / ZX81 / ZX Spectrum) - same shape as
@@ -524,6 +528,30 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 			}
 			closeDialog()
 		})
+		if category == options.CategoryMSX {
+			// MSXBAS2ROM is the external compiler behind "##BB:BAS2ROM=true"
+			// sources; fetched from the official GitHub release into bin/
+			// next to goBaDig (the download runs off the UI goroutine).
+			form.AddButton("Get MSXBAS2ROM", func() {
+				showMessage("Downloading MSXBAS2ROM from its official release...")
+				go func() {
+					exePath, tag, err := msx.InstallBas2Rom()
+					app.QueueUpdateDraw(func() {
+						pages.RemovePage("dialog-error")
+						dialogFocus = form
+						app.SetFocus(form)
+						if err != nil {
+							showError("Could not download MSXBAS2ROM", err)
+							return
+						}
+						if field, ok := form.GetFormItemByLabel("BAS2ROM_PATH").(*tview.InputField); ok {
+							field.SetText(exePath)
+						}
+						showMessage(fmt.Sprintf("MSXBAS2ROM %s installed:\n%s\n\nPress Apply to save BAS2ROM_PATH.", tag, exePath))
+					})
+				}()
+			})
+		}
 		if project != "" {
 			form.AddButton("Reverter", func() {
 				for _, field := range fields {

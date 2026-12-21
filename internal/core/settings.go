@@ -62,4 +62,50 @@ type CompileSettings struct {
 	// hence living here, not in ReportSettings. Also defaults to False
 	// in Python, same reasoning as StripSpaces/CapitalizeAll.
 	LabelReport bool
+
+	// Bas2Rom is set by the "##BB:BAS2ROM=true" remtag (ver
+	// ApplyRemtags): the MSX lexer then also recognizes MSXBAS2ROM's
+	// own keywords, and msx.CompileFile writes only the ASCII listing
+	// and hands it to the external msxbas2rom instead of tokenizing.
+	Bas2Rom bool
+	// Bas2RomPath is the persisted BAS2ROM_PATH option (empty = look
+	// for bin/msxbas2rom next to the executable, then in PATH).
+	Bas2RomPath string
+	// Bas2RomArgs are extra msxbas2rom arguments, from the
+	// "##BB:BAS2ROM_ARGS=" remtag.
+	Bas2RomArgs string
+
+	// The fields below are set only by remtags (ver ApplyRemtags);
+	// their zero value always means "the dialect's own default", so a
+	// CompileSettings literal that never heard of them behaves exactly
+	// as before.
+
+	// ExportFile is EXPORT_FILE: a custom name/path for the generated
+	// ASCII listing (relative paths resolve against the source file).
+	ExportFile string
+	// Tokenize is TK_TOKENIZE: nil = default (produce the tokenized
+	// binary), false = stop at the ASCII listing.
+	Tokenize *bool
+	// DeleteAscii is TK_DEL_ASCII: delete the ASCII listing once the
+	// binary has been produced.
+	DeleteAscii bool
+	// SpectrumModel is SP_MODEL ("48"/"128"; empty = 48).
+	SpectrumModel string
+	// TapeName is TK_NAME, the Spectrum tape header name (empty =
+	// derived from the file name).
+	TapeName string
+	// TapeFormat is TK_FORMAT (tap/tzx/both/z80/sna/all; empty = tap).
+	TapeFormat string
+	// AutorunLine is TK_AUTORUN: nil = off, else the BASIC line the
+	// Spectrum tape autoruns (-1 also means off).
+	AutorunLine *int
+	// EmRun is EM_RUN: open the emulator after converting; the Em*
+	// fields below configure it (openMSX for MSX, EightyOne for
+	// the Spectrum).
+	EmRun         bool
+	EmSetting     string
+	EmMachine     string
+	EmExtension   string
+	EmNoThrottle  bool
+	EmPath        string
 }

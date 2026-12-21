@@ -88,7 +88,8 @@ func (e *Editor) contextualHelp() {
 		e.contextualHelpASM()
 		return
 	}
-	if e.area.dialect != dialectMSX {
+	dialect := resolveDialect(e.area.dialect, e.area.document.text)
+	if !isMSXDialect(dialect) {
 		e.manDisplay()
 		return
 	}
@@ -100,6 +101,17 @@ func (e *Editor) contextualHelp() {
 		e.notice = "Posicione o cursor sobre uma palavra do MSX BASIC e pressione Shift+F1."
 		e.updateStatus()
 		return
+	}
+	if dialect == dialectMSXBas2Rom {
+		// Under ##BB:BAS2ROM=true the compiler's own reference wins: it
+		// documents the words as MSXBAS2ROM implements them (which
+		// differs slightly from the MSX-BASIC book) and has the extra
+		// ones the book lacks. Anything it does not know falls back to
+		// the MSX BASIC dictionary below.
+		if entries := man.FindBas2RomEntries(word); len(entries) > 0 {
+			e.openManView(man.Bas2RomEntriesPage(entries))
+			return
+		}
 	}
 	entry, ok := man.FindMsxDictEntry(word)
 	if !ok {

@@ -4,7 +4,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/wilsonpilon/goBaDig/internal/core"
 	"github.com/wilsonpilon/goBaDig/internal/man"
+	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
 )
 
 // syntaxDialect is the BASIC Dignified dialect a document's syntax
@@ -22,6 +24,30 @@ const (
 	dialectZX81
 	dialectZXSpectrum
 	dialectASM
+	// dialectMSXBas2Rom is MSX plus MSXBAS2ROM's extra keywords - never
+	// picked from a file extension, only upgraded to by resolveDialect
+	// when the text carries the "##BB:BAS2ROM=true" remtag.
+	dialectMSXBas2Rom
+)
+
+// resolveDialect upgrades dialectMSX to dialectMSXBas2Rom for a
+// document carrying the "##BB:BAS2ROM=true" remtag (the same remtag the
+// compiler honors), so highlighting and autocomplete follow it live as
+// the user types or removes it.
+func resolveDialect(base syntaxDialect, text string) syntaxDialect {
+	if base == dialectMSX && core.Bas2RomRequested(text) {
+		return dialectMSXBas2Rom
+	}
+	return base
+}
+
+func isMSXDialect(d syntaxDialect) bool {
+	return d == dialectMSX || d == dialectMSXBas2Rom
+}
+
+var (
+	bas2romKeywords  = wordSet(msx.Bas2RomKeywords()...)
+	bas2romFunctions = wordSet(msx.Bas2RomFunctionNames()...)
 )
 
 // dialectForPath picks a dialect from a file's extension - both the
@@ -171,7 +197,7 @@ func tokenizeLine(dialect syntaxDialect, text string) []syntaxSpan {
 				i++
 			}
 			spans = append(spans, syntaxSpan{start, i, synLabel})
-		case dialect == dialectMSX && c == '&' && i+1 < n && isHexOctalBinaryPrefix(text[i+1]):
+		case isMSXDialect(dialect) && c == '&' && i+1 < n && isHexOctalBinaryPrefix(text[i+1]):
 			start := i
 			i += 2
 			for i < n && isHexDigit(text[i]) {
@@ -355,12 +381,20 @@ var asmBiosNames = man.AsmBiosSymbolNames()
 func lookupWord(dialect syntaxDialect, word string) syntaxKind {
 	upper := strings.ToUpper(word)
 	switch dialect {
-	case dialectMSX:
+	case dialectMSX, dialectMSXBas2Rom:
 		if msxFunctions[upper] || isUSRFunction(upper) {
 			return synFunction
 		}
 		if msxKeywords[upper] {
 			return synKeyword
+		}
+		if dialect == dialectMSXBas2Rom {
+			if bas2romFunctions[upper] {
+				return synFunction
+			}
+			if bas2romKeywords[upper] {
+				return synKeyword
+			}
 		}
 	case dialectZX81:
 		if zx81Functions[upper] {

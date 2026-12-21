@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 
+	"github.com/wilsonpilon/goBaDig/internal/core"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/msx/dsk"
 )
 
@@ -31,11 +33,24 @@ import (
 // one keypress past that is the only practical cost, not a
 // correctness bug.
 func BuildTestDisk(dmxPath string) (diskPath string, err error) {
-	_, bmxPath, err := CompileFile(dmxPath, nil, nil, nil)
+	_, bmxPath, _, err := compileFile(dmxPath, nil, nil, nil)
 	if err != nil {
 		return "", err
 	}
+	// "##BB:BAS2ROM=true" sources compile straight to a ROM, which an
+	// emulator loads as a cartridge - there is nothing to put on a disk.
+	if isROM(bmxPath) {
+		return bmxPath, nil
+	}
+	if bmxPath == "" {
+		return "", fmt.Errorf("%s: nothing to run - TK_TOKENIZE=false skipped the tokenized program", dmxPath)
+	}
+	return packTestDisk(dmxPath, bmxPath)
+}
 
+// packTestDisk is BuildTestDisk's disk-image half: bmxPath goes in as
+// AUTOEXEC.BAS on <dmxPath's base>.dsk.
+func packTestDisk(dmxPath, bmxPath string) (diskPath string, err error) {
 	diskPath = strings.TrimSuffix(dmxPath, filepath.Ext(dmxPath)) + ".dsk"
 	img, err := dsk.Create(diskPath, nil)
 	if err != nil {
@@ -51,6 +66,66 @@ func BuildTestDisk(dmxPath string) (diskPath string, err error) {
 	return diskPath, nil
 }
 
+// EmulatorOptions are the openMSX settings the EM_* remtags carry
+// (the original's emulator_interface.py): EM_MACHINE, EM_EXTENSION
+// ("name" or "name:extX"), EM_SETTING and EM_NOTHROTTLE. The zero
+// value is openMSX's defaults.
+type EmulatorOptions struct {
+	Machine, Extension, Setting string
+	NoThrottle                  bool
+}
+
+func emulatorOptions(s *core.CompileSettings) EmulatorOptions {
+	return EmulatorOptions{Machine: s.EmMachine, Extension: s.EmExtension, Setting: s.EmSetting, NoThrottle: s.EmNoThrottle}
+}
+
+// LoadEmulatorOptions reads the EM_* remtags of the source at
+// dmxPath, for callers (`execute`) that launch the emulator
+// themselves. Anything unreadable or invalid just yields the
+// defaults - the compile that precedes the launch already reports
+// those problems.
+func LoadEmulatorOptions(dmxPath string) EmulatorOptions {
+	lines, err := core.LoadLines(dmxPath, 4)
+	if err != nil {
+		return EmulatorOptions{}
+	}
+	var settings core.CompileSettings
+	if core.ApplyRemtags(&settings, core.ReadRemtags(lines)) != nil {
+		return EmulatorOptions{}
+	}
+	return emulatorOptions(&settings)
+}
+
+// openMSXArgs builds openMSX's command line for media (a disk image,
+// or a ROM from MSXBAS2ROM), in the order the original uses: setting,
+// machine, extension, then the media.
+func openMSXArgs(media string, opts EmulatorOptions) []string {
+	var args []string
+	if opts.Setting != "" {
+		args = append(args, "-setting", opts.Setting)
+	}
+	if opts.Machine != "" {
+		args = append(args, "-machine", opts.Machine)
+	}
+	if opts.Extension != "" {
+		name, slot, _ := strings.Cut(opts.Extension, ":")
+		flag := "-ext"
+		if slot = strings.ToLower(strings.TrimSpace(slot)); extSlotPattern.MatchString(slot) {
+			flag = "-" + slot
+		}
+		args = append(args, flag, strings.TrimSpace(name))
+	}
+	if opts.NoThrottle {
+		args = append(args, "-command", "set throttle off")
+	}
+	if isROM(media) {
+		return append(args, "-cart", media)
+	}
+	return append(args, "-diska", media)
+}
+
+var extSlotPattern = regexp.MustCompile(`^ext[a-z]?$`)
+
 // RunInEmulator launches openMSX with diskPath inserted as drive A -
 // mirrors the real engine's own emulator_interface.py (badig_msx.py:
 // `cmd.extend(['-diska', self.stg.file_path])`), minus its
@@ -61,22 +136,31 @@ func BuildTestDisk(dmxPath string) (diskPath string, err error) {
 // what was asked for ("para o usuario ja poder testar").
 //
 // openMSX is located via PATH (os/exec's own PATHEXT-aware lookup on
-// Windows finds "openmsx.exe") - no machine/extension/settings
-// customization yet (the options catalog already has
-// EMULATOR_PATH/EMULATOR_MACHINE/etc. fields - ver internal/options -
-// but nothing reads them into real behavior yet anywhere in the
-// project; wiring that in is future work, not this round's).
+// Windows finds "openmsx.exe"). The persisted EMULATOR_* options are
+// still not read anywhere; per-source customization comes from the
+// EM_* remtags instead (RunInEmulatorWith).
 // RunInEmulator does not wait for the emulator to exit.
 func RunInEmulator(diskPath string) error {
+	return RunInEmulatorWith(diskPath, EmulatorOptions{})
+}
+
+// RunInEmulatorWith is RunInEmulator with the EM_* remtag options.
+func RunInEmulatorWith(media string, opts EmulatorOptions) error {
 	exePath, err := exec.LookPath("openmsx")
 	if err != nil {
 		return fmt.Errorf("openmsx not found in PATH: %w", err)
 	}
-	cmd := exec.Command(exePath, "-diska", diskPath)
+	cmd := exec.Command(exePath, openMSXArgs(media, opts)...)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start openmsx: %w", err)
 	}
 	return nil
+}
+
+// isROM reports whether path is a cartridge image (MSXBAS2ROM output)
+// rather than a disk image.
+func isROM(path string) bool {
+	return strings.EqualFold(filepath.Ext(path), ".rom")
 }
 
 // RunInFMSX launches fMSX with diskPath inserted as drive A - same
@@ -90,6 +174,9 @@ func RunInEmulator(diskPath string) error {
 // specifically, since it only covers MSX1, unlike openMSX/fMSX/
 // blueMSX+ which all support MSX2/MSX2+.
 func RunInFMSX(diskPath string) error {
+	if isROM(diskPath) {
+		return fmt.Errorf("fmsx cannot be launched with a ROM cartridge from here - use the openmsx or bluemsx+ emulator for ##BB:BAS2ROM=true programs")
+	}
 	exePath, err := exec.LookPath("fmsx")
 	if err != nil {
 		return fmt.Errorf("fmsx not found in PATH: %w", err)

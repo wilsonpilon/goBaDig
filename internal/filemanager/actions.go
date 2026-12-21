@@ -125,6 +125,9 @@ func (fm *FileManager) compileOneFile(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if binaryPath == "" { // TK_TOKENIZE=false: listing only
+		return fmt.Sprintf("compilado: %s", filepath.Base(classicPath)), nil
+	}
 	return fmt.Sprintf("compilado: %s + %s", filepath.Base(classicPath), filepath.Base(binaryPath)), nil
 }
 

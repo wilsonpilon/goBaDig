@@ -1,5 +1,7 @@
 package core
 
+import "slices"
+
 // Description exposes a dialect's vocabulary and basic identity.
 //
 // In the original engine this is, in practice, a single giant regex
@@ -96,6 +98,34 @@ type Description interface {
 	// label-report step (pipeline.go) - ver CompileSettings.LabelReport
 	// for what the annotation itself contains.
 	LabelReportSeparator() string
+}
+
+// ContextualVocabulary is an optional extension of Description for a
+// dialect whose reserved words depend on the compile in progress (MSX
+// with the "##BB:BAS2ROM=true" remtag adds MSXBAS2ROM's keywords). The
+// extra words behave exactly like ReservedKeywords/
+// FunctionCallBoundaryWords entries, but only for that compile.
+type ContextualVocabulary interface {
+	ExtraReservedKeywords(ctx *CompileContext) []string
+}
+
+// reservedKeywords is Description.ReservedKeywords plus any
+// ContextualVocabulary extras.
+func reservedKeywords(ctx *CompileContext, d Description) []string {
+	return slices.Concat(d.ReservedKeywords(), extraKeywords(ctx, d))
+}
+
+// boundaryKeywords is Description.FunctionCallBoundaryWords plus any
+// ContextualVocabulary extras.
+func boundaryKeywords(ctx *CompileContext, d Description) []string {
+	return slices.Concat(d.FunctionCallBoundaryWords(), extraKeywords(ctx, d))
+}
+
+func extraKeywords(ctx *CompileContext, d Description) []string {
+	if cv, ok := d.(ContextualVocabulary); ok {
+		return cv.ExtraReservedKeywords(ctx)
+	}
+	return nil
 }
 
 // SystemInfo is a dialect's name and on-disk file extensions -

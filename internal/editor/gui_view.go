@@ -419,7 +419,7 @@ func (v *GUIEditorView) renderRow(row documentRow) widget.TextGridRow {
 	left := row.from
 	var spans []syntaxSpan
 	if v.dialect != dialectNone {
-		spans = tokenizeLine(v.dialect, d.text[line.start:line.end])
+		spans = tokenizeLine(resolveDialect(v.dialect, d.text), d.text[line.start:line.end])
 	}
 	blockStart, blockEnd := d.selection()
 	first := sort.Search(len(line.cells), func(i int) bool {

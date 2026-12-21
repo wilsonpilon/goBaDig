@@ -76,6 +76,28 @@ func DefaultCompileSettings() *core.CompileSettings {
 // (and, Fase 3b onward, the rest) next to amxPath/bmxPath - nil keeps
 // today's behavior (core.Run, no reports) exactly.
 func CompileFile(dmxPath string, settings *core.CompileSettings, parser *Parser, reports *core.ReportSettings) (amxPath, bmxPath string, err error) {
+	amxPath, bmxPath, resolved, err := compileFile(dmxPath, settings, parser, reports)
+	if err != nil || !resolved.EmRun {
+		return amxPath, bmxPath, err
+	}
+	// EM_RUN: like the original, open the emulator once the conversion
+	// is done. `execute` (BuildTestDisk) goes through compileFile
+	// instead and launches on its own, so the emulator never opens twice.
+	media := bmxPath
+	if !isROM(bmxPath) {
+		if bmxPath == "" {
+			return amxPath, bmxPath, fmt.Errorf("EM_RUN needs the tokenized program, but TK_TOKENIZE=false skipped it")
+		}
+		if media, err = packTestDisk(dmxPath, bmxPath); err != nil {
+			return amxPath, bmxPath, err
+		}
+	}
+	return amxPath, bmxPath, RunInEmulatorWith(media, emulatorOptions(resolved))
+}
+
+// compileFile is CompileFile without EM_RUN; it also returns the
+// settings as the source's remtags left them.
+func compileFile(dmxPath string, settings *core.CompileSettings, parser *Parser, reports *core.ReportSettings) (amxPath, bmxPath string, resolved *core.CompileSettings, err error) {
 	if settings == nil {
 		settings = DefaultCompileSettings()
 	}
@@ -102,11 +124,19 @@ func CompileFile(dmxPath string, settings *core.CompileSettings, parser *Parser,
 
 	absPath, err := filepath.Abs(dmxPath)
 	if err != nil {
-		return "", "", fmt.Errorf("resolve path %s: %w", dmxPath, err)
+		return "", "", nil, fmt.Errorf("resolve path %s: %w", dmxPath, err)
 	}
 	lines, err := core.LoadLines(absPath, settings.TabLength)
 	if err != nil {
-		return "", "", fmt.Errorf("load %s: %w", dmxPath, err)
+		return "", "", nil, fmt.Errorf("load %s: %w", dmxPath, err)
+	}
+
+	// Remtags are the last config layer; ApplySourceRemtags works on a
+	// copy so they never leak into the caller's (possibly shared)
+	// *CompileSettings.
+	settings, err = core.ApplySourceRemtags(settings, lines, logger, remtagGroups...)
+	if err != nil {
+		return "", "", nil, err
 	}
 
 	ctx := &core.CompileContext{
@@ -120,29 +150,96 @@ func CompileFile(dmxPath string, settings *core.CompileSettings, parser *Parser,
 	}
 	platform := core.Platform{Description: Description, Lexer: Lexer{}, Parser: parser}
 
-	base := strings.TrimSuffix(dmxPath, filepath.Ext(dmxPath))
-	amxPath = base + ".amx"
+	// EXPORT_FILE redirects every output (listing, binary, reports) to
+	// its own base name; without it they sit next to the source.
+	amxPath = core.ExportPath(dmxPath, settings.ExportFile, ".amx")
+	base := strings.TrimSuffix(amxPath, filepath.Ext(amxPath))
 	bmxPath = base + ".bmx"
 
 	result, err := core.RunWithReports(ctx, platform, base, reports)
 	if err != nil {
-		return "", "", fmt.Errorf("compile %s: %w", dmxPath, err)
+		return "", "", nil, fmt.Errorf("compile %s: %w", dmxPath, err)
 	}
-	tokenized, err := Tokenize(result.Code)
-	if err != nil {
-		return "", "", fmt.Errorf("tokenize %s: %w", dmxPath, err)
+
+	if settings.Bas2Rom {
+		amxPath, romPath, err := compileBas2Rom(amxPath, bmxPath, result.Code, settings, logger)
+		return amxPath, romPath, settings, err
 	}
 
 	logger.Log(4, "Saving file: %s", amxPath)
-	amxContent := strings.Join(result.Code, "\r\n") + "\r\n"
-	if err := os.WriteFile(amxPath, []byte(amxContent), 0o644); err != nil {
-		return "", "", fmt.Errorf("write %s: %w", amxPath, err)
+	if err := writeListing(amxPath, result.Code); err != nil {
+		return "", "", nil, err
+	}
+	// TK_TOKENIZE=false (the only way to opt out - the original's
+	// default is the opposite, but this port has always produced the
+	// binary) stops at the listing.
+	if settings.Tokenize != nil && !*settings.Tokenize {
+		_ = os.Remove(bmxPath)
+		return amxPath, "", settings, nil
+	}
+	tokenized, err := Tokenize(result.Code)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("tokenize %s: %w", dmxPath, err)
 	}
 	if err := os.WriteFile(bmxPath, tokenized, 0o644); err != nil {
-		return "", "", fmt.Errorf("write %s: %w", bmxPath, err)
+		return "", "", nil, fmt.Errorf("write %s: %w", bmxPath, err)
 	}
-	return amxPath, bmxPath, nil
+	// TK_DEL_ASCII: the binary is the product, the listing is not kept.
+	if settings.DeleteAscii {
+		if err := os.Remove(amxPath); err != nil {
+			return "", "", nil, fmt.Errorf("delete %s: %w", amxPath, err)
+		}
+	}
+	return amxPath, bmxPath, settings, nil
 }
+
+// writeListing saves the Classic listing with CRLF line endings (ver
+// CompileFile's doc comment).
+func writeListing(path string, code []string) error {
+	content := strings.Join(code, "\r\n") + "\r\n"
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
+}
+
+// compileBas2Rom is compileFile's tail for "##BB:BAS2ROM=true": the
+// numbered listing is written as the only generated file (no .bmx -
+// msxbas2rom reads ASCII, and a stale .bmx from an earlier non-BAS2ROM
+// build is removed so nothing mistakes it for current output), then
+// handed to the external msxbas2rom. The returned "binary" path is the
+// ROM. The listing is kept on disk even when msxbas2rom fails, so the
+// "<file>.amx:N: ERROR" lines it reports can be checked against it
+// (TK_DEL_ASCII only deletes it after a successful build).
+func compileBas2Rom(amxPath, bmxPath string, code []string, settings *core.CompileSettings, logger *core.Logger) (string, string, error) {
+	logger.Log(4, "Saving file: %s", amxPath)
+	if err := writeListing(amxPath, code); err != nil {
+		return "", "", err
+	}
+	_ = os.Remove(bmxPath)
+
+	configured := settings.Bas2RomPath
+	if configured == "" {
+		configured = persistedBas2RomPath()
+	}
+	exe, err := ResolveBas2RomPath(configured)
+	if err != nil {
+		return amxPath, "", err
+	}
+	logger.Log(3, "MSXBAS2ROM: %s", exe)
+	romPath, output, err := CompileBas2Rom(amxPath, exe, settings.Bas2RomArgs)
+	if err != nil {
+		return amxPath, "", err
+	}
+	logger.Log(4, "%s", output)
+	if settings.DeleteAscii {
+		if err := os.Remove(amxPath); err != nil {
+			return amxPath, romPath, fmt.Errorf("delete %s: %w", amxPath, err)
+		}
+	}
+	return amxPath, romPath, nil
+}
+
 
 // DignifyFile reads a numbered Classic MSX listing (amxPath) and
 // writes its Dignified equivalent next to it, under the same base

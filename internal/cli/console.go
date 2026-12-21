@@ -177,6 +177,8 @@ func (s *consoleState) execute(line string) bool {
 		s.executeExecute(argument)
 	case "incfile":
 		s.executeIncFile(argument)
+	case "installbas2rom":
+		s.executeInstallBas2Rom()
 	default:
 		fmt.Fprintf(s.out, "comando desconhecido: %q (digite \"help\")\n", line)
 	}
@@ -552,11 +554,15 @@ func (s *consoleState) executeCompile(path string) {
 		return
 	}
 	classicPath, binaryPath, err := dialect.CompileByExtension(path, settings, msxParser, reports)
+	if help, ok := remtagHelpText(err); ok {
+		fmt.Fprintln(s.out, help)
+		return
+	}
 	if err != nil {
 		fmt.Fprintf(s.out, "erro: %v\n", err)
 		return
 	}
-	fmt.Fprintf(s.out, "Convertido: %s\n  -> %s\n  -> %s\n", path, classicPath, binaryPath)
+	fmt.Fprint(s.out, convertedText(path, classicPath, binaryPath))
 }
 
 // executeDignifyZxSpectrum implements the console's own "compile
@@ -622,6 +628,19 @@ func (s *consoleState) executeCompileAsm(path string) {
 		fmt.Fprintln(s.out, output)
 	}
 	fmt.Fprintf(s.out, "Compilado: %s\n  -> %s\n", path, binPath)
+}
+
+// executeInstallBas2Rom implements the console's own "installbas2rom" -
+// the interactive-mode counterpart to "goBaDig --install-bas2rom" (ver
+// cli.go's runInstallBas2Rom).
+func (s *consoleState) executeInstallBas2Rom() {
+	fmt.Fprintln(s.out, "Baixando o MSXBAS2ROM (release oficial mais recente)...")
+	exePath, version, err := msx.InstallBas2Rom()
+	if err != nil {
+		fmt.Fprintf(s.out, "erro: %v\n", err)
+		return
+	}
+	fmt.Fprintf(s.out, "MSXBAS2ROM %s instalado: %s\n", version, exePath)
 }
 
 // executeIncFile implements the console's own "incfile <arquivo.asm>"

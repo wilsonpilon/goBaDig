@@ -46,7 +46,7 @@ type Lexer struct{}
 
 func (Lexer) Init(*core.CompileContext) {}
 
-func (Lexer) Lex(_ *core.CompileContext, remaining string, atLineStart bool) (int, []core.Token, bool, error) {
+func (Lexer) Lex(ctx *core.CompileContext, remaining string, atLineStart bool) (int, []core.Token, bool, error) {
 	if remaining == "" {
 		return 0, nil, false, nil
 	}
@@ -157,6 +157,13 @@ func (Lexer) Lex(_ *core.CompileContext, remaining string, atLineStart bool) (in
 				return len(word), one(KindJump, word), true, nil
 			case contains(instructions, upper):
 				return len(word), one(KindInstruction, word), true, nil
+			}
+			// Checked last so MSXBAS2ROM's extra vocabulary never
+			// changes how a word MSX-BASIC already knows is classified.
+			if bas2romEnabled(ctx) {
+				if kind, ok := bas2romKinds[upper]; ok {
+					return len(word), one(kind, word), true, nil
+				}
 			}
 		}
 		// Not a keyword: let the driver's generic fallback take over.

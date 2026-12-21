@@ -76,6 +76,9 @@ func splitTopLevelSections(src string) []string {
 // below, but a verbete always wins if they ever do, since it is the
 // more specific reference for an actual BASIC keyword.
 func Lookup(topic string) (Page, error) {
+	if page, ok := lookupBas2Rom(strings.ToLower(strings.TrimSpace(topic))); ok {
+		return page, nil
+	}
 	if entry, ok := FindMsxDictEntry(topic); ok {
 		return entry.Page(), nil
 	}
@@ -132,6 +135,11 @@ func Index() Page {
 	page.TOC = append(page.TOC, TOCEntry{Title: msxDictTopic, Line: len(page.Lines)})
 	page.Lines = append(page.Lines, Line{
 		Text:  fmt.Sprintf("- Dicionário MSX BASIC (%d verbetes)", len(msxDict)),
+		Style: StyleBullet,
+	})
+	page.TOC = append(page.TOC, TOCEntry{Title: bas2romTopic, Line: len(page.Lines)})
+	page.Lines = append(page.Lines, Line{
+		Text:  fmt.Sprintf("- Referência do MSXBAS2ROM (%d entradas; ##BB:BAS2ROM=true)", len(bas2romEntries)),
 		Style: StyleBullet,
 	})
 	page.Lines = append(page.Lines, Line{Text: "ASSEMBLY (asMSX)", Style: StyleHeading2})

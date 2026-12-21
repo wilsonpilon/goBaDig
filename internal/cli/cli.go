@@ -8,6 +8,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/wilsonpilon/goBaDig/internal/about"
 	"github.com/wilsonpilon/goBaDig/internal/config"
+	"github.com/wilsonpilon/goBaDig/internal/core"
 	"github.com/wilsonpilon/goBaDig/internal/dialect"
 	"github.com/wilsonpilon/goBaDig/internal/man"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
@@ -35,6 +37,7 @@ const (
 	ModeGUI
 	ModeConsole
 	ModeIncFile
+	ModeInstallBas2Rom
 )
 
 // Parse reads args (normally os.Args[1:]) and decides which mode to
@@ -59,6 +62,8 @@ func Parse(args []string) Mode {
 			return ModeConsole
 		case "-incfile", "--incfile":
 			return ModeIncFile
+		case "-install-bas2rom", "--install-bas2rom":
+			return ModeInstallBas2Rom
 		}
 	}
 	// Unknown flag: stub behaviour is to show help rather than fail
@@ -105,6 +110,13 @@ OPCOES (stub - o conjunto completo ainda esta em planejamento, ver OUTLINE.md):
                    se houver) - pronto pra outro .asm incluir via
                    ".INCLUDE"; exige que arquivo.asm ja tenha sido
                    compilado com o asmsx antes
+    --install-bas2rom
+                   baixa o MSXBAS2ROM (versao oficial mais recente,
+                   do GitHub) para bin/ ao lado do goBaDig; usado
+                   pelos programas .dmx com a remtag
+                   "##BB:BAS2ROM=true", que viram uma ROM em vez de
+                   um .bmx tokenizado (o caminho tambem pode ser
+                   configurado na opcao BAS2ROM_PATH)
 
 As opcoes abaixo sobrescrevem, so pra esta chamada (sem persistir),
 os valores ja configurados via "set"/painel de configuracao
@@ -184,12 +196,12 @@ func Run(args []string) (handled bool, exitCode int) {
 	// out before anything else (compileFileArg, Parse) scans args for
 	// a bare positional file - otherwise "goBaDig --initial-line 100
 	// prog.dmx" would see "100" as a second file candidate.
-	overrides, err := parseCompileOverrides(args)
+	overrides, err := dialect.ParseCompileOverrides(args)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
 		return true, 1
 	}
-	args = stripCompileOverrideFlags(args)
+	args = dialect.StripCompileOverrideFlags(args)
 
 	// --execute is checked before Parse even runs: unlike a bare
 	// positional file (compileFileArg, below, matched only once
@@ -221,6 +233,8 @@ func Run(args []string) (handled bool, exitCode int) {
 		return true, 0
 	case ModeIncFile:
 		return true, runIncFile(incFileArg(args))
+	case ModeInstallBas2Rom:
+		return true, runInstallBas2Rom()
 	case ModeBanner:
 		fmt.Fprint(os.Stdout, Banner())
 		return true, 0
@@ -263,7 +277,7 @@ func compileFileArg(args []string) (string, bool) {
 // MSX-specific tool, not a Dignified dialect. overrides (OUTLINE.md,
 // Bloco 5, Fase 1) apply on top of whatever the persisted options
 // store already has, for this one call only - never written back.
-func runCompile(path string, overrides compileOverrides) int {
+func runCompile(path string, overrides dialect.CompileOverrides) int {
 	if strings.EqualFold(filepath.Ext(path), ".asm") {
 		return runCompileAsm(path)
 	}
@@ -293,15 +307,39 @@ func runCompile(path string, overrides compileOverrides) int {
 		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
 		return 1
 	}
-	overrides.applyTo(settings, msxParser, reports)
+	overrides.ApplyTo(settings, msxParser, reports)
 
 	classicPath, binaryPath, err := dialect.CompileByExtension(path, settings, msxParser, reports)
+	if help, ok := remtagHelpText(err); ok {
+		fmt.Fprintln(os.Stdout, help)
+		return 0
+	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(os.Stdout, "Convertido: %s\n  -> %s\n  -> %s\n", path, classicPath, binaryPath)
+	fmt.Fprint(os.Stdout, convertedText(path, classicPath, binaryPath))
 	return 0
+}
+
+// remtagHelpText unwraps "##BB:HELP=true" - the original prints the
+// remtag list and exits successfully, so it is not a failure.
+func remtagHelpText(err error) (string, bool) {
+	var help *core.RemtagHelpError
+	if errors.As(err, &help) {
+		return help.Text, true
+	}
+	return "", false
+}
+
+// convertedText is the "Convertido: ..." report; the binary line is
+// omitted when nothing was tokenized (TK_TOKENIZE=false).
+func convertedText(path, classicPath, binaryPath string) string {
+	text := fmt.Sprintf("Convertido: %s\n  -> %s\n", path, classicPath)
+	if binaryPath != "" {
+		text += fmt.Sprintf("  -> %s\n", binaryPath)
+	}
+	return text
 }
 
 // runDignifyZxSpectrum implements `goBaDig <arquivo.azs>`: the
@@ -451,6 +489,20 @@ func runIncFile(path string) int {
 		return 1
 	}
 	fmt.Fprintf(os.Stdout, "Gerado: %s\n  -> %s\n", path, incPath)
+	return 0
+}
+
+// runInstallBas2Rom implements `goBaDig --install-bas2rom`: downloads
+// the latest official MSXBAS2ROM release into bin/ next to goBaDig (ver
+// msx.InstallBas2Rom), where msx.ResolveBas2RomPath finds it.
+func runInstallBas2Rom() int {
+	fmt.Fprintln(os.Stdout, "Baixando o MSXBAS2ROM (release oficial mais recente)...")
+	exePath, version, err := msx.InstallBas2Rom()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(os.Stdout, "MSXBAS2ROM %s instalado: %s\n", version, exePath)
 	return 0
 }
 

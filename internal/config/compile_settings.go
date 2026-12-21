@@ -85,6 +85,13 @@ func (s *Store) CompileSettings(project string) (*core.CompileSettings, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := s.EnsureOptionDefaults(options.CategoryMSX, options.Catalog()); err != nil {
+		return nil, err
+	}
+	bas2romPath, err := s.ResolveOption(project, options.CategoryMSX, "BAS2ROM_PATH")
+	if err != nil {
+		return nil, err
+	}
 	return &core.CompileSettings{
 		LineStart:     lineStart,
 		LineStep:      lineStep,
@@ -93,6 +100,7 @@ func (s *Store) CompileSettings(project string) (*core.CompileSettings, error) {
 		StripSpaces:   stripSpaces,
 		CapitalizeAll: capitalizeAll,
 		LabelReport:   labelReport,
+		Bas2RomPath:   bas2romPath,
 	}, nil
 }
 

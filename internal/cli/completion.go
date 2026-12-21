@@ -7,7 +7,7 @@ import (
 	"github.com/wilsonpilon/goBaDig/internal/theme"
 )
 
-var consoleCommands = []string{"about", "compile", "dialect", "execute", "exit", "help", "incfile", "man", "projectclear", "projectset", "projectsettings", "quit", "set", "settings", "theme", "version"}
+var consoleCommands = []string{"about", "compile", "dialect", "execute", "exit", "help", "incfile", "installbas2rom", "man", "projectclear", "projectset", "projectsettings", "quit", "set", "settings", "theme", "version"}
 
 type completionState struct {
 	completed string

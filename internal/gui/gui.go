@@ -17,6 +17,7 @@ import (
 	"github.com/wilsonpilon/goBaDig/internal/config"
 	edit "github.com/wilsonpilon/goBaDig/internal/editor"
 	"github.com/wilsonpilon/goBaDig/internal/options"
+	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
 	"github.com/wilsonpilon/goBaDig/internal/theme"
 	"github.com/wilsonpilon/goBaDig/internal/version"
 )
@@ -207,6 +208,9 @@ func showOptionsPanel(w fyne.Window, store *config.Store, category, title string
 		}
 		fields := options.ForCategory(category)
 		items, read := buildOptionsFormItems(category, values)
+		if category == options.CategoryMSX {
+			items = append(items, bas2romDownloadItem(w, fields, items))
+		}
 
 		dialog.ShowForm(title, "Apply", "Cancel", items, func(ok bool) {
 			if !ok {
@@ -220,6 +224,39 @@ func showOptionsPanel(w fyne.Window, store *config.Store, category, title string
 			}
 		}, w)
 	}
+}
+
+// bas2romDownloadItem is the MSX panel's extra "get MSXBAS2ROM" row: a
+// button that downloads the official release (msx.InstallBas2Rom, off
+// the UI goroutine) and drops the installed path into the BAS2ROM_PATH
+// entry, ready for Apply. items must be buildOptionsFormItems' own
+// output for fields.
+func bas2romDownloadItem(w fyne.Window, fields []options.Field, items []*widget.FormItem) *widget.FormItem {
+	var pathEntry *widget.Entry
+	for i, field := range fields {
+		if field.Key == "BAS2ROM_PATH" {
+			pathEntry, _ = items[i].Widget.(*widget.Entry)
+		}
+	}
+	button := widget.NewButton("Download MSXBAS2ROM", nil)
+	button.OnTapped = func() {
+		button.Disable()
+		go func() {
+			exePath, tag, err := msx.InstallBas2Rom()
+			fyne.Do(func() {
+				button.Enable()
+				if err != nil {
+					dialog.ShowError(err, w)
+					return
+				}
+				if pathEntry != nil {
+					pathEntry.SetText(exePath)
+				}
+				dialog.ShowInformation("MSXBAS2ROM", fmt.Sprintf("MSXBAS2ROM %s installed:\n%s\n\nPress Apply to save BAS2ROM_PATH.", tag, exePath), w)
+			})
+		}()
+	}
+	return widget.NewFormItem("MSXBAS2ROM", button)
 }
 
 // buildOptionsFormItems turns one category's catalog fields into Fyne
