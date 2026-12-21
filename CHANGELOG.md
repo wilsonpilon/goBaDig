@@ -35,6 +35,76 @@ exata do pacote.
 
 ---
 
+## [1.74.0] — 2026-12-21 — bloco **NEW**, feature **bas2rom** (build 0)
+
+Suporte ao **MSXBAS2ROM** (`resource/msxbas2rom`) e a camada de
+**remtags** do Basic Dignified Suite original, pedidos explicitos do
+usuario no mesmo dia. Tres entregas que foram sendo feitas em
+sequencia (rascunhadas como `1.74.0`, `1.75.0` e uma terceira sem
+numero) sairam juntas, numa so release.
+
+- **MSXBAS2ROM**: uma remtag `##BB:BAS2ROM=true` liga o dialeto no
+  `.dmx`.
+  - O lexer MSX reconhece as palavras-chave do compilador (`PLYPLAY`,
+    `TILE`, `WRTVRAM`, ... - lista extraida do `lexeme.cpp` do
+    projeto, mais os CMD do catalogo de referencia, menos o que o
+    MSX-BASIC ja tem e menos `INCLUDE`), com espacamento/`DECLARE`/
+    chamada de funcao de palavra reservada (nova interface opcional
+    `core.ContextualVocabulary`). O editor (TUI e GUI) destaca e
+    autocompleta essas palavras ao vivo.
+  - `CompileFile` grava so a listagem `.amx` (sem tokenizar, remove um
+    `.bmx` antigo) e roda o `msxbas2rom` externo; o "binario"
+    retornado e a `.rom`. Erros do compilador (`arquivo.amx:N: ERROR:
+    ...`) viram o erro do `compile`. `BAS2ROM_ARGS` passa argumentos
+    extras (tipo de ROM). `execute` abre a ROM como cartucho no
+    openMSX/blueMSX+.
+  - Onde fica o `msxbas2rom`: nova opcao `BAS2ROM_PATH` (painel
+    `Setup > MSX`), depois `bin/` ao lado do goBaDig, depois o `PATH`.
+    Pra baixar a release oficial do GitHub: botao no painel
+    `Setup > MSX` (TUI/GUI), comando `installbas2rom` do console ou
+    `goBaDig --install-bas2rom` (instala em `bin/`).
+- **Dicas de ajuda do MSXBAS2ROM**: a referencia do proprio compilador
+  (`compiler_reference_catalog.cpp`: 197 entradas - instrucoes,
+  funcoes e subcomandos `CMD` - mais as secoes de linguagem, tipos de
+  dados, limitacoes e formatos de ROM) virou dados gerados
+  (`internal/man/bas2rom_data.go`, por `go run ./tools/genbas2romdict`).
+  `Shift+F1` sobre uma palavra num `.dmx` com `BAS2ROM=true` abre a
+  entrada do compilador (sintaxe, parametros, aliases, notas, aviso de
+  "nao suportado"), caindo no dicionario MSX BASIC se ela nao existir
+  la; `man bas2rom` abre o indice completo e `man bas2rom:NOME` uma
+  palavra. Um teste garante que toda palavra documentada pelo
+  compilador e reconhecida pelo lexer.
+- **Remtags (`##BB:nome=valor`)**: o port em Go tinha adiado essa
+  camada desde o Bloco 1.
+  - Nucleo (`internal/core/remtags.go`): leitura (mesma regex do
+    `d_match_remtags`), validacao (booleano/inteiro/enum, como o
+    `str2bol`), catalogo por programa, `HELP=true`
+    (`*core.RemtagHelpError`), aviso de remtag desconhecida (`Remtag
+    not available`) e de remtag real ainda nao suportada (`Remtag not
+    supported yet`), e `ExportPath` (o `new_save_file`). Os valores
+    caem em campos novos de `core.CompileSettings`; cada `CompileFile`
+    aplica uma COPIA.
+  - Todos os dialetos: `EXPORT_FILE`, `TK_TOKENIZE` (so `false` muda
+    algo - o port sempre gerou o binario), `TK_DEL_ASCII`, `EM_RUN`.
+  - `ARGUMENTS`: as flags de conversao do CLI dentro do fonte. Os
+    overrides (`compile_overrides.go`) foram para `internal/dialect`
+    (`ApplyArgumentsRemtag`, chamado por `CompileByExtension`), entao
+    CLI, console, gerenciador de arquivos e GUI honram a remtag.
+  - MSX: `EM_MACHINE`, `EM_EXTENSION`, `EM_SETTING`, `EM_NOTHROTTLE`
+    viram argumentos do openMSX (com `EM_RUN` e no `execute`).
+  - ZX Spectrum: `SP_MODEL` (48/128), `TK_NAME`, `TK_FORMAT`
+    (`tap`/`tzx`/`both`; `z80`/`sna`/`all` recusados), `TK_AUTORUN`,
+    `EM_PATH`, `EM_SETTING`.
+  - Fora de escopo (avisam): `TK_LIST`, `TK_VERBOSE`, `EM_MONITOR`,
+    `EM_VERBOSE`; snapshots `z80`/`sna`; remtags do CoCo.
+- Testes novos em `internal/core`, `internal/dialect`, `internal/man`,
+  `internal/editor` e `internal/platforms/{msx,zx81,zxspectrum}`
+  (incluindo um compilador falso e o download contra um servidor HTTP
+  de teste).
+- `docs/MANUAL.md`: secoes "Remtags" e "Compilando para ROM com o
+  MSXBAS2ROM"; `docs/man/badig.md`: topicos `remtags` e
+  `installbas2rom`.
+
 ## [1.73.1] — 2026-12-10 — bloco **NEW**, feature **gui-editor** (build 1)
 
 Continuacao da `v1.73.0`, pedido explicito do usuario: menu em

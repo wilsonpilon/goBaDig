@@ -5,12 +5,14 @@ e converter BASIC Dignified para **MSX**, **ZX81** e **ZX Spectrum**.
 O programa oferece linha de comando (CLI), interface de terminal (TUI)
 e interface gráfica (GUI).
 
-> **Estado: `v1.73.1` — 10 de dezembro de 2026.** A conversão pelas
-> três plataformas está disponível no CLI e na TUI. A GUI já tem
-> gerenciador de arquivos e editor integrado, incluindo busca,
-> operações de bloco e autocomplete. As próximas etapas do editor GUI
-> são impressão/PDF e manual/outline/segunda janela; veja o
-> [`OUTLINE.md`](OUTLINE.md) para o estado detalhado.
+> **Estado: `v1.74.0` — 21 de dezembro de 2026.** A conversão pelas
+> três plataformas está disponível no CLI e na TUI, agora com as
+> **remtags** (`##BB:nome=valor`) do original e o suporte ao
+> **MSXBAS2ROM** (compila para ROM). A GUI já tem gerenciador de
+> arquivos e editor integrado, incluindo busca, operações de bloco e
+> autocomplete. As próximas etapas do editor GUI são impressão/PDF e
+> manual/outline/segunda janela; veja o [`OUTLINE.md`](OUTLINE.md) para
+> o estado detalhado.
 
 ## O que é
 
@@ -45,7 +47,7 @@ recursos externos.
 
 ## Começar
 
-Baixe o pacote da [release `v1.73.1`](https://github.com/wilsonpilon/goBaDig/releases/tag/v1.73.1),
+Baixe o pacote da [release `v1.74.0`](https://github.com/wilsonpilon/goBaDig/releases/tag/v1.74.0),
 extraia o ZIP e execute `goBaDig.exe`. O pacote Windows não precisa de
 Python; para abrir programas em um emulador, instale também o emulador
 da plataforma e configure-o conforme o manual.
@@ -74,6 +76,13 @@ compilação e opções disponíveis.
 - **GUI**: gerenciador de arquivos com operações de projeto e
   compilação, e editor integrado com realce de sintaxe, busca,
   substituição, operações de bloco e autocomplete.
+- **Remtags** (`##BB:nome=valor`) no código-fonte: exportar com outro
+  nome, passar flags de conversão, controlar a tokenização e o
+  emulador (`EXPORT_FILE`, `ARGUMENTS`, `TK_*`, `EM_*`, `SP_*`...).
+- **MSXBAS2ROM**: com `##BB:BAS2ROM=true` o `.dmx` aceita as
+  palavras-chave desse compilador (com destaque, autocomplete e ajuda
+  embutida) e é compilado para uma **ROM** pelo `msxbas2rom`, que o
+  goBaDig pode baixar para você.
 - **Sem dependência de Python** para usar o conversor. Emuladores são
   opcionais e externos.
 

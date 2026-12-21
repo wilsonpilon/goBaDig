@@ -241,6 +241,29 @@ do msx.org (CAS/DSK), nota técnica
   pacote Python instalado via `pip`, não um arquivo solto) — documentar
   aqui só para registrar a dependência e a decisão de adiá-la.
 
+### MSXBAS2ROM
+
+- **O que é**: compilador MSX-BASIC → ROM, de Amaury Carvalho (C++,
+  código aberto). Aceita uma listagem ASCII e gera um cartucho `.rom`
+  (Plain/ASCII8/ASCII16/Konami/SCC). Sua linguagem acrescenta
+  palavras-chave que o MSX-BASIC original não tem (`PLYPLAY`, `TILE`,
+  `WRTVRAM`, ...).
+- **Para que serve no projeto**: backend de compilação dos `.dmx` com
+  a remtag `##BB:BAS2ROM=true`. O goBaDig escreve só a listagem `.amx`
+  e roda o `msxbas2rom` nela; a ajuda embutida (`man bas2rom`,
+  `Shift+F1`) vem do catálogo de referência do próprio compilador
+  (`internal/man/bas2rom_data.go`, gerado por
+  `go run ./tools/genbas2romdict` a partir de
+  `resource/msxbas2rom/src/application/reference/`).
+- **Onde baixar**: <https://github.com/amaurycarvalho/msxbas2rom/releases>
+  (binários Windows/Linux/macOS). O próprio goBaDig baixa a release
+  mais recente: botão no painel `Setup > MSX`, comando `installbas2rom`
+  ou `goBaDig --install-bas2rom`.
+- **Onde colocar**: o executável em `bin/msxbas2rom(.exe)` ao lado do
+  goBaDig (ou o caminho na opção `BAS2ROM_PATH`, ou no `PATH`); o
+  código-fonte do projeto, só para regenerar a ajuda, em
+  `resource/msxbas2rom/`.
+
 ---
 
 ## Projetos próprios do usuário (reaproveitáveis, não públicos)

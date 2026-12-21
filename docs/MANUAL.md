@@ -1007,6 +1007,95 @@ automaticamente; um `.bin` sem esse cabeçalho (rotina compilada sem
 é usado como está. Exige que `arquivo.asm` já tenha sido compilado.
 Detalhes completos em `--man incfile`/console `man incfile`.
 
+### Remtags: configurando a conversão dentro do `.dmx`/`.dzx`/`.dzs` (desde a `v1.74.0`)
+
+Uma **remtag** é uma linha inteira `##BB:nome=valor` (nome sem
+distinção de maiúsculas) que configura a conversão a partir do próprio
+código-fonte - a camada de **maior prioridade**: vence as opções
+persistidas e as flags da linha de comando. Pro lexer é só um
+comentário `##`. Um valor vazio (`##BB:export_file=`) mantém o valor
+atual; um valor inválido (`##BB:em_run=talvez`) aborta a conversão com
+o erro correspondente. `##BB:HELP=true` lista todas as remtags do
+dialeto (copie e cole) e para sem converter. Uma remtag desconhecida
+gera o aviso `Remtag not available: NOME` (nível de verbose 2 ou mais,
+o padrão é 3).
+
+| Remtag | Dialetos | O que faz |
+|---|---|---|
+| `EXPORT_FILE` | todos | Nome/caminho da listagem ASCII gerada (e, a partir dele, do binário e dos relatórios). Caminho relativo vale a partir do arquivo-fonte; `pasta/` mantém o nome do fonte; sem extensão, usa a do dialeto |
+| `ARGUMENTS` | todos | As mesmas flags de conversão da linha de comando (`--initial-line 100 --strip-spaces ...`, ver "Sobrescrevendo opções"), aplicadas por cima das opções e flags |
+| `HELP` | todos | `true` mostra as remtags e para |
+| `TK_TOKENIZE` | todos | `false` para na listagem ASCII, sem gerar `.bmx`/`.p`/`.tap` (o padrão é gerar) |
+| `TK_DEL_ASCII` | todos | `true` apaga a listagem ASCII depois de gerar o binário |
+| `BAS2ROM`, `BAS2ROM_ARGS` | MSX | ver a seção do MSXBAS2ROM abaixo |
+| `EM_RUN` | todos | `true` abre o emulador depois de converter (openMSX no MSX, EightyOne no ZX81/Spectrum) |
+| `EM_MACHINE`, `EM_EXTENSION` (`nome` ou `nome:extX`), `EM_SETTING`, `EM_NOTHROTTLE` | MSX | Opções do openMSX; valem também no `execute` (openMSX e ROMs do MSXBAS2ROM) |
+| `EM_PATH`, `EM_SETTING` | Spectrum | Executável do EightyOne e INI a copiar pra sessão (também no `execute`) |
+| `SP_MODEL` | Spectrum | `48` (padrão) ou `128` |
+| `TK_NAME`, `TK_FORMAT` (`tap`, `tzx`, `both`), `TK_AUTORUN` (`-1` ou `0-9999`) | Spectrum | Nome no cabeçalho da fita, formato e linha de autorun. Um `EM_RUN` sem `TK_AUTORUN` autorun na linha 0, como no original |
+
+**Reconhecidas, mas ainda não suportadas** (usá-las gera o aviso
+`Remtag not supported yet`): `TK_LIST` (arquivo `.lmx`), `TK_VERBOSE`,
+`EM_MONITOR`, `EM_VERBOSE` (use `VERBOSE_LEVEL`), e os formatos de
+`TK_FORMAT` `z80`/`sna`/`all` (snapshots - a conversão é recusada com
+uma mensagem explicando). As remtags do CoCo não existem porque o CoCo
+ainda não foi portado. `execute` respeita `EXPORT_FILE`, `TK_*`,
+`SP_MODEL` e `EM_*`; as flags de `ARGUMENTS` só valem em `compile`/
+`goBaDig arquivo` (o `execute` já ignorava as opções persistidas).
+
+### Compilando para ROM com o MSXBAS2ROM (desde a `v1.74.0`)
+
+O [MSXBAS2ROM](https://github.com/amaurycarvalho/msxbas2rom) é um
+compilador externo que transforma uma listagem MSX-BASIC ASCII numa
+**ROM**. Sua linguagem tem palavras-chave que o MSX-BASIC original não
+tem (`PLYPLAY`, `TILE`, `WRTVRAM`, `RESOURCE`, ...) e algumas com
+pequenas diferenças. Pra usá-lo num `.dmx`, ligue o modo com a remtag
+(uma linha `##BB:nome=valor`, um comentário `##` pro lexer, lido numa
+passagem separada - a camada de configuração de maior prioridade):
+
+```
+##BB:BAS2ROM=true
+##BB:BAS2ROM_ARGS=-x --scc
+```
+
+Com `BAS2ROM=true`:
+
+- o lexer passa a reconhecer as palavras-chave do MSXBAS2ROM (a lista
+  vem do próprio `lexeme.cpp` do projeto, menos o que o MSX-BASIC já
+  tem; `INCLUDE` continua sendo o `INCLUDE` do Dignified) - elas são
+  tratadas como palavras reservadas (espaçamento, `DECLARE`, chamadas
+  de função), nunca como variável;
+- o editor (TUI e GUI) destaca e autocompleta essas palavras, ao vivo,
+  assim que a remtag aparece no arquivo; `Shift+F1` (TUI) sobre uma
+  delas abre a **referência do próprio MSXBAS2ROM** - sintaxe,
+  parâmetros, aliases, notas e se a forma é suportada - e, se a
+  palavra não existir lá, o dicionário MSX BASIC. O índice completo da
+  linguagem (instruções, funções, subcomandos `CMD`, tipos de dados,
+  limitações, formatos de ROM) está em `man bas2rom`, e uma palavra em
+  `man bas2rom:NOME` (ex.: `man bas2rom:wrtvram`);
+- **nada é tokenizado**: o `compile` grava só a listagem `.amx`
+  (ASCII, e remove um `.bmx` antigo) e roda o `msxbas2rom` nela. O
+  "binário" que o `compile`/`goBaDig arquivo.dmx` informa passa a ser a
+  `.rom` (`arquivo.rom`, ou `arquivo[ASCII8].rom` etc. conforme o tipo).
+  Se o `msxbas2rom` falhar, a saída dele (com as linhas
+  `arquivo.amx:N: ERROR: ...`) vira a mensagem de erro e o `.amx`
+  continua no disco pra conferir o número da linha;
+- `BAS2ROM_ARGS` (opcional) passa argumentos extras ao `msxbas2rom`
+  (tipo da ROM: `-x`/`--ascii8`, `--scc`, `--konami`, `--ascii16`,
+  `-a`...; rode `msxbas2rom` sem argumentos pra ver todos);
+- `execute` (`--execute`) abre a ROM como cartucho no **openMSX** e no
+  **blueMSX+** (o fMSX não é suportado pra ROMs).
+
+**Onde fica o `msxbas2rom`** - procurado nesta ordem: a opção
+`BAS2ROM_PATH` (painel `Setup > MSX`, ou `set BAS2ROM_PATH <caminho>`),
+`bin/msxbas2rom(.exe)` ao lado do goBaDig e o `PATH`. Pra baixá-lo da
+release oficial mais recente (GitHub) e instalar em `bin/`: botão
+**Get MSXBAS2ROM** (TUI) / **Download MSXBAS2ROM** (GUI) no painel
+`Setup > MSX`, o comando `installbas2rom` do console ou `goBaDig
+--install-bas2rom`. (No painel, aperte **Apply** depois pra gravar o
+caminho em `BAS2ROM_PATH`; isso é opcional, já que `bin/` é procurado
+sozinho.)
+
 ## 7. Rodar em um emulador
 
 **(pendente)**

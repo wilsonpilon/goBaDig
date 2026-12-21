@@ -26,7 +26,7 @@ as 2 pontes Assembly->BASIC que faltavam, [INCDATA] e incfile
 (v1.53.0); Bloco 5 Fase 1 - catalogo de opcoes chega de verdade na
 compilacao, 7 opcoes + 8 flags de override no CLI (v1.54.0).
 
-Versao atual: v1.60.0, bloco NEW, feature verbose-level.
+Versao atual: v1.74.0, bloco NEW, feature bas2rom (ver MARCOs no fim).
 
 AUDITORIA DE COMPATIBILIDADE COM O PYTHON ORIGINAL (2026-11-28, pedida
 pelo usuario antes desta pausa - CLI/TUI, sem GUI): ~75-85% do
@@ -5922,3 +5922,86 @@ dessas duas fases e dos itens de menor prioridade ja registrados
 (tela de configuracao grafica equivalente a TUI, feedback visual de
 erro de pre-processamento, integracao com emulador, visualizador de
 manual embutido na GUI) - nenhum deles foi pedido ainda pelo usuario.
+
+MARCO 2026-12-21: MSXBAS2ROM + REMTAGS + DICAS DE AJUDA (v1.74.0)
+
+Sessao de um dia so, tres pedidos do usuario em sequencia, que saíram
+juntos numa release unica (v1.74.0, bloco NEW, feature bas2rom - eu
+tinha rascunhado 1.74.0/1.75.0/uma terceira, mas as mudancas se
+sobrepoem nos mesmos arquivos e nao dava pra separar em commits/tags
+limpos; consolidei e registrei isso no CHANGELOG).
+
+1) MSXBAS2ROM (resource/msxbas2rom, compilador MSX-BASIC -> ROM de
+Amaury Carvalho). Pedido: uma remtag ##BB:BAS2ROM=true faz o goBaDig
+aceitar as palavras-chave do MSXBAS2ROM, com destaque, e compilar so
+o .amx (ASCII) pelo msxbas2rom externo. Implementado: core.
+ContextualVocabulary (interface OPCIONAL de Description - vocabulario
+que depende do compile em andamento; core.reservedKeywords/
+boundaryKeywords somam ExtraReservedKeywords ao Generate/DECLARE/
+chamada de funcao), msx/bas2rom.go (listas de palavras extraidas do
+lexeme.cpp + CMD do catalogo; ResolveBas2RomPath: opcao BAS2ROM_PATH,
+bin/ ao lado do goBaDig, PATH; CompileBas2Rom roda o exe na pasta do
+.amx e acha o <base>.rom ou <base>[TIPO].rom mais novo), lexer
+(palavras extras checadas POR ULTIMO, nunca mudam o que o MSX-BASIC
+ja classifica), CompileFile (so .amx, remove .bmx velho, devolve a
+.rom como "binario"), BuildTestDisk/RunInEmulator (-cart pra .rom;
+fMSX recusa), msx/bas2rom_install.go (baixa a release oficial pelo
+GitHub API, extrai msxbas2rom.exe pra bin/ via arquivo temporario),
+botoes "Get/Download MSXBAS2ROM" nos paineis Setup > MSX da TUI e da
+GUI, comando installbas2rom (console) e --install-bas2rom (CLI),
+editor (dialectMSXBas2Rom, resolveDialect: o dialeto "sobe" ao vivo
+quando a remtag aparece no texto - destaque, autocomplete). Verificado
+de ponta a ponta com o msxbas2rom 1.8.1 real (D:\msx\bin).
+
+2) REMTAGS - o port em Go tinha adiado essa camada desde o Bloco 1
+(OUTLINE dizia "so falta remtags"). internal/core/remtags.go: leitura
+(mesma regex do d_match_remtags), validacao (str2bol), catalogo por
+programa (RemtagGroup), HELP (core.RemtagHelpError - o original faz
+SystemExit(0), aqui o texto viaja como erro e o CLI imprime e sai 0),
+aviso "Remtag not available"/"not supported yet" (nivel 2), ExportPath
+(new_save_file). core.ApplySourceRemtags devolve uma COPIA do
+CompileSettings (campos novos: ExportFile, Tokenize *bool, DeleteAscii,
+SpectrumModel, TapeName, TapeFormat, AutorunLine *int, EmRun, EmSetting,
+EmMachine, EmExtension, EmNoThrottle, EmPath). Cada CompileFile (msx/
+zx81/zxspectrum) aplica; EXPORT_FILE redireciona listagem+binario+
+relatorios; TK_TOKENIZE=false so para na listagem (o padrao do port
+sempre foi gerar o binario, ao contrario do Python); TK_DEL_ASCII;
+EM_RUN (CompileFile abre o emulador; `execute` passa por compileFile/
+BuildForRun pra nao abrir duas vezes). MSX: EM_MACHINE/EXTENSION/
+SETTING/NOTHROTTLE -> argumentos do openMSX (openMSXArgs, na ordem do
+original). Spectrum: SP_MODEL, TK_NAME, TK_FORMAT (tap/tzx/both;
+z80/sna/all recusados - sem motor de snapshot), TK_AUTORUN (EM_RUN sem
+TK_AUTORUN autorun na linha 0, como o original), EM_PATH/EM_SETTING
+(RunInEmulatorWith). ARGUMENTS: os overrides de flags do CLI
+(compile_overrides.go) MUDARAM DE cli PARA dialect (overrides.go) pra
+que dialect.CompileByExtension (ApplyArgumentsRemtag) valha em CLI,
+console, gerenciador de arquivos e GUI; ARGUMENTS nao vale no
+`execute` (que ja ignorava as opcoes persistidas). Reconhecidas mas so
+avisam: TK_LIST, TK_VERBOSE, EM_MONITOR, EM_VERBOSE. CoCo nao existe.
+Detalhe: no Spectrum o .azs agora e gravado ANTES de tokenizar (erro de
+tokenizacao deixa a listagem no disco).
+
+3) DICAS DE AJUDA DO MSXBAS2ROM. tools/genbas2romdict (go run ./tools/
+genbas2romdict) le o catalogo do compilador (compiler_reference_
+catalog.cpp: 197 entradas - instrucoes, funcoes, subcomandos CMD - e as
+secoes de linguagem/tipos/limitacoes/formatos) e gera internal/man/
+bas2rom_data.go (committado; a fonte fica em resource/, que e gitignored
+- precisa estar presente so pra regenerar). internal/man/bas2rom.go:
+FindBas2RomEntries (nome ou alias, "CMD " opcional), Bas2RomEntriesPage,
+Bas2RomIndex ("man bas2rom"), "bas2rom:NOME" no Lookup. Shift+F1 num
+.dmx com BAS2ROM=true abre a entrada do compilador e cai no dicionario
+MSX se nao achar. Teste garante que toda palavra documentada pelo
+compilador e reconhecida pelo lexer (achou CLIP/MTF/WRTSPR, que o
+lexeme.cpp nao lista - adicionadas). A GUI ainda nao tem Shift+F1
+(visualizador de manual da GUI e a Fase 5 do editor).
+
+Docs: MANUAL (secoes Remtags e MSXBAS2ROM), docs/man/badig.md (topicos
+remtags e installbas2rom), RESOURCES.md (MSXBAS2ROM), README, CHANGELOG,
+docs/releases/v1.74.0.md, OUTLINE (Estado atual).
+
+go build/go vet/go test ./... limpos.
+
+PROXIMOS PASSOS: itens de remtag ainda nao suportados (TK_LIST,
+EM_MONITOR...), snapshots Z80/SNA, Fases 4-5 do editor da GUI,
+monitoramento de erro em tempo real nos emuladores, Blocos 8-10
+(extensao VSCode unica, documentacao/instalador, opcionais).

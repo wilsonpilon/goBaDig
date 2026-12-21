@@ -19,14 +19,21 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.73.1`** (bloco `NEW`, feature
-`gui-editor`) — 2026-12-10. **Blocos 0-6 completos**
+**Versão publicada mais recente: `v1.74.0`** (bloco `NEW`, feature
+`bas2rom`) — 2026-12-21. **Blocos 0-6 completos**
 (fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI).
 **Bloco 7 (GUI)** já tem um FileManager funcional e o editor WibEdit
-integrado, com as Fases 1-3 do editor concluídas; a release `v1.73.1`
-entregou autocomplete e menus em cascata. Permanecem pendentes as Fases
+integrado, com as Fases 1-3 do editor concluídas (`v1.73.1`:
+autocomplete e menus em cascata). Permanecem pendentes as Fases
 4-5 do editor (impressão/PDF e manual/outline/segunda janela), além dos
-itens gráficos listados no backlog abaixo. Além dos blocos planejados,
+itens gráficos listados no backlog abaixo. A `v1.74.0` entregou o
+**suporte ao MSXBAS2ROM** (`##BB:BAS2ROM=true` liga o dialeto do
+compilador MSX-BASIC→ROM: palavras-chave reconhecidas, destaque/
+autocomplete/ajuda embutida com a referência do próprio compilador,
+compilação só do `.amx` pelo `msxbas2rom` externo, que o programa pode
+baixar do GitHub) e a **camada de remtags** (`##BB:nome=valor`:
+`EXPORT_FILE`, `ARGUMENTS`, `HELP`, `TK_*`, `EM_*`, `SP_*`, ver
+`docs/MANUAL.md`), adiada desde o Bloco 1. Além dos blocos planejados,
 o projeto entregou o
 **agente de IA embutido na TUI** (ideia do usuário; existia um
 `VENICE.md`/`venice/` com outro objetivo - dar contexto a uma IA
@@ -67,9 +74,13 @@ registrados nas releases anteriores. Resumo por bloco:
   `LABEL_REPORT`/`LINE_REPORT`/`VARIABLE_REPORT`/`LEXER_REPORT`/
   `PARSER_REPORT`, `VERBOSE_LEVEL`) chega de verdade no CLI/console/
   TUI, com override de uma chamada só pro CLI direto. `--version`
-  (`v1.61.0`, 2026-12-05) fechou o último item pequeno. Falta só o
-  sistema de remtags/composição dinâmica de flags (substituído por
-  design pelo catálogo SQLite, não um gap de funcionalidade).
+  (`v1.61.0`, 2026-12-05) fechou o último item pequeno. O sistema de
+  remtags — que este bloco dava como "substituído por design pelo
+  catálogo SQLite" — acabou sendo implementado na `v1.74.0`
+  (2026-12-21): é a camada de maior prioridade (remtag > flag > opção
+  de projeto > opção global), com `ARGUMENTS` aceitando as mesmas
+  flags do CLI dentro do fonte. Seguem sem efeito (só avisam)
+  `TK_LIST`, `TK_VERBOSE`, `EM_MONITOR` e `EM_VERBOSE`.
 - **Bloco 6** (TUI): **fechado por completo** em 2026-12-09. Editor
   WibEdit completo (destaque de sintaxe pros 3 dialetos + `.asm` Z80/
   asMSX, autocomplete, manual/ajuda embutidos via `Shift+F1`),
@@ -1120,8 +1131,10 @@ deste documento, pra decidir o próximo passo por esforço x criticidade.
 - [x] `Platform` (`internal/core/platform.go`) — **B**, **1**
 - [x] `Settings` (`internal/core/contract.go`) — **B**, **2**
 - [x] `GenerateResult`/`LineCorrespondence` (`internal/core/contract.go`) — **B**, **2**
-- [ ] `Expose`/`Exposed`/`RemtagSpec` — **B**, **3** (próxima fase — só
-  importa quando o CLI real de flags existir, Bloco 5)
+- [x] `Expose`/`Exposed`/`RemtagSpec` — **B**, **3** (feito na
+  `v1.74.0` como `core.RemtagGroup`/`core.Remtag`, em
+  `internal/core/remtags.go`; cada plataforma declara os seus em
+  `remtagGroups`)
 - [ ] `Tools.Interface` — **B**, **3** (próxima fase — sem corpo real
   até ter tokenizer/emulador de verdade, Bloco 2+)
 
@@ -2314,9 +2327,9 @@ rodadas seguintes:
   de coluna saía errado; corrigido convertendo a linha pra `[]rune`
   primeiro e contando posição em RUNAS (= colunas de tela), não
   bytes. — **M**, **2**
-- [ ] Resolução de fato das 4 camadas (SQLite global < projeto < CLI <
-  remtags no código) — **A**, **3** (não há CLI real de flags pra
-  testar contra ainda)
+- [x] Resolução de fato das 4 camadas (SQLite global < projeto < CLI <
+  remtags no código) — **A**, **3** (as 3 primeiras desde o Bloco 5/6;
+  as remtags na `v1.74.0`, 2026-12-21)
 
 Caminho de menor esforço + maior criticidade até ter um motor
 testável de ponta a ponta: Fase 1 completa + Fase 2 (menos `Expose`/
@@ -2934,6 +2947,18 @@ ainda não chamam nenhum desses comandos.
   sido marcado - achado auditando o projeto contra o Python original
   nesta rodada (2026-11-28). Testes em `run_test.go`/`cli_test.go`/
   `console_test.go`. — **B**, **2**
+- [x] Suporte ao **MSXBAS2ROM** (`v1.74.0`, 2026-12-21; extra ao plano
+  original, pedido do usuário) — remtag `##BB:BAS2ROM=true`
+  (+`BAS2ROM_ARGS`): `internal/platforms/msx/bas2rom.go` (palavras-
+  chave extras, resolução do executável, `CompileBas2Rom`),
+  `bas2rom_install.go` (download da release oficial para `bin/`),
+  interface opcional `core.ContextualVocabulary`, `CompileFile` só
+  grava o `.amx` e devolve a `.rom`; editor com dialeto
+  `dialectMSXBas2Rom` (destaque/autocomplete ao vivo); ajuda embutida
+  gerada do catálogo do compilador (`tools/genbas2romdict` →
+  `internal/man/bas2rom_data.go`, `man bas2rom`, `Shift+F1`). Pendente:
+  `Shift+F1`/visualizador de manual na GUI (Fase 5 do editor GUI);
+  `execute` com ROM não suporta o fMSX. — **M**, **2**
 
 ### Bloco 3 — Módulo ZX81
 
