@@ -121,6 +121,14 @@ type GUIEditorView struct {
 	path    string
 	printer func([]byte) error
 
+	// hostCommand receives every command the view cannot run on its
+	// own - the ones that concern the whole editor (second window,
+	// manual, outline, information; ver GUIEditor.runHostCommand) - and
+	// focusGained tells the editor which window the user just clicked
+	// into. Both nil for a bare view (every Fase 1-4 test).
+	hostCommand func(id string)
+	focusGained func()
+
 	// window, set via SetWindow, backs every Fase 2 dialog (find,
 	// replace, go-to-line, block delete confirm, block indent amount,
 	// block output file-save) - nil in every Fase 1 test that never
@@ -270,7 +278,26 @@ func (v *GUIEditorView) Tapped(e *fyne.PointEvent) {
 
 func (v *GUIEditorView) FocusGained() {
 	v.focused = true
+	if v.focusGained != nil {
+		v.focusGained()
+	}
 	v.refreshGrid()
+}
+
+// host hands a command to the owning GUIEditor, if there is one.
+func (v *GUIEditorView) host(id string) {
+	if v.hostCommand != nil {
+		v.hostCommand(id)
+	}
+}
+
+// jumpToLine puts the cursor at the start of the 0-based source line
+// (clamped to the document) - the outline's way of navigating.
+func (v *GUIEditorView) jumpToLine(line int) {
+	d := v.document
+	line = max(0, min(line, len(d.lines)-1))
+	d.setCursor(documentPosition{line: line}, false)
+	v.notify(false)
 }
 
 func (v *GUIEditorView) FocusLost() {
@@ -307,6 +334,16 @@ func (v *GUIEditorView) TypedKey(event *fyne.KeyEvent) {
 			v.closeAutocomplete()
 			return
 		}
+	}
+	// F1 is the manual (Shift+F1: the word under the cursor) - WibEdit's
+	// own F1 help screens are not ported to the GUI.
+	if event.Name == fyne.KeyF1 {
+		if v.shiftHeld {
+			v.host("help.contextual")
+		} else {
+			v.host("manual.open")
+		}
+		return
 	}
 	if command, ok := fyneCommandForKey(event.Name, v.shiftHeld); ok {
 		v.runCommand(command)
@@ -368,6 +405,9 @@ func (v *GUIEditorView) runCommand(command commandSpec) {
 		v.runSearchCommand(command.id)
 	case strings.HasPrefix(command.id, "print."):
 		v.runPrintCommand(command.id)
+	default:
+		// file.window, file.close-window, window.divider-*, view.*, ...
+		v.host(command.id)
 	}
 }
 

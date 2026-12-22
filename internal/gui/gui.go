@@ -87,8 +87,8 @@ func Run() (runErr error) {
 // gobadigMenu builds the window's whole main menu: the three app-level
 // menus (File/Setup/Help) that are always present, plus - only while
 // editor is showing (non-nil) - the editor's own cascading Block and
-// Search menus (edit.GUIEditor.BlockMenu/SearchMenu) and Print menu
-// (PrintMenu) inserted between
+// Search menus (edit.GUIEditor.BlockMenu/SearchMenu), Print menu
+// (PrintMenu) and the Janela/Ver menus (WindowMenu/ViewMenu) inserted between
 // File and Setup. Called again by showFileManager/showEditor every
 // time the window's content is swapped, same as that content itself -
 // a real fyne.NewMainMenu cascade in place of the earlier "Bloco"
@@ -114,7 +114,7 @@ func gobadigMenu(a fyne.App, w fyne.Window, store *config.Store, activeThemeLabe
 	if editor == nil {
 		return fyne.NewMainMenu(fileMenu, setupMenu, helpMenu)
 	}
-	return fyne.NewMainMenu(fileMenu, editor.BlockMenu(), editor.SearchMenu(), editor.PrintMenu(), setupMenu, helpMenu)
+	return fyne.NewMainMenu(fileMenu, editor.BlockMenu(), editor.SearchMenu(), editor.PrintMenu(), editor.WindowMenu(), editor.ViewMenu(), setupMenu, helpMenu)
 }
 
 func showThemeInstaller(a fyne.App, w fyne.Window, store *config.Store, activeThemeLabel *widget.Label) {

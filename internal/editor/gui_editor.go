@@ -14,6 +14,13 @@ package edit
 // never has to import internal/gui (the dependency already runs the
 // other way: internal/editor has no notion of a file manager, project
 // store or compiler at all, only a path string and two callbacks).
+//
+// Since Fase 5 it can also hold a SECOND window (a vertical split, the
+// TUI's file.window): each window is a guiWindow - its own view, path
+// and dirty flag - and e.view/e.path/e.changed always mirror the
+// ACTIVE one (the same swap-in/swap-out the TUI's Editor does in
+// activateWindow), so everything written for a single window keeps
+// working unchanged.
 import (
 	"fmt"
 	"os"
@@ -38,37 +45,53 @@ func menuCommandsFor(key rune) []commandSpec {
 	return nil
 }
 
-// BlockMenu and SearchMenu build the cascading fyne.Menu internal/gui/
-// gui.go sets on the window's main menu while this editor is showing,
-// replacing Fase 2's original "Bloco" button (which opened a plain
-// widget.List in a dialog.NewCustom - a pop-up, not a real cascading
-// menu). Each item dispatches through GUIEditorView's own
-// runBlockCommand/runSearchCommand - the same dispatcher the keyboard
-// path (gui_view.go's runCommand) already uses - so a command behaves
-// identically whether it's reached by key or by this menu.
-// search.differences is left out of SearchMenu: it needs the second
-// window (Fase 5, not implemented yet).
+// BlockMenu, SearchMenu, PrintMenu, WindowMenu and ViewMenu build the
+// cascading fyne.Menus internal/gui/gui.go sets on the window's main
+// menu while this editor is showing. Each item dispatches through
+// whichever window is ACTIVE when it is clicked (hence the closures:
+// a method value like e.view.runBlockCommand would stay bound to the
+// first window's view forever) - the same dispatcher the keyboard path
+// (gui_view.go's runCommand) already uses, so a command behaves
+// identically whether it's reached by key or by menu.
 func (e *GUIEditor) BlockMenu() *fyne.Menu {
-	return commandMenu("Bloco", menuCommandsFor('B'), e.view.runBlockCommand)
+	return commandMenu("Bloco", menuCommandsFor('B'), func(id string) { e.view.runBlockCommand(id) })
 }
 
 func (e *GUIEditor) SearchMenu() *fyne.Menu {
-	all := menuCommandsFor('S')
-	commands := make([]commandSpec, 0, len(all))
-	for _, c := range all {
-		if c.id == "search.differences" {
-			continue
-		}
-		commands = append(commands, c)
-	}
-	return commandMenu("Busca", commands, e.view.runSearchCommand)
+	return commandMenu("Busca", menuCommandsFor('S'), func(id string) { e.view.runSearchCommand(id) })
 }
 
 // PrintMenu is the cascading Print menu (Fase 4): the same items as
-// the TUI's F6 menu (neMenus['P']), dispatched through the view's own
-// runPrintCommand.
+// the TUI's F6 menu (neMenus['P']), dispatched through the active
+// view's runPrintCommand.
 func (e *GUIEditor) PrintMenu() *fyne.Menu {
-	return commandMenu("Imprimir", menuCommandsFor('P'), e.view.runPrintCommand)
+	return commandMenu("Imprimir", menuCommandsFor('P'), func(id string) { e.view.runPrintCommand(id) })
+}
+
+// WindowMenu is the second-window menu (Fase 5): open/switch, close,
+// and move the divider - the commands the TUI reaches through File
+// (F2) and Ctrl-2/Alt-2.
+func (e *GUIEditor) WindowMenu() *fyne.Menu {
+	var commands []commandSpec
+	for _, id := range []string{"file.window", "file.close-window", "window.divider-up", "window.divider-down"} {
+		if command, ok := commandByID(id); ok {
+			commands = append(commands, command)
+		}
+	}
+	return commandMenu("Janela", commands, e.runHostCommand)
+}
+
+// ViewMenu holds the TUI's View items (information, outline) and the
+// manual (F1; Shift+F1 for the word under the cursor).
+func (e *GUIEditor) ViewMenu() *fyne.Menu {
+	commands := append([]commandSpec(nil), menuCommandsFor('V')...)
+	manual := commandSpec{id: "manual.open", label: "Abrir manual...", separator: true}
+	if command, ok := commandByID("manual.open"); ok {
+		manual = command
+		manual.separator = true
+	}
+	commands = append(commands, manual)
+	return commandMenu("Ver", commands, e.runHostCommand)
 }
 
 // commandMenu turns a neMenus slice into a cascading fyne.Menu, one
@@ -87,20 +110,35 @@ func commandMenu(label string, commands []commandSpec, run func(id string)) *fyn
 	return fyne.NewMenu(label, items...)
 }
 
-// GUIEditor is the GUI's standalone text editor: one file at a time,
-// no menus/split window/search yet - see gui_view.go's own doc
-// comment for the full phase-1 scope this still leaves out.
+// guiWindow is one editing window: its view and that view's file.
+type guiWindow struct {
+	view    *GUIEditorView
+	path    string
+	changed bool
+}
+
+// GUIEditor is the GUI's text editor: one or two files at a time (a
+// vertical split), a toolbar with Salvar/Compilar/Voltar and a status
+// line - see gui_view.go's own doc comment for what each window's view
+// does and does not do.
 type GUIEditor struct {
 	window  fyne.Window
-	view    *GUIEditorView
+	view    *GUIEditorView // the active window's view
 	status  *widget.Label
 	message *widget.Label
 
 	onClose   func()
 	onCompile func(path string) (string, error)
 
-	path    string
-	changed bool
+	path    string // the active window's file
+	changed bool   // ...and its dirty flag
+
+	windows []*guiWindow
+	active  int
+	divider int // top window's share of the split, percent (20-80)
+	body    *fyne.Container
+
+	manual *manualViewer
 }
 
 // NewGUIEditor builds an empty, ready-to-show editor. onClose is
@@ -115,22 +153,77 @@ func NewGUIEditor(w fyne.Window, onClose func(), onCompile func(path string) (st
 	if onClose == nil {
 		onClose = func() {}
 	}
+	first := &guiWindow{view: NewGUIEditorView()}
 	e := &GUIEditor{
 		window:    w,
-		view:      NewGUIEditorView(),
+		view:      first.view,
 		status:    widget.NewLabel(""),
 		message:   widget.NewLabel(""),
 		onClose:   onClose,
 		onCompile: onCompile,
+		windows:   []*guiWindow{first},
+		divider:   50,
+		body:      container.NewStack(),
 	}
-	e.view.SetCallbacks(e.onChanged, e.onMoved)
-	e.view.SetWindow(w)
-	e.view.SetNotice(e.setMessage)
+	e.bindView(first)
+	e.rebuildLayout()
 	e.updateStatus()
 	return e
 }
 
-// OpenFile loads path's contents into the editor and picks its
+// bindView wires one window's view to this editor: edits mark that
+// window dirty, focusing a window makes it the active one, and the
+// whole-editor commands (second window, manual, outline...) come back
+// through hostCommand.
+func (e *GUIEditor) bindView(win *guiWindow) {
+	v := win.view
+	v.SetCallbacks(func() { e.windowChanged(win) }, e.onMoved)
+	v.SetWindow(e.window)
+	v.SetNotice(e.setMessage)
+	v.hostCommand = e.runHostCommand
+	v.focusGained = func() { e.activate(win) }
+}
+
+func (e *GUIEditor) activeWindow() *guiWindow { return e.windows[e.active] }
+
+// syncActive copies the mirrored path/changed fields into the active
+// window (they are the working copy while it is active).
+func (e *GUIEditor) syncActive() {
+	win := e.activeWindow()
+	win.path, win.changed = e.path, e.changed
+}
+
+// activate makes win the active window.
+func (e *GUIEditor) activate(win *guiWindow) {
+	index := -1
+	for i, w := range e.windows {
+		if w == win {
+			index = i
+		}
+	}
+	if index < 0 || index == e.active {
+		return
+	}
+	e.syncActive()
+	e.active = index
+	e.view, e.path, e.changed = win.view, win.path, win.changed
+	e.updateStatus()
+}
+
+// rebuildLayout puts the window(s) in the body: the single view, or a
+// vertical split at the divider position.
+func (e *GUIEditor) rebuildLayout() {
+	if len(e.windows) == 1 {
+		e.body.Objects = []fyne.CanvasObject{e.windows[0].view}
+	} else {
+		split := container.NewVSplit(e.windows[0].view, e.windows[1].view)
+		split.SetOffset(float64(e.divider) / 100)
+		e.body.Objects = []fyne.CanvasObject{split}
+	}
+	e.body.Refresh()
+}
+
+// OpenFile loads path's contents into the active window and picks its
 // syntax-highlighting dialect from its extension (syntax.go's
 // dialectForPath) - the GUI equivalent of internal/editor's own
 // Editor.OpenFile, which internal/filemanager's onOpenInEditor
@@ -145,13 +238,14 @@ func (e *GUIEditor) OpenFile(path string) error {
 	e.view.SetDialect(dialectForPath(path))
 	e.view.SetText(string(data))
 	e.changed = false
+	e.syncActive()
 	e.setMessage("")
 	e.updateStatus()
 	return nil
 }
 
-// Save writes the editor's current text back to the open path. A no-
-// op (not an error) when nothing has been opened yet.
+// Save writes the active window's text back to its path. A no-op (not
+// an error) when nothing has been opened in it yet.
 func (e *GUIEditor) Save() error {
 	if e.path == "" {
 		return nil
@@ -160,12 +254,18 @@ func (e *GUIEditor) Save() error {
 		return err
 	}
 	e.changed = false
+	e.syncActive()
 	e.updateStatus()
 	return nil
 }
 
-func (e *GUIEditor) onChanged() {
-	e.changed = true
+// windowChanged is a window's "text mutated" callback: that window is
+// dirty, and, if it is the active one, so is the mirrored flag.
+func (e *GUIEditor) windowChanged(win *guiWindow) {
+	win.changed = true
+	if win == e.activeWindow() {
+		e.changed = true
+	}
 	e.updateStatus()
 }
 
@@ -189,7 +289,11 @@ func (e *GUIEditor) updateStatus() {
 	} else if e.changed {
 		dirty = " *"
 	}
-	e.status.SetText(fmt.Sprintf("%s%s   Lin %d, Col %d   %s", name, dirty, e.view.CursorLine(), e.view.CursorColumn(), mode))
+	which := ""
+	if len(e.windows) == 2 {
+		which = fmt.Sprintf("   [janela %d/2]", e.active+1)
+	}
+	e.status.SetText(fmt.Sprintf("%s%s   Lin %d, Col %d   %s%s", name, dirty, e.view.CursorLine(), e.view.CursorColumn(), mode, which))
 }
 
 func (e *GUIEditor) saveClicked() {
@@ -221,25 +325,43 @@ func (e *GUIEditor) compileClicked() {
 	e.setMessage(msg)
 }
 
-// requestClose confirms discarding unsaved changes before calling
-// onClose - the only close-confirmation flow this phase has (no File
-// menu, no Escape handling yet; see gui_view.go's own scope note).
+// anyChanged reports whether any window has unsaved changes.
+func (e *GUIEditor) anyChanged() bool {
+	e.syncActive()
+	for _, win := range e.windows {
+		if win.changed {
+			return true
+		}
+	}
+	return false
+}
+
+// requestClose confirms discarding unsaved changes (in either window)
+// before calling onClose, which first drops the second window so the
+// editor is back to its single-window state for the next file.
 func (e *GUIEditor) requestClose() {
-	if !e.changed {
-		e.onClose()
+	if !e.anyChanged() {
+		e.closeEditor()
 		return
 	}
 	dialog.ShowConfirm("Fechar editor", "Ha alteracoes nao salvas. Fechar sem salvar?", func(ok bool) {
 		if ok {
-			e.onClose()
+			e.closeEditor()
 		}
 	}, e.window)
 }
 
+func (e *GUIEditor) closeEditor() {
+	if len(e.windows) == 2 {
+		e.closeActiveWindow()
+	}
+	e.onClose()
+}
+
 // Content builds the widget tree: a button row and message line on
-// top, the status line on the bottom, the editing surface filling the
-// rest - call once per GUIEditor and place the result in a window (or
-// swap it in, as internal/gui/gui.go does).
+// top, the status line on the bottom, the editing surface (one window
+// or the split) filling the rest - call once per GUIEditor and place
+// the result in a window (or swap it in, as internal/gui/gui.go does).
 func (e *GUIEditor) Content() fyne.CanvasObject {
 	buttons := container.NewHBox(
 		widget.NewButton("Salvar", e.saveClicked),
@@ -247,5 +369,5 @@ func (e *GUIEditor) Content() fyne.CanvasObject {
 		widget.NewButton("Voltar", e.requestClose),
 	)
 	top := container.NewVBox(buttons, e.message)
-	return container.NewBorder(top, e.status, nil, nil, e.view)
+	return container.NewBorder(top, e.status, nil, nil, e.body)
 }

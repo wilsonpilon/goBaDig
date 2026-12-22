@@ -47,8 +47,25 @@ func (e *Editor) closeOutlineView() {
 }
 
 func compactOutlineLines(text string) []string {
-	var lines []string
-	for _, line := range strings.Split(text, "\n") {
+	entries := outlineEntries(text)
+	lines := make([]string, len(entries))
+	for i, entry := range entries {
+		lines[i] = entry.text
+	}
+	return lines
+}
+
+// outlineEntry is one non-blank line of a document as the outline
+// shows it: the sanitized, trimmed text and the 0-based index of the
+// source line it came from (the GUI's outline jumps there).
+type outlineEntry struct {
+	line int
+	text string
+}
+
+func outlineEntries(text string) []outlineEntry {
+	var entries []outlineEntry
+	for index, line := range strings.Split(text, "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -64,9 +81,9 @@ func compactOutlineLines(text string) []string {
 			}
 			return character
 		}, line)
-		lines = append(lines, line)
+		entries = append(entries, outlineEntry{line: index, text: line})
 	}
-	return lines
+	return entries
 }
 
 func (v *editorOutlineView) Draw(screen tcell.Screen) {

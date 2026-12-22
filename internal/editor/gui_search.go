@@ -41,8 +41,8 @@ func (v *GUIEditorView) runSearchCommand(id string) {
 		} else {
 			v.say("Nenhuma marca de bloco esta definida [search.marker].")
 		}
-	// search.differences precisa da 2a janela (Fase 5, segunda
-	// janela/split) - nao implementado nesta fase.
+	case "search.differences":
+		v.host(id) // needs the second window - ver GUIEditor.windowDifferences
 	}
 }
 

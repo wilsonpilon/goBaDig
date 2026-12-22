@@ -84,58 +84,60 @@ func isShiftF1(event *tcell.EventKey) bool {
 // general index - the one manual relevant to a .asm file, one
 // keystroke away instead of buried in "Manual" > scroll > asmsx.
 func (e *Editor) contextualHelp() {
-	if e.area.dialect == dialectASM {
-		e.contextualHelpASM()
-		return
-	}
 	dialect := resolveDialect(e.area.dialect, e.area.document.text)
-	if !isMSXDialect(dialect) {
-		e.manDisplay()
-		return
-	}
-	word := wordAtCursor(e.area.document)
-	if word == "?" {
-		word = "PRINT"
-	}
-	if word == "" {
-		e.notice = "Posicione o cursor sobre uma palavra do MSX BASIC e pressione Shift+F1."
-		e.updateStatus()
-		return
-	}
-	if dialect == dialectMSXBas2Rom {
-		// Under ##BB:BAS2ROM=true the compiler's own reference wins: it
-		// documents the words as MSXBAS2ROM implements them (which
-		// differs slightly from the MSX-BASIC book) and has the extra
-		// ones the book lacks. Anything it does not know falls back to
-		// the MSX BASIC dictionary below.
-		if entries := man.FindBas2RomEntries(word); len(entries) > 0 {
-			e.openManView(man.Bas2RomEntriesPage(entries))
-			return
-		}
-	}
-	entry, ok := man.FindMsxDictEntry(word)
+	page, notice, ok := helpPageForWord(dialect, wordAtCursor(e.area.document))
 	if !ok {
-		e.notice = fmt.Sprintf("%q nao encontrado no dicionario MSX BASIC.", word)
+		e.notice = notice
 		e.updateStatus()
-		return
-	}
-	e.openManView(entry.Page())
-}
-
-func (e *Editor) contextualHelpASM() {
-	if word := wordAtCursor(e.area.document); word != "" {
-		if symbol, ok := man.FindAsmBiosSymbol(word); ok {
-			e.openManView(symbol.Page())
-			return
-		}
-	}
-	page, err := man.Lookup("asmsx")
-	if err != nil {
-		e.manDisplay()
 		return
 	}
 	e.openManView(page)
 }
+
+// helpPageForWord is the lookup behind Shift+F1, shared by the TUI
+// (contextualHelp) and the GUI editor (gui_manual.go): the manual page
+// to show for word under dialect, or - ok=false - the notice to show
+// instead.
+//   - .asm: a predefined BIOS/system-area name opens that symbol;
+//     anything else opens the asMSX manual.
+//   - ZX81/ZX Spectrum (no dictionary to build from): the general index.
+//   - MSX: "?" counts as PRINT; under ##BB:BAS2ROM=true the compiler's
+//     own reference wins (it documents the words as MSXBAS2ROM
+//     implements them, which differs slightly from the MSX-BASIC book,
+//     and has the extra ones the book lacks); then the MSX BASIC
+//     dictionary.
+func helpPageForWord(dialect syntaxDialect, word string) (page man.Page, notice string, ok bool) {
+	if dialect == dialectASM {
+		if word != "" {
+			if symbol, found := man.FindAsmBiosSymbol(word); found {
+				return symbol.Page(), "", true
+			}
+		}
+		if manual, err := man.Lookup("asmsx"); err == nil {
+			return manual, "", true
+		}
+		return man.Index(), "", true
+	}
+	if !isMSXDialect(dialect) {
+		return man.Index(), "", true
+	}
+	if word == "?" {
+		word = "PRINT"
+	}
+	if word == "" {
+		return man.Page{}, "Posicione o cursor sobre uma palavra do MSX BASIC e pressione Shift+F1.", false
+	}
+	if dialect == dialectMSXBas2Rom {
+		if entries := man.FindBas2RomEntries(word); len(entries) > 0 {
+			return man.Bas2RomEntriesPage(entries), "", true
+		}
+	}
+	if entry, found := man.FindMsxDictEntry(word); found {
+		return entry.Page(), "", true
+	}
+	return man.Page{}, fmt.Sprintf("%q nao encontrado no dicionario MSX BASIC.", word), false
+}
+
 
 // manDisplay opens the Manual viewer at its index - the "Manual" menu
 // (commands.go's "manual.open"). Deliberately not under the "help."

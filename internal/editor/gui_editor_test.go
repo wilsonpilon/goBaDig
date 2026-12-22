@@ -106,17 +106,13 @@ func TestGUIEditorBlockMenuRunsCommandsThroughTheView(t *testing.T) {
 	}
 }
 
-func TestGUIEditorSearchMenuExcludesWindowDifferences(t *testing.T) {
+func TestGUIEditorSearchMenuIncludesWindowDifferences(t *testing.T) {
 	e := NewGUIEditor(nil, nil, nil)
 	menu := e.SearchMenu()
 	if menu.Label != "Busca" {
 		t.Fatalf("menu.Label = %q, want %q", menu.Label, "Busca")
 	}
-	for _, item := range menu.Items {
-		if item.Label == "Window Differences" {
-			t.Fatalf("SearchMenu() includes %q, want it left out (needs the unimplemented 2nd window)", item.Label)
-		}
-	}
+	findMenuItem(t, menu, "Window Differences") // works since Fase 5 (second window)
 }
 
 func TestGUIEditorSearchMenuRunsCommandsThroughTheView(t *testing.T) {
