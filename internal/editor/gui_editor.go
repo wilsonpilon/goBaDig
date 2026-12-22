@@ -64,6 +64,13 @@ func (e *GUIEditor) SearchMenu() *fyne.Menu {
 	return commandMenu("Busca", commands, e.view.runSearchCommand)
 }
 
+// PrintMenu is the cascading Print menu (Fase 4): the same items as
+// the TUI's F6 menu (neMenus['P']), dispatched through the view's own
+// runPrintCommand.
+func (e *GUIEditor) PrintMenu() *fyne.Menu {
+	return commandMenu("Imprimir", menuCommandsFor('P'), e.view.runPrintCommand)
+}
+
 // commandMenu turns a neMenus slice into a cascading fyne.Menu, one
 // fyne.NewMenuItemSeparator preceding any item whose own separator
 // field is true - the same "divider drawn before this item" semantics
@@ -134,6 +141,7 @@ func (e *GUIEditor) OpenFile(path string) error {
 		return err
 	}
 	e.path = path
+	e.view.SetPath(path)
 	e.view.SetDialect(dialectForPath(path))
 	e.view.SetText(string(data))
 	e.changed = false

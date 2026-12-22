@@ -29,7 +29,7 @@ func TestGobadigMenuIncludesBlockAndSearchOnlyWithAnEditor(t *testing.T) {
 
 	editor := edit.NewGUIEditor(nil, nil, nil)
 	withEditor := gobadigMenu(a, nil, store, label, editor)
-	if got, want := menuLabels(withEditor), []string{"File", "Bloco", "Busca", "Setup", "Help"}; !reflect.DeepEqual(got, want) {
+	if got, want := menuLabels(withEditor), []string{"File", "Bloco", "Busca", "Imprimir", "Setup", "Help"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu labels with an editor = %v, want %v", got, want)
 	}
 }

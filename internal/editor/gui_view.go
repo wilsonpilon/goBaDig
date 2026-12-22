@@ -115,6 +115,12 @@ type GUIEditorView struct {
 	shiftHeld bool
 	focused   bool
 
+	// path is the file being shown (SetPath) and printer the sink for
+	// the Print menu's byte stream - sendToDefaultPrinter unless a test
+	// swaps it (gui_print.go).
+	path    string
+	printer func([]byte) error
+
 	// window, set via SetWindow, backs every Fase 2 dialog (find,
 	// replace, go-to-line, block delete confirm, block indent amount,
 	// block output file-save) - nil in every Fase 1 test that never
@@ -159,7 +165,7 @@ type GUIEditorView struct {
 // wrapping - see the file doc comment) display lines at whatever
 // width Resize last reported.
 func NewGUIEditorView() *GUIEditorView {
-	v := &GUIEditorView{document: newDocument(""), grid: widget.NewTextGrid()}
+	v := &GUIEditorView{document: newDocument(""), grid: widget.NewTextGrid(), printer: sendToDefaultPrinter}
 	v.document.wrap = true
 	v.ExtendBaseWidget(v)
 	return v
@@ -360,6 +366,8 @@ func (v *GUIEditorView) runCommand(command commandSpec) {
 		v.runBlockCommand(command.id)
 	case strings.HasPrefix(command.id, "search."):
 		v.runSearchCommand(command.id)
+	case strings.HasPrefix(command.id, "print."):
+		v.runPrintCommand(command.id)
 	}
 }
 
