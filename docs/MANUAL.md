@@ -560,9 +560,39 @@ substituir um arquivo existente e nunca grava sobre o proprio
 documento). O resultado de cada comando aparece na linha de mensagem
 do editor.
 
-Fora de escopo por enquanto: o visualizador de manual embutido (e, com
-ele, o `Shift+F1`), o outline e a segunda janela (split) - Fase 5 do
-mesmo plano, ainda nao portada pra GUI (ja existe na TUI).
+Desde a `v1.76.0` (Fase 5, a ultima do plano), o editor da GUI tem
+tambem:
+
+- **Manual** (menu **Ver > Abrir manual...** ou `F1`): abre o manual do
+  goBaDig (`--man`: comandos, dicionario MSX BASIC, referencia do
+  MSXBAS2ROM, enderecos da BIOS do asMSX) numa **janela propria**, pra
+  ficar aberto ao lado do texto. Nas paginas de indice, clicar numa
+  linha abre o topico (o **Voltar** da janela, `Backspace` ou `Esc`
+  voltam; `Esc` na primeira pagina fecha a janela). `Shift+F1` sobre uma
+  palavra abre a entrada dela: no MSX, o dicionario MSX BASIC - ou, num
+  `.dmx` com `##BB:BAS2ROM=true`, a referencia do MSXBAS2ROM -; num
+  `.asm`, o simbolo da BIOS ou o manual do asMSX; nos outros dialetos,
+  o indice geral. E a mesma busca da TUI (`helpPageForWord`).
+- **Outline** (**Ver > Outline display**): lista as linhas nao vazias do
+  documento; diferente da TUI (que so mostra e volta), escolher uma
+  linha **leva o cursor ate ela**.
+- **Information display** (**Ver > Information display**): arquivo,
+  pasta, tamanho, linhas/palavras/caracteres, cursor, data de
+  modificacao, espaco livre e o caractere sob o cursor.
+- **Segunda janela** (menu **Janela**): **2nd window...** abre um
+  arquivo numa segunda janela, **abaixo** da primeira (divisao
+  vertical; com duas janelas abertas, o mesmo comando alterna entre
+  elas, e clicar numa janela a ativa). Cada janela tem seu arquivo e
+  seu indicador de alteracao (a barra de status mostra
+  `[janela 1/2]`); **Salvar** e **Compilar** valem pra janela ativa e
+  **Voltar** pergunta se qualquer uma das duas tem alteracoes.
+  **Close window** fecha a ativa (confirmando se nao salva) e
+  **Move divider up/down** muda a divisao em passos de 5% (20% a 80%).
+  **Busca > Window Differences** leva o cursor das duas janelas ao
+  proximo ponto em que os textos diferem, marcando-o nas duas.
+
+A GUI ja tem agora todas as fases planejadas do editor (edicao, busca/
+bloco, autocomplete, impressao/PDF e manual/outline/janelas).
 
 ### O agente de IA (menu `Agent`, TUI, desde a `v1.68.0`)
 

@@ -26,7 +26,7 @@ as 2 pontes Assembly->BASIC que faltavam, [INCDATA] e incfile
 (v1.53.0); Bloco 5 Fase 1 - catalogo de opcoes chega de verdade na
 compilacao, 7 opcoes + 8 flags de override no CLI (v1.54.0).
 
-Versao atual: v1.75.0, bloco NEW, feature gui-print (ver MARCOs no fim).
+Versao atual: v1.76.0, bloco NEW, feature gui-windows (ver MARCOs no fim).
 
 AUDITORIA DE COMPATIBILIDADE COM O PYTHON ORIGINAL (2026-11-28, pedida
 pelo usuario antes desta pausa - CLI/TUI, sem GUI): ~75-85% do
@@ -6031,7 +6031,55 @@ Testes em gui_print_test.go (impressora de teste, setup, PDF, protecao
 de arquivo, menu); menu_test.go ajustado. Nada testado com impressora
 fisica.
 
-PROXIMOS PASSOS (GUI): Fase 5 do editor (manual/outline/segunda
-janela - o Shift+F1 da GUI viria com o visualizador de manual), alem
-dos itens de menor prioridade do Bloco 7 (tela de configuracao
-grafica, feedback visual de erro, botao de emulador).
+PROXIMOS PASSOS (GUI): Fase 5 do editor (manual/outline/2a janela - o
+Shift+F1 da GUI viria com o visualizador de manual), alem dos itens de
+menor prioridade do Bloco 7 (tela de configuracao grafica, feedback
+visual de erro, botao de emulador).
+
+MARCO 2026-12-21: EDITOR DA GUI - FASE 5, MANUAL/OUTLINE/2A JANELA (v1.76.0)
+
+Pedido do usuario: "vamos para a fase 5". Fecha o plano de 5 fases do
+editor da GUI.
+
+Refatoracao de GUIEditor (gui_editor.go reescrito): guiWindow{view,
+path, changed}; e.view/e.path/e.changed sao ESPELHOS da janela ativa
+(syncActive/activate), igual ao activateWindow da TUI - assim todo o
+codigo e os testes de janela unica seguem valendo. Layout num
+container.Stack (e.body) reconstruido por rebuildLayout: a view unica
+ou um container.NewVSplit (divisor 20-80%). Cada view recebe
+hostCommand (comandos do editor inteiro: file.window, file.close-window,
+window.divider-*, search.differences, view.*, manual.open,
+help.contextual) e focusGained (clicar numa janela a ativa). BUG
+evitado: BlockMenu/SearchMenu/PrintMenu usavam method value
+(e.view.runBlockCommand) - ficaria preso a 1a janela; agora closures
+que olham e.view no momento do clique (teste cobre menu construido
+antes da troca de janela).
+
+gui_windows.go: runHostCommand, openSecondWindow (copia a configuracao
+de impressao da janela ativa), closeWindow (confirma se nao salva),
+closeActiveWindow, moveDivider (passos de 5), windowDifferences (porta
+do window_differences.go usando firstWindowDifference). "Voltar"
+(requestClose) confere as DUAS janelas e colapsa o split antes de
+chamar onClose, pra o editor reutilizado pelo gerenciador de arquivos
+voltar ao estado de janela unica.
+
+gui_manual.go: manualViewer (widget.List com estilo por man.LineStyle,
+links de TOC resolvidos por man.Lookup e memoizados - titulos de
+secao tambem estao no TOC mas nao sao topico, entao nao sao link;
+historico + botao Voltar), janela propria (app.NewWindow; Esc volta/
+fecha, Backspace volta) reaproveitada por openManual. helpPageForWord
+foi EXTRAIDA do contextualHelp da TUI (view_man.go) e e compartilhada;
+o F1 sem Shift abre o indice (o F1 da TUI abre o menu de ajuda do
+WibEdit, que nao foi portado). Outline: outlineEntries (extraido de
+compactOutlineLines) - escolher uma linha leva o cursor (jumpToLine);
+Information display (informationLines, sem a logica de arquivo
+parcial). Novos menus Janela e Ver (8 menus no total com o editor
+aberto). Testes em gui_windows_test.go.
+
+Nada visto numa janela real do Fyne - so o driver de teste.
+
+PROXIMOS PASSOS (GUI): itens de menor prioridade do Bloco 7 (tela de
+configuracao grafica equivalente a TUI, feedback visual de erro de
+pre-processamento, botao de emulador, projeto/outline da GUI). Fora da
+GUI: Blocos 8-10, remtags nao suportadas, snapshots Z80/SNA,
+monitoramento de erro em tempo real.

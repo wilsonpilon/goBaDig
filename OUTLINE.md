@@ -19,14 +19,15 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.75.0`** (bloco `NEW`, feature
-`gui-print`) — 2026-12-21. **Blocos 0-6 completos**
+**Versão publicada mais recente: `v1.76.0`** (bloco `NEW`, feature
+`gui-windows`) — 2026-12-21. **Blocos 0-6 completos**
 (fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI).
 **Bloco 7 (GUI)** já tem um FileManager funcional e o editor WibEdit
-integrado, com as Fases 1-4 do editor concluídas (`v1.73.1`:
+integrado, com **as 5 fases do editor concluídas** (`v1.73.1`:
 autocomplete e menus em cascata; `v1.75.0`: menu Imprimir - impressão
-e exportação para PDF). Permanece pendente a Fase 5 do editor
-(manual/outline/segunda janela), além dos
+e exportação para PDF; `v1.76.0`: manual numa janela própria com
+`Shift+F1`, outline navegável, information display e segunda janela em
+split). Restam os
 itens gráficos listados no backlog abaixo. A `v1.74.0` entregou o
 **suporte ao MSXBAS2ROM** (`##BB:BAS2ROM=true` liga o dialeto do
 compilador MSX-BASIC→ROM: palavras-chave reconhecidas, destaque/
@@ -113,11 +114,11 @@ registrados nas releases anteriores. Resumo por bloco:
   original não existir mais - `openProject`/`relocateMissingProjects`,
   TUI e GUI). O **editor GUI com paridade de tecla com o WibEdit da
   TUI**, cuja implementação tinha sido adiada por pedido do usuário,
-  foi retomado e chegou em `v1.73.0`/`v1.73.1`/`v1.75.0`: Fases 1
-  (edição de janela única), 2 (busca/substituir + bloco), 3
-  (autocomplete) e 4 (impressão/PDF, `v1.75.0`) de um plano de 5
-  concluídas - ver a entrada detalhada no backlog do Bloco 7 abaixo.
-  A Fase 5 (manual/outline/segunda janela) continua pendente.
+  foi retomado e chegou em `v1.73.0`/`v1.73.1`/`v1.75.0`/`v1.76.0`:
+  as 5 fases do plano concluídas - 1 (edição de janela única), 2
+  (busca/substituir + bloco), 3 (autocomplete), 4 (impressão/PDF,
+  `v1.75.0`) e 5 (manual/outline/segunda janela, `v1.76.0`) - ver a
+  entrada detalhada no backlog do Bloco 7 abaixo.
 
 Estado anterior (histórico, mantido abaixo sem apagar): CLI/TUI/GUI com temas
 persistidos, TUI no visual retrô MS-DOS (ver Bloco 6), editor WibEdit
@@ -2957,8 +2958,8 @@ ainda não chamam nenhum desses comandos.
   grava o `.amx` e devolve a `.rom`; editor com dialeto
   `dialectMSXBas2Rom` (destaque/autocomplete ao vivo); ajuda embutida
   gerada do catálogo do compilador (`tools/genbas2romdict` →
-  `internal/man/bas2rom_data.go`, `man bas2rom`, `Shift+F1`). Pendente:
-  `Shift+F1`/visualizador de manual na GUI (Fase 5 do editor GUI);
+  `internal/man/bas2rom_data.go`, `man bas2rom`, `Shift+F1`; na GUI
+  desde a `v1.76.0`). Pendente:
   `execute` com ROM não suporta o fMSX. — **M**, **2**
 
 ### Bloco 3 — Módulo ZX81
@@ -5189,7 +5190,9 @@ ainda não chamam nenhum desses comandos.
 - [ ] Execução de pré-processamento com feedback visual de erro
   (aproveitando `Position` para apontar linha/coluna exata). — **M**, **2**
 - [ ] Integração com emuladores (botão "rodar no emulador"). — **M**, **2**
-- [ ] Visualizador de manual BASIC embutido, mesmo conteúdo do `--man`. — **M**, **2**
+- [x] Visualizador de manual BASIC embutido, mesmo conteúdo do `--man`
+  (`v1.76.0`, janela própria no editor da GUI: `F1`, `Shift+F1`,
+  menu Ver). — **M**, **2**
 - [ ] Avaliar reaproveitar o **editor GUI com teclas/funções do Norton
   Editor 2 já pronto no projeto `msxide`** do usuário como editor de
   texto integrado (ver seção 10.7) — ainda fora de escopo de
@@ -5199,8 +5202,7 @@ ainda não chamam nenhum desses comandos.
   2026-12-09, documentado pra retomar depois (decidido começar o
   Bloco 7 pelo FileManager primeiro); **retomado em 2026-12-10, Fases
   1, 2 e 3 concluídas e lançadas em `v1.73.0`/`v1.73.1`, Fase 4 em
-  `v1.75.0`** (Fase 5 continua pendente, ver a lista de fases no fim
-  deste item). A
+  `v1.75.0`, Fase 5 em `v1.76.0`** (plano de 5 fases completo). A
   mesma sessão de 2026-12-10 que fechou a Fase 3 (autocomplete)
   também trocou o botão "Bloco" (uma lista num `dialog.NewCustom` -
   um pop-up) por menus **Bloco**/**Busca** de verdade, em cascata, na
@@ -5254,8 +5256,18 @@ ainda não chamam nenhum desses comandos.
     `internal/editor/gui_print.go` - reaproveita `printStreamForText`/
     `pdfForText`/`sendToDefaultPrinter` da TUI; Export PDF usa um campo
     de caminho, não o seletor de arquivo do Fyne, pra nunca truncar o
-    próprio documento); 5) manual/outline/2ª janela (split). Cada fase
-    candidata a release própria.
+    próprio documento); 5) manual/outline/2ª janela (split)
+    (**concluída em `v1.76.0`, 2026-12-21**: `gui_manual.go` - o manual
+    numa janela própria (`manualViewer`: lista com links de TOC,
+    histórico, `F1`/`Shift+F1` via `helpPageForWord`, extraído da TUI e
+    agora compartilhado), outline navegável (`outlineEntries`),
+    information display; `gui_windows.go` + refatoração de
+    `GUIEditor` - `guiWindow` com view/path/changed próprios,
+    `e.view/e.path/e.changed` espelham a janela ativa como na
+    `activateWindow` da TUI, split vertical com divisor 20-80%,
+    `search.differences`; os menus passaram a despachar por closure pra
+    janela ATIVA - um method value ficaria preso à 1ª janela). Cada
+    fase candidata a release própria.
 
 ### Bloco 8 — Suporte a editores
 

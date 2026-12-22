@@ -35,6 +35,39 @@ exata do pacote.
 
 ---
 
+## [1.76.0] — 2026-12-21 — bloco **NEW**, feature **gui-windows** (build 0)
+
+Fase 5 (a ultima) do editor da GUI: manual, outline e segunda janela -
+pedido do usuario ("vamos para a fase 5").
+
+- **Manual numa janela propria** (`internal/editor/gui_manual.go`):
+  menu **Ver > Abrir manual...** e `F1`; indices com links clicaveis,
+  historico (Voltar/`Backspace`/`Esc`), janela reaproveitada ao abrir
+  outro topico. `Shift+F1` abre a entrada da palavra sob o cursor -
+  dicionario MSX BASIC, referencia do MSXBAS2ROM num `.dmx` com
+  `BAS2ROM=true`, BIOS/manual do asMSX num `.asm`, indice nos demais.
+  A busca (`helpPageForWord`) foi extraida do `contextualHelp` da TUI e
+  agora e compartilhada pelas duas interfaces.
+- **Outline** (**Ver > Outline display**): lista as linhas nao vazias
+  (`outlineEntries`, extraida do `compactOutlineLines`) e, diferente da
+  TUI, escolher uma leva o cursor ate ela. **Information display**:
+  arquivo, pasta, tamanho, contagens, cursor, data, espaco livre e
+  caractere sob o cursor.
+- **Segunda janela** (menu **Janela**, `internal/editor/gui_windows.go`):
+  split vertical com a 2a janela abaixo da 1a. `GUIEditor` foi
+  refatorado - cada `guiWindow` tem view, arquivo e indicador de
+  alteracao proprios, e `view/path/changed` espelham a janela ativa
+  (como o `activateWindow` da TUI), entao o codigo de janela unica
+  continua valendo. Clicar numa janela a ativa; **2nd window...** abre
+  um arquivo (ou alterna, com duas abertas); **Close window** confirma
+  se nao salva; **Move divider up/down** em passos de 5% (20-80%);
+  **Busca > Window Differences** leva o cursor das duas ao proximo
+  ponto de diferenca. **Voltar** confere as duas janelas. Os menus
+  Bloco/Busca/Imprimir passaram a despachar pra janela ATIVA no
+  momento do clique (antes um method value ficaria preso a 1a).
+- Testes novos em `internal/editor/gui_windows_test.go`; `docs/MANUAL.md`
+  atualizado.
+
 ## [1.75.0] — 2026-12-21 — bloco **NEW**, feature **gui-print** (build 0)
 
 Fase 4 (impressao/PDF) do editor da GUI - pedido do usuario: "avance
