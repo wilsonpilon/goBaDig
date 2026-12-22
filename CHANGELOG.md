@@ -35,6 +35,34 @@ exata do pacote.
 
 ---
 
+## [1.75.0] — 2026-12-21 — bloco **NEW**, feature **gui-print** (build 0)
+
+Fase 4 (impressao/PDF) do editor da GUI - pedido do usuario: "avance
+mais um passo na GUI".
+
+- **Menu Imprimir** na barra de menu da janela (entre Busca e Setup,
+  so com o editor aberto): `GUIEditor.PrintMenu` constroi os itens da
+  MESMA tabela `neMenus['P']` do menu `F6` da TUI, entao os dois
+  mostram os mesmos comandos na mesma ordem.
+- **Print / Print Block / Eject page**: reaproveitam sem mudanca o que
+  a TUI ja usa - `document.printStreamForText` (margens, tamanho de
+  pagina, quebras, tabs) e `sendToDefaultPrinter` (spooler do Windows,
+  `lp`/`lpr` no Linux/macOS) - entao a pagina sai byte a byte igual
+  nas duas interfaces. Erros da impressora viram mensagem no editor.
+- **Setup...**: dialogo Fyne com margem superior/esquerda, linhas por
+  pagina, quebra de pagina entre paginas e paginas ejetadas no fim
+  (`applyPrintSetup`, mesmos limites do `print_setup.go`; um valor
+  invalido nao altera nada).
+- **Export PDF...**: `document.pdfForText` (o mesmo fluxo da
+  impressora, via `internal/printpdf`) gravado num arquivo; sugere
+  `<arquivo>.pdf`, pede confirmacao antes de substituir um arquivo
+  existente e nunca grava sobre o proprio documento (por isso um
+  campo de caminho em vez do seletor de arquivo do Fyne, que
+  truncaria o arquivo ao confirmar).
+- Testes novos em `internal/editor/gui_print_test.go` (impressao com
+  uma impressora de teste, setup, PDF e protecao de arquivos, menu);
+  `menu_test.go` ajustado. `docs/MANUAL.md`: secao do editor da GUI.
+
 ## [1.74.0] — 2026-12-21 — bloco **NEW**, feature **bas2rom** (build 0)
 
 Suporte ao **MSXBAS2ROM** (`resource/msxbas2rom`) e a camada de

@@ -19,13 +19,14 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.74.0`** (bloco `NEW`, feature
-`bas2rom`) — 2026-12-21. **Blocos 0-6 completos**
+**Versão publicada mais recente: `v1.75.0`** (bloco `NEW`, feature
+`gui-print`) — 2026-12-21. **Blocos 0-6 completos**
 (fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI).
 **Bloco 7 (GUI)** já tem um FileManager funcional e o editor WibEdit
-integrado, com as Fases 1-3 do editor concluídas (`v1.73.1`:
-autocomplete e menus em cascata). Permanecem pendentes as Fases
-4-5 do editor (impressão/PDF e manual/outline/segunda janela), além dos
+integrado, com as Fases 1-4 do editor concluídas (`v1.73.1`:
+autocomplete e menus em cascata; `v1.75.0`: menu Imprimir - impressão
+e exportação para PDF). Permanece pendente a Fase 5 do editor
+(manual/outline/segunda janela), além dos
 itens gráficos listados no backlog abaixo. A `v1.74.0` entregou o
 **suporte ao MSXBAS2ROM** (`##BB:BAS2ROM=true` liga o dialeto do
 compilador MSX-BASIC→ROM: palavras-chave reconhecidas, destaque/
@@ -112,11 +113,11 @@ registrados nas releases anteriores. Resumo por bloco:
   original não existir mais - `openProject`/`relocateMissingProjects`,
   TUI e GUI). O **editor GUI com paridade de tecla com o WibEdit da
   TUI**, cuja implementação tinha sido adiada por pedido do usuário,
-  foi retomado e chegou em `v1.73.0`/`v1.73.1`: Fases 1 (edição de
-  janela única), 2 (busca/substituir + bloco) e 3 (autocomplete) de um
-  plano de 5 concluídas - ver a entrada detalhada no backlog do Bloco 7
-  abaixo. Fases 4-5 (impressão/PDF e manual/outline/segunda janela)
-  continuam pendentes.
+  foi retomado e chegou em `v1.73.0`/`v1.73.1`/`v1.75.0`: Fases 1
+  (edição de janela única), 2 (busca/substituir + bloco), 3
+  (autocomplete) e 4 (impressão/PDF, `v1.75.0`) de um plano de 5
+  concluídas - ver a entrada detalhada no backlog do Bloco 7 abaixo.
+  A Fase 5 (manual/outline/segunda janela) continua pendente.
 
 Estado anterior (histórico, mantido abaixo sem apagar): CLI/TUI/GUI com temas
 persistidos, TUI no visual retrô MS-DOS (ver Bloco 6), editor WibEdit
@@ -5197,8 +5198,9 @@ ainda não chamam nenhum desses comandos.
   (`internal/editor`, pacote `edit`)** — pedido explícito do usuário em
   2026-12-09, documentado pra retomar depois (decidido começar o
   Bloco 7 pelo FileManager primeiro); **retomado em 2026-12-10, Fases
-  1, 2 e 3 concluídas e lançadas em `v1.73.0`/`v1.73.1`** (Fases 4-5
-  continuam pendentes, ver a lista de fases no fim deste item). A
+  1, 2 e 3 concluídas e lançadas em `v1.73.0`/`v1.73.1`, Fase 4 em
+  `v1.75.0`** (Fase 5 continua pendente, ver a lista de fases no fim
+  deste item). A
   mesma sessão de 2026-12-10 que fechou a Fase 3 (autocomplete)
   também trocou o botão "Bloco" (uma lista num `dialog.NewCustom` -
   um pop-up) por menus **Bloco**/**Busca** de verdade, em cascata, na
@@ -5248,8 +5250,12 @@ ainda não chamam nenhum desses comandos.
     uma): 1) edição de janela única
     com as teclas de `neKeyCommands` + realce de sintaxe; 2) busca/
     substituição + bloco; 3) autocomplete + colchete; 4) impressão/
-    PDF; 5) manual/outline/2ª janela (split). Cada fase candidata a
-    release própria.
+    PDF (**concluída em `v1.75.0`, 2026-12-21**: menu **Imprimir**,
+    `internal/editor/gui_print.go` - reaproveita `printStreamForText`/
+    `pdfForText`/`sendToDefaultPrinter` da TUI; Export PDF usa um campo
+    de caminho, não o seletor de arquivo do Fyne, pra nunca truncar o
+    próprio documento); 5) manual/outline/2ª janela (split). Cada fase
+    candidata a release própria.
 
 ### Bloco 8 — Suporte a editores
 

@@ -544,9 +544,25 @@ palavra-chave ou funcao do dialeto ativo abre um popup de autocomplete
 entre as sugestoes, `Esc` fecha o popup sem mudar o texto - as mesmas
 teclas do autocomplete da TUI.
 
-Fora de escopo por enquanto: impressao/PDF, o visualizador de manual
-embutido e a segunda janela (split) - fases 4 e 5 do mesmo plano,
-ainda nao portadas pra GUI (ja existem na TUI).
+Desde a `v1.75.0` (Fase 4), o menu **Imprimir** (entre Busca e Setup)
+traz os mesmos comandos do menu `F6` da TUI, gerando exatamente o mesmo
+fluxo de impressao: **Print** (documento inteiro) e **Print Block** (so
+o bloco marcado) mandam o texto pra impressora padrao do sistema
+(spooler do Windows, `lp`/`lpr` no Linux/macOS) respeitando margens e
+tamanho de pagina; **Eject page** manda um formfeed; **Setup...** abre
+a configuracao de impressao (margem superior e esquerda, linhas por
+pagina, quebra de pagina entre paginas e paginas ejetadas no fim -
+mesmos limites da TUI: margens 0-10000, pagina 1-10000, 0-2 paginas
+finais; um valor invalido nao altera nada); **Export PDF...** gera um
+PDF do documento inteiro com a mesma configuracao (sugere
+`<arquivo>.pdf` ao lado do fonte, pede confirmacao antes de
+substituir um arquivo existente e nunca grava sobre o proprio
+documento). O resultado de cada comando aparece na linha de mensagem
+do editor.
+
+Fora de escopo por enquanto: o visualizador de manual embutido (e, com
+ele, o `Shift+F1`), o outline e a segunda janela (split) - Fase 5 do
+mesmo plano, ainda nao portada pra GUI (ja existe na TUI).
 
 ### O agente de IA (menu `Agent`, TUI, desde a `v1.68.0`)
 

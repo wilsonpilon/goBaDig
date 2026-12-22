@@ -26,7 +26,7 @@ as 2 pontes Assembly->BASIC que faltavam, [INCDATA] e incfile
 (v1.53.0); Bloco 5 Fase 1 - catalogo de opcoes chega de verdade na
 compilacao, 7 opcoes + 8 flags de override no CLI (v1.54.0).
 
-Versao atual: v1.74.0, bloco NEW, feature bas2rom (ver MARCOs no fim).
+Versao atual: v1.75.0, bloco NEW, feature gui-print (ver MARCOs no fim).
 
 AUDITORIA DE COMPATIBILIDADE COM O PYTHON ORIGINAL (2026-11-28, pedida
 pelo usuario antes desta pausa - CLI/TUI, sem GUI): ~75-85% do
@@ -6005,3 +6005,33 @@ PROXIMOS PASSOS: itens de remtag ainda nao suportados (TK_LIST,
 EM_MONITOR...), snapshots Z80/SNA, Fases 4-5 do editor da GUI,
 monitoramento de erro em tempo real nos emuladores, Blocos 8-10
 (extensao VSCode unica, documentacao/instalador, opcionais).
+
+MARCO 2026-12-21: EDITOR DA GUI - FASE 4, IMPRESSAO/PDF (v1.75.0)
+
+Pedido do usuario: "avance mais um passo na GUI" (o diretorio
+resource/msxbas2rom, disse ele, e so material de estudo e nao faz parte
+do projeto - as docs so o citam como origem do gerador da ajuda
+embutida, cujo resultado esta commitado). Escolhida a proxima fase do
+plano de 5 do editor da GUI: impressao/PDF.
+
+internal/editor/gui_print.go (arquivo novo): menu "Imprimir" na barra
+da janela (GUIEditor.PrintMenu, entre Busca e Setup, so com o editor
+aberto), montado da MESMA tabela neMenus['P'] do F6 da TUI. Print/
+Print Block/Eject reaproveitam document.printStreamForText e
+sendToDefaultPrinter (campo printer da GUIEditorView, trocavel em
+teste); Setup... e um dialogo Fyne (applyPrintSetup, mesmos limites do
+print_setup.go, valida tudo antes de gravar); Export PDF usa
+document.pdfForText (o mesmo fluxo da impressora) e um CAMPO DE CAMINHO
+em vez de dialog.NewFileSave - o seletor do Fyne cria/trunca o arquivo
+ao confirmar, e se o usuario escolhesse o proprio documento ele seria
+destruido antes de qualquer checagem; com o campo, sameEditorPath
+recusa o proprio documento, e um arquivo existente so e substituido
+apos ShowConfirm. GUIEditorView ganhou SetPath (so pra essa checagem).
+Testes em gui_print_test.go (impressora de teste, setup, PDF, protecao
+de arquivo, menu); menu_test.go ajustado. Nada testado com impressora
+fisica.
+
+PROXIMOS PASSOS (GUI): Fase 5 do editor (manual/outline/segunda
+janela - o Shift+F1 da GUI viria com o visualizador de manual), alem
+dos itens de menor prioridade do Bloco 7 (tela de configuracao
+grafica, feedback visual de erro, botao de emulador).

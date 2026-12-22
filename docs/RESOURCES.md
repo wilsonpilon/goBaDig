@@ -260,9 +260,10 @@ do msx.org (CAS/DSK), nota técnica
   mais recente: botão no painel `Setup > MSX`, comando `installbas2rom`
   ou `goBaDig --install-bas2rom`.
 - **Onde colocar**: o executável em `bin/msxbas2rom(.exe)` ao lado do
-  goBaDig (ou o caminho na opção `BAS2ROM_PATH`, ou no `PATH`); o
-  código-fonte do projeto, só para regenerar a ajuda, em
-  `resource/msxbas2rom/`.
+  goBaDig (ou o caminho na opção `BAS2ROM_PATH`, ou no `PATH`). O
+  código-fonte do projeto em `resource/msxbas2rom/` é só material de
+  estudo - não faz parte do goBaDig nem é necessário para usá-lo; só
+  serve para regenerar a ajuda embutida com `tools/genbas2romdict`.
 
 ---
 

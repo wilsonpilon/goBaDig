@@ -5,12 +5,12 @@ e converter BASIC Dignified para **MSX**, **ZX81** e **ZX Spectrum**.
 O programa oferece linha de comando (CLI), interface de terminal (TUI)
 e interface gráfica (GUI).
 
-> **Estado: `v1.74.0` — 21 de dezembro de 2026.** A conversão pelas
+> **Estado: `v1.75.0` — 21 de dezembro de 2026.** A conversão pelas
 > três plataformas está disponível no CLI e na TUI, agora com as
 > **remtags** (`##BB:nome=valor`) do original e o suporte ao
 > **MSXBAS2ROM** (compila para ROM). A GUI já tem gerenciador de
-> arquivos e editor integrado, incluindo busca, operações de bloco e
-> autocomplete. As próximas etapas do editor GUI são impressão/PDF e
+> arquivos e editor integrado, incluindo busca, operações de bloco,
+> autocomplete e impressão/PDF. A próxima etapa do editor GUI é o
 > manual/outline/segunda janela; veja o [`OUTLINE.md`](OUTLINE.md) para
 > o estado detalhado.
 
@@ -47,7 +47,7 @@ recursos externos.
 
 ## Começar
 
-Baixe o pacote da [release `v1.74.0`](https://github.com/wilsonpilon/goBaDig/releases/tag/v1.74.0),
+Baixe o pacote da [release `v1.75.0`](https://github.com/wilsonpilon/goBaDig/releases/tag/v1.75.0),
 extraia o ZIP e execute `goBaDig.exe`. O pacote Windows não precisa de
 Python; para abrir programas em um emulador, instale também o emulador
 da plataforma e configure-o conforme o manual.
@@ -75,7 +75,7 @@ compilação e opções disponíveis.
   compila e executa programas.
 - **GUI**: gerenciador de arquivos com operações de projeto e
   compilação, e editor integrado com realce de sintaxe, busca,
-  substituição, operações de bloco e autocomplete.
+  substituição, operações de bloco, autocomplete e impressão/PDF.
 - **Remtags** (`##BB:nome=valor`) no código-fonte: exportar com outro
   nome, passar flags de conversão, controlar a tokenização e o
   emulador (`EXPORT_FILE`, `ARGUMENTS`, `TK_*`, `EM_*`, `SP_*`...).
