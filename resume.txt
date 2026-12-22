@@ -6131,3 +6131,14 @@ options_scope_test.go. Nada visto numa janela real do Fyne.
 PROXIMOS PASSOS: Blocos 8-10 (extensao VSCode unica, documentacao/
 empacotamento, opcionais), remtags nao suportadas (TK_LIST, EM_MONITOR...),
 snapshots Z80/SNA, monitoramento de erro em tempo real nos emuladores.
+
+MARCO 2026-12-21 (noite): ENCERRAMENTO DO ANO
+Estado final de 2026: ultima release = v1.77.0 (gui-final), main e tag
+sincronizados com o GitHub (wilsonpilon/goBaDig), working tree limpo
+(so ficam fora do controle AGENTS.md, claude-resume.ps1 e 4 arquivos de
+ambiente ja staged - nao commitar). README/OUTLINE/CHANGELOG/MANUAL
+conferidos: todos citam 1.77.0. Nenhuma release nova foi criada neste
+encerramento (nao houve mudanca de codigo). Para retomar em 2027: ler
+"Estado atual" no topo do OUTLINE.md e atacar o Bloco 8.
+Remote atualizado para git@github.com-pessoal:wilsonpilon/goBaDig.git
+(nome novo do repositorio, mantendo o alias SSH pessoal).
