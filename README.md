@@ -5,13 +5,14 @@ e converter BASIC Dignified para **MSX**, **ZX81** e **ZX Spectrum**.
 O programa oferece linha de comando (CLI), interface de terminal (TUI)
 e interface gráfica (GUI).
 
-> **Estado: `v1.76.0` — 21 de dezembro de 2026.** A conversão pelas
-> três plataformas está disponível no CLI e na TUI, agora com as
-> **remtags** (`##BB:nome=valor`) do original e o suporte ao
-> **MSXBAS2ROM** (compila para ROM). A GUI tem gerenciador de arquivos
-> e um editor integrado completo - busca, operações de bloco,
-> autocomplete, impressão/PDF, manual embutido, outline e segunda
-> janela; veja o [`OUTLINE.md`](OUTLINE.md) para o estado detalhado.
+> **Estado: `v1.77.0` — 21 de dezembro de 2026.** A conversão pelas
+> três plataformas está disponível no CLI, na TUI e na GUI, agora com
+> as **remtags** (`##BB:nome=valor`) do original e o suporte ao
+> **MSXBAS2ROM** (compila para ROM). A GUI está completa (Bloco 7
+> fechado): gerenciador de arquivos e um editor integrado com busca,
+> blocos, autocomplete, impressão/PDF, manual embutido, outline,
+> segunda janela, erros de compilação apontando a linha e execução em
+> emulador; veja o [`OUTLINE.md`](OUTLINE.md) para o estado detalhado.
 
 ## O que é
 
@@ -46,7 +47,7 @@ recursos externos.
 
 ## Começar
 
-Baixe o pacote da [release `v1.76.0`](https://github.com/wilsonpilon/goBaDig/releases/tag/v1.76.0),
+Baixe o pacote da [release `v1.77.0`](https://github.com/wilsonpilon/goBaDig/releases/tag/v1.77.0),
 extraia o ZIP e execute `goBaDig.exe`. O pacote Windows não precisa de
 Python; para abrir programas em um emulador, instale também o emulador
 da plataforma e configure-o conforme o manual.
@@ -75,7 +76,9 @@ compilação e opções disponíveis.
 - **GUI**: gerenciador de arquivos com operações de projeto e
   compilação, e editor integrado com realce de sintaxe, busca,
   substituição, operações de bloco, autocomplete, impressão/PDF,
-  manual embutido (`F1`/`Shift+F1`), outline e segunda janela.
+  manual embutido (`F1`/`Shift+F1`), outline, segunda janela, erros de
+  compilação apontando a linha e botão de emulador; painéis de
+  configuração com escopo de projeto.
 - **Remtags** (`##BB:nome=valor`) no código-fonte: exportar com outro
   nome, passar flags de conversão, controlar a tokenização e o
   emulador (`EXPORT_FILE`, `ARGUMENTS`, `TK_*`, `EM_*`, `SP_*`...).

@@ -464,7 +464,12 @@ botões abaixo das colunas tem **Abrir** (equivalente ao duplo clique,
 →** (idem, com confirmação), **Nova pasta** e **Apagar** (com
 confirmação). Compilar/Executar chamam exatamente a mesma conversão
 usada em todo o resto do programa (CLI, console, TUI) - mesmos
-dialetos, mesmos relatórios, mesmo comportamento.
+dialetos, mesmos relatórios, mesmo comportamento. Desde a `v1.77.0`, um
+erro de compilação que aponta uma linha abre uma janela com o texto
+completo do erro (a linha do código e um `^` sob a coluna, como no
+original) e o botão **Abrir no editor**, que abre aquele arquivo com o
+cursor e o destaque na linha do erro; a barra de status mostra só o
+resumo ("erro em main.dmx, linha 7, coluna 9: ...").
 
 **Marcar** (desde a `v1.72.0`) tageia o arquivo selecionado (ícone
 `✓`, texto em negrito) e avança a seleção pra linha seguinte -
@@ -506,7 +511,17 @@ arquivo, **Novo arquivo** ou o arquivo inicial de **Novo Projeto** -
 troca o conteudo da janela para o **WibEdit da GUI**: mesmo editor da
 TUI (mesmas teclas, mesmo modelo de documento), numa versao propria
 pra Fyne (`internal/editor/gui_*.go`). `Salvar` grava o arquivo;
-`Compilar` salva e compila (mesmo pipeline do resto do programa);
+`Compilar` salva e compila (mesmo pipeline do resto do programa); se o
+compilador acusa um erro que aponta uma linha do arquivo (um `FUNC` sem
+`RET`, uma variável inválida, um label inexistente...), o cursor vai
+direto pra ela (e pra coluna), a linha ganha um fundo avermelhado até a
+próxima edição e a barra de mensagem mostra "erro na linha N, coluna M:
+mensagem" (um erro dentro de um arquivo incluído por `INCLUDE` nomeia
+esse arquivo; falhas sem posição - ferramenta externa ausente, erro do
+`msxbas2rom` - aparecem como texto). `Executar` salva, compila e abre
+o resultado no emulador; a lista ao lado do botão escolhe o emulador
+(openMSX/fMSX/blueMSX+ no MSX, EightyOne/ZEsarUX no ZX81 e Spectrum - o
+primeiro é o padrão) e some em arquivos sem emulador, como um `.asm`.
 `Voltar` fecha o editor e volta pro gerenciador de arquivos (pede
 confirmacao se ha alteracoes nao salvas).
 
@@ -630,28 +645,28 @@ O menu `Setup` da GUI também tem os mesmos 4 itens de configuração da
 TUI (desde a `v1.24.0`): **Basic Dignified**, **MSX**, **ZX81** e
 **ZX Spectrum** — cada um abre um formulário com as opções daquela
 categoria (checkbox/lista suspensa/campo de texto conforme o tipo),
-valores atuais já preenchidos, botões `Apply`/`Cancel`. Diferente da
-TUI, campos numéricos validam em tempo real: `Apply` fica desabilitado
-enquanto o valor estiver fora do intervalo permitido. O ciclo
-completo de conversão (compilar e testar num emulador real) já
-existe de verdade no CLI, pro MSX e pro ZX81 (`goBaDig
-<arquivo.dmx|arquivo.dzx>`/`--execute <arquivo.dmx|arquivo.dzx>`, ou
-`compile`/`execute` no console, ver seção 6), mas ainda não em
-nenhuma das duas interfaces gráficas —
-a GUI ainda não chama esses comandos (a TUI já chama, pelo
-gerenciador de arquivos - `F2`/`F9`, ver acima). Desde a `v1.54.0`, os
-valores configurados nos painéis (CLI, TUI) para `INITIAL_LINE`/
-`LINE_INCREMENT`/`TAB_SIZE`/`REM_HEADER`/`TRANSLATE_UNICODE`/
-`CONVERT_PRINT`/`STRIP_THEN_GOTO` já são lidos por `F2`/`compile`/
-`goBaDig <arquivo>`; as demais opções do catálogo ainda usam os
-defaults do `badig.py` original, sem efeito real.
+valores atuais já preenchidos, botões `Apply`/`Cancel`. Campos
+numéricos validam em tempo real e o `Apply` recusa um valor fora do
+intervalo permitido. Desde a `v1.77.0` o painel tem também o **escopo
+de projeto** da TUI: com ao menos um projeto salvo (os do mesmo
+dialeto, ou todos no painel Basic Dignified), uma lista **"Projeto"**
+no topo troca o painel entre os valores globais e os de um projeto - que
+mostra os valores efetivos (o override do projeto, ou o global herdado)
+e grava só como override dele; **Reverter** limpa os overrides do
+projeto e volta a herdar os globais. O ciclo completo de conversão
+(compilar e testar num emulador real) funciona pelo CLI, pelo console
+(`compile`/`execute`, ver seção 6), pela TUI (`F2`/`F9` no gerenciador
+de arquivos) e pela GUI (botões **Compilar**/**Executar**, no
+gerenciador de arquivos e no editor). Os valores configurados nos
+painéis valem em `compile`/`goBaDig <arquivo>`/`F2`/**Compilar**; o
+`execute`/**Executar** ignora as opções persistidas (usa os defaults).
 
 ## 6. Converter um programa Dignified
 
 **Ciclo completo funciona de verdade pro MSX desde a `v1.28.0` e pro
 ZX81 desde a `v1.33.0`, pelo CLI e, desde a `v1.41.0`, também pelo
-gerenciador de arquivos da TUI** (a GUI ainda não chama esses
-comandos — ver seção 5). Histórico de como
+gerenciador de arquivos da TUI** (e, na GUI, pelos botões **Compilar**/
+**Executar** do gerenciador de arquivos e do editor - ver seção 5). Histórico de como
 o motor chegou até aqui: a partir da `v1.3.0` existe um primeiro
 núcleo do motor em Go (`internal/core`), a
 partir da `v1.4.0` o tokenizer MSX (`internal/platforms/msx`) já
@@ -906,9 +921,9 @@ inválida, etc.) imprime a mensagem na saída de erro e sai com código
 diferente de zero (CLI) ou mostra a mensagem no próprio console
 (`--cli`) — nenhum arquivo parcial é deixado pela metade nesse caso.
 
-TUI e GUI ainda não chamam nenhum desses comandos, em nenhuma das
-três plataformas — próxima etapa natural depois do motor de
-conversão das três estar completo.
+A TUI (gerenciador de arquivos, `F2`/`F9`) e a GUI (botões **Compilar**/
+**Executar**, no gerenciador de arquivos e no editor) chamam a mesma
+conversão que o CLI, nas três plataformas.
 
 ### Sobrescrevendo opções por uma chamada (desde a `v1.54.0`, `v1.56.0`, `v1.57.0`, `v1.58.0`, `v1.59.0`, `v1.60.0`)
 

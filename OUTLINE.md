@@ -19,16 +19,18 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.76.0`** (bloco `NEW`, feature
-`gui-windows`) — 2026-12-21. **Blocos 0-6 completos**
-(fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI).
-**Bloco 7 (GUI)** já tem um FileManager funcional e o editor WibEdit
-integrado, com **as 5 fases do editor concluídas** (`v1.73.1`:
+**Versão publicada mais recente: `v1.77.0`** (bloco `NEW`, feature
+`gui-final`) — 2026-12-21. **Blocos 0-7 completos**
+(fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI, GUI).
+**Bloco 7 (GUI)** fechado na `v1.77.0`: FileManager, editor WibEdit
+integrado com **as 5 fases concluídas** (`v1.73.1`:
 autocomplete e menus em cascata; `v1.75.0`: menu Imprimir - impressão
 e exportação para PDF; `v1.76.0`: manual numa janela própria com
 `Shift+F1`, outline navegável, information display e segunda janela em
-split). Restam os
-itens gráficos listados no backlog abaixo. A `v1.74.0` entregou o
+split) e, na `v1.77.0`, os últimos itens do backlog: escopo de projeto
+nos painéis de configuração, erro de compilação apontando a linha
+(destaque no editor, "Abrir no editor" a partir do gerenciador de
+arquivos) e botão Executar com escolha de emulador no editor. A `v1.74.0` entregou o
 **suporte ao MSXBAS2ROM** (`##BB:BAS2ROM=true` liga o dialeto do
 compilador MSX-BASIC→ROM: palavras-chave reconhecidas, destaque/
 autocomplete/ajuda embutida com a referência do próprio compilador,
@@ -5186,17 +5188,34 @@ ainda não chamam nenhum desses comandos.
   tema é aplicado imediatamente e restaurado na próxima inicialização.
   Catálogo e seleção ficam em tabelas distintas, organizadas por modo
   (`themes` e `active_themes`). — 2026-11-07.
-- [ ] Tela de configuração equivalente à TUI, mas gráfica. — **M**, **2**
-- [ ] Execução de pré-processamento com feedback visual de erro
-  (aproveitando `Position` para apontar linha/coluna exata). — **M**, **2**
-- [ ] Integração com emuladores (botão "rodar no emulador"). — **M**, **2**
+- [x] **Tela de configuração equivalente à TUI, mas gráfica** — os 4
+  painéis `Setup` existem desde a `v1.24.0`; o que faltava, o **escopo
+  de projeto** da TUI (lista "Projeto", valores efetivos, `Reverter`),
+  chegou na `v1.77.0` (`internal/gui/options_scope.go`:
+  `optionScopes`/`optionValues`/`applyOptions`/`revertOptions`). —
+  **M**, **2**
+- [x] **Execução de pré-processamento com feedback visual de erro**
+  (aproveitando `Position` para apontar linha/coluna exata) —
+  `v1.77.0`: `core.ErrorLocation` extrai arquivo/linha/coluna de um
+  erro de compilação (`errors.As` sobre o `Diagnostic`); no editor o
+  cursor vai à linha, que ganha fundo avermelhado até a próxima edição;
+  no gerenciador de arquivos, um diálogo com o texto completo do erro e
+  **Abrir no editor** (abre o arquivo certo, inclusive um `INCLUDE`,
+  já na linha). — **M**, **2**
+- [x] **Integração com emuladores (botão "rodar no emulador")** —
+  **Executar** no gerenciador de arquivos desde a `v1.71.0`; na
+  `v1.77.0`, também no editor, com a lista de emuladores do dialeto
+  (`GUIEditor.SetExecute`, `internal/dialect.EmulatorBackends`). —
+  **M**, **2**
 - [x] Visualizador de manual BASIC embutido, mesmo conteúdo do `--man`
   (`v1.76.0`, janela própria no editor da GUI: `F1`, `Shift+F1`,
   menu Ver). — **M**, **2**
-- [ ] Avaliar reaproveitar o **editor GUI com teclas/funções do Norton
+- [x] Avaliar reaproveitar o **editor GUI com teclas/funções do Norton
   Editor 2 já pronto no projeto `msxide`** do usuário como editor de
-  texto integrado (ver seção 10.7) — ainda fora de escopo de
-  implementação, só registrado como opção futura. — **A**, **3**
+  texto integrado (ver seção 10.7) — **avaliado e dispensado** (Bloco 7
+  fechado em `v1.77.0`): o editor da GUI saiu direto do WibEdit da TUI
+  (mesmo modelo de documento e mesmas teclas, `internal/editor`), em 5
+  fases, sem precisar de código do `msxide`. — **A**, **3**
 - [x] **Editor da GUI com paridade de função/tecla com o WibEdit da TUI
   (`internal/editor`, pacote `edit`)** — pedido explícito do usuário em
   2026-12-09, documentado pra retomar depois (decidido começar o

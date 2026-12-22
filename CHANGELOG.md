@@ -35,6 +35,43 @@ exata do pacote.
 
 ---
 
+## [1.77.0] — 2026-12-21 — bloco **NEW**, feature **gui-final** (build 0)
+
+**Fecha o Bloco 7 (GUI)** - pedido do usuario ("fecha o bloco 7"): os
+tres itens que faltavam no backlog e o registro da avaliacao do editor
+do `msxide`.
+
+- **Escopo de projeto nos paineis de configuracao**
+  (`internal/gui/options_scope.go`): a lista **Projeto** no topo de
+  cada painel `Setup` troca entre os valores globais e os de um
+  projeto salvo (os do mesmo dialeto; todos no Basic Dignified),
+  mostrando os valores EFETIVOS (override do projeto ou global
+  herdado), gravando so como override dele; **Reverter** limpa os
+  overrides do projeto. O painel passou de `dialog.ShowForm` a um
+  dialogo proprio com botoes Apply/Reverter/Cancel; o `Apply` valida o
+  formulario inteiro.
+- **Erro de compilacao com a posicao**: `core.ErrorLocation` extrai
+  arquivo/linha/coluna/mensagem de um erro de compilacao (o
+  `Diagnostic` embrulhado pelos `CompileFile`). No editor, **Compilar**
+  leva o cursor ate a linha e a coluna, pinta a linha de vermelho ate a
+  proxima edicao e mostra "erro na linha N, coluna M: mensagem"; um
+  erro num arquivo `INCLUDE`d nomeia o arquivo. No gerenciador de
+  arquivos, um dialogo mostra o texto completo do erro (linha + `^`) com
+  **Abrir no editor**, que abre o arquivo certo ja na linha do erro.
+- **Executar no editor**: botao **Executar** (salva, compila e abre no
+  emulador) com a lista de emuladores do dialeto do arquivo
+  (`GUIEditor.SetExecute`, `EmulatorBackends`), escondida em arquivos
+  sem emulador (`.asm`). O gerenciador de arquivos ganhou
+  `ExecuteFile(path, backend)`.
+- `docs/MANUAL.md`: GUI do editor, do gerenciador de arquivos e dos
+  paineis atualizadas (e dois trechos antigos que diziam que a GUI nao
+  chamava a conversao). OUTLINE: itens do Bloco 7 marcados; a avaliacao
+  de reaproveitar o editor do `msxide` registrada como dispensada (o
+  editor da GUI saiu do WibEdit da TUI).
+- Testes novos: `internal/core/diagnostic_test.go`,
+  `internal/editor/gui_errors_test.go` (inclui um erro real do
+  compilador MSX), `internal/gui/options_scope_test.go`.
+
 ## [1.76.0] — 2026-12-21 — bloco **NEW**, feature **gui-windows** (build 0)
 
 Fase 5 (a ultima) do editor da GUI: manual, outline e segunda janela -

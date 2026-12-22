@@ -26,7 +26,7 @@ as 2 pontes Assembly->BASIC que faltavam, [INCDATA] e incfile
 (v1.53.0); Bloco 5 Fase 1 - catalogo de opcoes chega de verdade na
 compilacao, 7 opcoes + 8 flags de override no CLI (v1.54.0).
 
-Versao atual: v1.76.0, bloco NEW, feature gui-windows (ver MARCOs no fim).
+Versao atual: v1.77.0, bloco NEW, feature gui-final (ver MARCOs no fim).
 
 AUDITORIA DE COMPATIBILIDADE COM O PYTHON ORIGINAL (2026-11-28, pedida
 pelo usuario antes desta pausa - CLI/TUI, sem GUI): ~75-85% do
@@ -6083,3 +6083,51 @@ configuracao grafica equivalente a TUI, feedback visual de erro de
 pre-processamento, botao de emulador, projeto/outline da GUI). Fora da
 GUI: Blocos 8-10, remtags nao suportadas, snapshots Z80/SNA,
 monitoramento de erro em tempo real.
+
+MARCO 2026-12-21: BLOCO 7 (GUI) FECHADO (v1.77.0)
+
+Pedido do usuario: "fecha o bloco 7". O backlog do Bloco 7 tinha 3
+itens abertos + 1 avaliacao; o que o codigo tinha de verdade:
+
+1) Configuracao grafica: os 4 paineis Setup ja existiam (v1.24.0, so
+globais). Faltava o escopo de projeto da TUI: internal/gui/
+options_scope.go (arquivo novo; showOptionsPanel virou um stub que
+chama openOptionsPanel). Lista "Projeto" (optionScopes: global + projetos
+do mesmo dialeto, todos no painel Basic Dignified), valores EFETIVOS via
+Store.ResolveOption (optionValues), Apply grava SetProjectOption
+(applyOptions, valida o form todo antes), Reverter = ClearProjectOption
+de todos os campos (revertOptions). Trocar o escopo fecha o dialogo e
+reabre (como na TUI). Dialogo agora e dialog.NewCustomWithoutButtons
+com SetButtons (ShowForm so tem confirmar/cancelar).
+
+2) Feedback visual de erro: core.ErrorLocation (diagnostic.go) -
+errors.As sobre Diagnostic (valor ou ponteiro), devolve arquivo/LINHA
+DO ARQUIVO (Source[Pos.Line].Number, nao o indice)/coluna/mensagem;
+vale pra INCLUDE (File difere). Editor: GUIEditorView.errorLine
+(1-based, 0 = nenhum), showErrorAt move o cursor e pinta a linha inteira
+(renderRow, guiEditorErrorColor), limpo na proxima edicao (notify(true));
+GUIEditor.reportCompileError(prefixo, err) - mesma pagina compara
+caminhos por filepath.Abs (o compilador reporta o absoluto); erro sem
+posicao vira texto. Gerenciador de arquivos: showCompileFailure - status
+curto + dialogo com o texto completo (monospace, com o "^") e "Abrir no
+editor" (fm.onOpenAt, ligado em gui.go a OpenFile+showEditor+ShowErrorAt).
+Limite conhecido: a coluna conta TABs ja expandidos (LoadLines), o editor
+conta 1 celula por TAB.
+
+3) Botao de emulador: o Executar do gerenciador ja existia (v1.71.0).
+Novo no editor: Executar + widget.Select de emuladores
+(GUIEditor.SetExecute(run, backendsFor); EmulatorBackends(path) em gui;
+FileManager.ExecuteFile(path, backend)), escondido sem emulador (.asm),
+reatualizado em OpenFile/activate.
+
+4) Avaliacao do editor do msxide: registrada como dispensada (o editor
+da GUI saiu do WibEdit da TUI).
+
+Docs: MANUAL tinha 3 trechos antigos dizendo que a GUI nao chamava a
+conversao (corrigidos). Testes: core/diagnostic_test.go, editor/
+gui_errors_test.go (inclui erro real do compilador MSX), gui/
+options_scope_test.go. Nada visto numa janela real do Fyne.
+
+PROXIMOS PASSOS: Blocos 8-10 (extensao VSCode unica, documentacao/
+empacotamento, opcionais), remtags nao suportadas (TK_LIST, EM_MONITOR...),
+snapshots Z80/SNA, monitoramento de erro em tempo real nos emuladores.

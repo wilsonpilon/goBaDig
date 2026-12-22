@@ -5,10 +5,10 @@ package version
 // Version follows the project's own X.Y.Z scheme (see CHANGELOG.md),
 // not SemVer: X is a named block of finished work, Y a named feature
 // within that block, Z a build counter within that feature.
-const Version = "1.76.0"
+const Version = "1.77.0"
 
 // Block is the BASIC-command name attached to X.
 const Block = "NEW"
 
 // Feature is the short name attached to Y.
-const Feature = "gui-windows"
+const Feature = "gui-final"
