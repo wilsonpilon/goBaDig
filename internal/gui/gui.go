@@ -77,6 +77,15 @@ func Run() (runErr error) {
 		showEditor()
 	})
 	editor = edit.NewGUIEditor(w, showFileManager, fileManager.CompileOneFile)
+	editor.SetExecute(fileManager.ExecuteFile, EmulatorBackends)
+	fileManager.onOpenAt = func(path string, line, column int) {
+		if err := editor.OpenFile(path); err != nil {
+			dialog.ShowError(err, w)
+			return
+		}
+		showEditor()
+		editor.ShowErrorAt(line, column)
+	}
 
 	showFileManager()
 	w.Resize(fyne.NewSize(900, 560))
@@ -177,54 +186,19 @@ func showThemeInstaller(a fyne.App, w fyne.Window, store *config.Store, activeTh
 	confirm.Show()
 }
 
-// showOptionsPanel builds one category's configuration panel (Basic
+// showOptionsPanel opens one category's configuration panel (Basic
 // Dignified / MSX / ZX81 / ZX Spectrum) - same catalog
 // (internal/options) and the same four categories as the TUI's own
-// showOptionsPanel (internal/tui/tui.go), using Fyne's dialog.ShowForm
-// (a form dialog with its own Apply/Cancel buttons and validation
-// wiring) instead of the TUI's hand-built tview.Form - a closer match
-// to that widget than reusing dialog.NewCustomConfirm (which already
-// supplies its own Confirm/Dismiss, same as a widget.Form would -
-// using both together would double up on buttons).
+// showOptionsPanel (internal/tui/tui.go). Since v1.77.0 it has the
+// TUI's project scope too (options_scope.go).
 //
 // One options.Field becomes one *widget.FormItem: TypeBool ->
 // widget.Check, TypeEnum -> widget.Select (its own options list is
 // already a closed set, nothing to validate), TypeInt/TypeString ->
-// widget.Entry. Unlike the TUI (which only validates at Apply time,
-// since tview has no live-validation wiring this round would need to
-// build itself), Entry.Validator here hooks options.Validate directly
-// - Fyne's dialog.ShowForm already disables its own Apply button
-// while any field reports invalid, giving int fields real-time Min/
-// Max feedback for free.
+// widget.Entry, whose Validator hooks options.Validate directly, so
+// int fields get real-time Min/Max feedback.
 func showOptionsPanel(w fyne.Window, store *config.Store, category, title string) func() {
-	return func() {
-		if err := store.EnsureOptionDefaults(category, options.Catalog()); err != nil {
-			dialog.ShowError(err, w)
-			return
-		}
-		values, err := store.ListOptions(category)
-		if err != nil {
-			dialog.ShowError(err, w)
-			return
-		}
-		fields := options.ForCategory(category)
-		items, read := buildOptionsFormItems(category, values)
-		if category == options.CategoryMSX {
-			items = append(items, bas2romDownloadItem(w, fields, items))
-		}
-
-		dialog.ShowForm(title, "Apply", "Cancel", items, func(ok bool) {
-			if !ok {
-				return
-			}
-			for i, field := range fields {
-				if err := store.SetOption(category, field.Key, read[i]()); err != nil {
-					dialog.ShowError(err, w)
-					return
-				}
-			}
-		}, w)
-	}
+	return func() { openOptionsPanel(w, store, category, title, "") }
 }
 
 // bas2romDownloadItem is the MSX panel's extra "get MSXBAS2ROM" row: a

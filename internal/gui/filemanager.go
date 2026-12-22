@@ -36,6 +36,7 @@ import (
 
 	"github.com/wilsonpilon/goBaDig/internal/chrome"
 	"github.com/wilsonpilon/goBaDig/internal/config"
+	"github.com/wilsonpilon/goBaDig/internal/core"
 	"github.com/wilsonpilon/goBaDig/internal/dialect"
 	"github.com/wilsonpilon/goBaDig/internal/options"
 	"github.com/wilsonpilon/goBaDig/internal/platforms/msx"
@@ -388,6 +389,11 @@ type FileManager struct {
 	// instance. The caller (gui.go) is expected to hand it to its own
 	// GUIEditor and switch the window's content to it.
 	onOpenInEditor func(path string)
+
+	// onOpenAt, if set, opens path in the editor with the cursor on a
+	// compile error (line/column, both 1-based) - the "Abrir no editor"
+	// button of the compile-error dialog (showCompileFailure).
+	onOpenAt func(path string, line, column int)
 }
 
 // NewFileManager builds a ready-to-show file manager, both panels
@@ -568,11 +574,44 @@ func (fm *FileManager) compileSelected() {
 	}
 	msg, err := fm.compileOneFile(paths[0])
 	if err != nil {
-		fm.setStatus("erro ao compilar: " + err.Error())
+		fm.showCompileFailure(err)
 		return
 	}
 	_ = fm.current().reload()
 	fm.setStatus(msg)
+}
+
+// showCompileFailure reports a failed single-file compile: a short
+// line in the status bar and, when there is more to read (the
+// original engine's error excerpt with a "^" under the exact column)
+// or a position to go to, a dialog with the full text and - for an
+// error pinned to a line - an "Abrir no editor" button that opens that
+// file with the cursor on it (the editor highlights the line).
+func (fm *FileManager) showCompileFailure(err error) {
+	text := err.Error()
+	loc, located := core.ErrorLocation(err)
+	short := "erro ao compilar: " + strings.SplitN(text, "\n", 2)[0]
+	if located {
+		short = fmt.Sprintf("erro em %s, linha %d, coluna %d: %s", filepath.Base(loc.File), loc.Line, loc.Column, loc.Message)
+	}
+	fm.setStatus(short)
+	if fm.window == nil || (!located && !strings.Contains(text, "\n")) {
+		return
+	}
+
+	body := widget.NewLabel(text)
+	body.TextStyle = fyne.TextStyle{Monospace: true}
+	content := container.NewVScroll(body)
+	content.SetMinSize(fyne.NewSize(480, 200))
+	if !located || fm.onOpenAt == nil {
+		dialog.NewCustom("Erro de compilacao", "Fechar", content, fm.window).Show()
+		return
+	}
+	dialog.NewCustomConfirm("Erro de compilacao", "Abrir no editor", "Fechar", content, func(open bool) {
+		if open {
+			fm.onOpenAt(loc.File, loc.Line, loc.Column)
+		}
+	}, fm.window).Show()
 }
 
 func (fm *FileManager) compileBatch(paths []string) {
@@ -610,13 +649,35 @@ func (fm *FileManager) executeSelected() {
 		fm.setStatus("selecione um arquivo pra executar")
 		return
 	}
-	artifactPath, err := dialect.RunInEmulatorByExtension(path, "")
+	msg, err := fm.ExecuteFile(path, "")
 	if err != nil {
-		fm.setStatus("erro ao executar: " + err.Error())
+		fm.setStatus("erro ao executar: " + firstLine(err.Error()))
 		return
 	}
 	_ = fm.current().reload()
-	fm.setStatus("executando " + filepath.Base(artifactPath) + " no emulador")
+	fm.setStatus(msg)
+}
+
+// ExecuteFile compiles path and opens the result in an emulator
+// (backend "" = the dialect's default; internal/dialect's
+// EmulatorBackends lists the valid names) - what the Executar buttons
+// call, here and in the editor (GUIEditor.SetExecute).
+func (fm *FileManager) ExecuteFile(path, backend string) (string, error) {
+	artifactPath, err := dialect.RunInEmulatorByExtension(path, backend)
+	if err != nil {
+		return "", err
+	}
+	return "executando " + filepath.Base(artifactPath) + " no emulador", nil
+}
+
+// EmulatorBackends lists the emulators the dialect of path supports,
+// default first (nil for a file with none, like an .asm).
+func EmulatorBackends(path string) []string {
+	return dialect.EmulatorBackends[strings.ToLower(filepath.Ext(path))]
+}
+
+func firstLine(text string) string {
+	return strings.SplitN(text, "\n", 2)[0]
 }
 
 func copyFile(src, dest string) error {

@@ -100,6 +100,7 @@ var (
 	guiEditorConstantColor   = color.NRGBA{R: 255, G: 184, B: 108, A: 255}
 	guiEditorBlockColor      = color.NRGBA{R: 68, G: 71, B: 90, A: 255}
 	guiEditorSearchColor     = color.NRGBA{R: 189, G: 147, B: 249, A: 255}
+	guiEditorErrorColor      = color.NRGBA{R: 110, G: 40, B: 40, A: 255}
 )
 
 // GUIEditorView is a focusable, keyboard-driven text grid bound to one
@@ -128,6 +129,10 @@ type GUIEditorView struct {
 	// into. Both nil for a bare view (every Fase 1-4 test).
 	hostCommand func(id string)
 	focusGained func()
+
+	// errorLine is the 1-based source line a compile error points at
+	// (0 = none): drawn with an error background until the next edit.
+	errorLine int
 
 	// window, set via SetWindow, backs every Fase 2 dialog (find,
 	// replace, go-to-line, block delete confirm, block indent amount,
@@ -254,6 +259,9 @@ func (v *GUIEditorView) layoutDocument(size fyne.Size) {
 // branching), just renamed to avoid colliding with the tview-coupled
 // type of the same method name in the same package.
 func (v *GUIEditorView) notify(changed bool) {
+	if changed {
+		v.errorLine = 0 // the highlighted line may have moved or been fixed
+	}
 	v.refreshGrid()
 	v.refreshAutocomplete()
 	if changed && v.changed != nil {
@@ -288,6 +296,24 @@ func (v *GUIEditorView) FocusGained() {
 func (v *GUIEditorView) host(id string) {
 	if v.hostCommand != nil {
 		v.hostCommand(id)
+	}
+}
+
+// showErrorAt moves the cursor to line (1-based) and column (1-based,
+// 0 = start of the line) and highlights the line as a compile error.
+func (v *GUIEditorView) showErrorAt(line, column int) {
+	d := v.document
+	line = max(1, min(line, len(d.lines)))
+	v.errorLine = line
+	d.setCursor(documentPosition{line: line - 1, character: max(0, column-1)}, false)
+	v.notify(false)
+}
+
+// clearError drops the compile-error highlight.
+func (v *GUIEditorView) clearError() {
+	if v.errorLine != 0 {
+		v.errorLine = 0
+		v.refreshGrid()
 	}
 }
 
@@ -460,6 +486,12 @@ func (v *GUIEditorView) renderRow(row documentRow) widget.TextGridRow {
 	width := d.width
 	cells := make([]widget.TextGridCell, width)
 	base := v.styleFor(synNone)
+	// The line a compile error points at (showError) gets a reddish
+	// background across the whole row, so it reads at a glance.
+	errored := v.errorLine > 0 && row.line == v.errorLine-1
+	if errored {
+		base = &widget.CustomTextGridStyle{FGColor: guiEditorTextColor, BGColor: guiEditorErrorColor}
+	}
 	for i := range cells {
 		cells[i] = widget.TextGridCell{Rune: ' ', Style: base}
 	}
@@ -481,6 +513,9 @@ func (v *GUIEditorView) renderRow(row documentRow) widget.TextGridRow {
 		style := base
 		if kind := spanKindAt(spans, cell.start-line.start); kind != synNone {
 			style = v.styleFor(kind)
+			if errored {
+				style = &widget.CustomTextGridStyle{FGColor: style.TextColor(), BGColor: guiEditorErrorColor}
+			}
 		}
 		if cell.start >= blockStart && cell.start < blockEnd {
 			style = &widget.CustomTextGridStyle{FGColor: guiEditorTextColor, BGColor: guiEditorBlockColor}

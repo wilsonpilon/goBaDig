@@ -24,11 +24,15 @@ package edit
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/wilsonpilon/goBaDig/internal/core"
 )
 
 // menuCommandsFor returns one of neMenus' own menus (by its mnemonic
@@ -130,6 +134,12 @@ type GUIEditor struct {
 	onClose   func()
 	onCompile func(path string) (string, error)
 
+	// Set by SetExecute: the Executar button's run function, the
+	// per-file emulator list, and the chooser showing it.
+	onExecute   func(path, backend string) (string, error)
+	backendsFor func(path string) []string
+	backend     *widget.Select
+
 	path    string // the active window's file
 	changed bool   // ...and its dirty flag
 
@@ -164,7 +174,10 @@ func NewGUIEditor(w fyne.Window, onClose func(), onCompile func(path string) (st
 		windows:   []*guiWindow{first},
 		divider:   50,
 		body:      container.NewStack(),
+		backend:   widget.NewSelect(nil, nil),
 	}
+	e.backend.PlaceHolder = "Emulador"
+	e.backend.Hide()
 	e.bindView(first)
 	e.rebuildLayout()
 	e.updateStatus()
@@ -207,6 +220,7 @@ func (e *GUIEditor) activate(win *guiWindow) {
 	e.syncActive()
 	e.active = index
 	e.view, e.path, e.changed = win.view, win.path, win.changed
+	e.refreshBackends()
 	e.updateStatus()
 }
 
@@ -240,6 +254,7 @@ func (e *GUIEditor) OpenFile(path string) error {
 	e.changed = false
 	e.syncActive()
 	e.setMessage("")
+	e.refreshBackends()
 	e.updateStatus()
 	return nil
 }
@@ -317,9 +332,105 @@ func (e *GUIEditor) compileClicked() {
 		e.setMessage("compilacao nao disponivel")
 		return
 	}
+	e.view.clearError()
 	msg, err := e.onCompile(e.path)
 	if err != nil {
-		e.setMessage("erro ao compilar: " + err.Error())
+		e.reportCompileError("erro ao compilar", err)
+		return
+	}
+	e.setMessage(msg)
+}
+
+// reportCompileError shows a failure of the compile/execute run. One that points at a
+// line of the file being edited (core.ErrorLocation) moves the cursor
+// there and highlights the line, with the line/column and message in
+// the message bar; one inside an INCLUDEd file names that file; the
+// rest (a missing tool, a failed external compiler, ...) is shown as
+// plain text.
+func (e *GUIEditor) reportCompileError(prefix string, err error) {
+	loc, ok := core.ErrorLocation(err)
+	switch {
+	case ok && sameFile(loc.File, e.path):
+		e.view.showErrorAt(loc.Line, loc.Column)
+		e.setMessage(fmt.Sprintf("erro na linha %d, coluna %d: %s", loc.Line, loc.Column, loc.Message))
+	case ok:
+		e.setMessage(fmt.Sprintf("erro em %s, linha %d, coluna %d: %s", filepath.Base(loc.File), loc.Line, loc.Column, loc.Message))
+	default:
+		e.setMessage(prefix + ": " + err.Error())
+	}
+}
+
+// ShowErrorAt moves the cursor of the active window to a compile error
+// (1-based line/column) and highlights the line - how the file
+// manager's "Abrir no editor" lands on the problem.
+func (e *GUIEditor) ShowErrorAt(line, column int) {
+	e.view.showErrorAt(line, column)
+	e.setMessage(fmt.Sprintf("erro na linha %d, coluna %d", line, column))
+}
+
+// sameFile is sameEditorPath after making both paths absolute - the
+// compiler reports the absolute path of the file it read, the editor
+// may hold a relative one.
+func sameFile(a, b string) bool {
+	if abs, err := filepath.Abs(a); err == nil {
+		a = abs
+	}
+	if abs, err := filepath.Abs(b); err == nil {
+		b = abs
+	}
+	return sameEditorPath(a, b)
+}
+
+// SetExecute enables the Executar button and the emulator chooser next
+// to it: run(path, backend) compiles and opens path in that emulator
+// ("" = the dialect's default) and returns a one-line result;
+// backendsFor lists the emulators valid for path (internal/dialect's
+// EmulatorBackends), empty when there is none (an .asm file).
+func (e *GUIEditor) SetExecute(run func(path, backend string) (string, error), backendsFor func(path string) []string) {
+	e.onExecute = run
+	e.backendsFor = backendsFor
+	e.refreshBackends()
+}
+
+// refreshBackends refills the emulator chooser for the active file,
+// keeping the current pick if it is still valid; the chooser is hidden
+// when the file has no emulator.
+func (e *GUIEditor) refreshBackends() {
+	var names []string
+	if e.backendsFor != nil && e.path != "" {
+		names = e.backendsFor(e.path)
+	}
+	current := e.backend.Selected
+	e.backend.Options = names
+	if len(names) == 0 {
+		e.backend.ClearSelected()
+		e.backend.Hide()
+		return
+	}
+	if !slices.Contains(names, current) {
+		current = names[0]
+	}
+	e.backend.SetSelected(current)
+	e.backend.Show()
+}
+
+func (e *GUIEditor) executeClicked() {
+	if e.path == "" {
+		e.setMessage("nada para executar")
+		return
+	}
+	if e.onExecute == nil {
+		e.setMessage("execucao nao disponivel")
+		return
+	}
+	if err := e.Save(); err != nil {
+		e.setMessage("erro ao salvar: " + err.Error())
+		return
+	}
+	e.view.clearError()
+	msg, err := e.onExecute(e.path, e.backend.Selected)
+	if err != nil {
+		e.reportCompileError("erro ao executar", err)
 		return
 	}
 	e.setMessage(msg)
@@ -366,6 +477,8 @@ func (e *GUIEditor) Content() fyne.CanvasObject {
 	buttons := container.NewHBox(
 		widget.NewButton("Salvar", e.saveClicked),
 		widget.NewButton("Compilar", e.compileClicked),
+		widget.NewButton("Executar", e.executeClicked),
+		e.backend,
 		widget.NewButton("Voltar", e.requestClose),
 	)
 	top := container.NewVBox(buttons, e.message)
