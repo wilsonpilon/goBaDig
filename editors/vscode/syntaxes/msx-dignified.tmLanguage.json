@@ -1,0 +1,455 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "MSX Basic Dignified",
+    "scopeName": "source.msx-basic-dignified",
+    "patterns":
+    [
+        {"include": "#keywords"}
+    ],
+"repository":
+{
+    "keywords":
+    {
+        "patterns":
+            [
+
+                {
+                    "comment": "Remtags",
+                    "match": "(?i)(^\\s*##B(B|D):)(([a-zA-Z_0-9]+)(=)(.*$)|(msx\\s*$))",
+                    "captures":
+                    {
+                        "1": {"name": "comment.msx-basic-dignified"},
+                        "4": {"name": "entity.name.tag.msx-basic-dignified"},
+                        "5": {"name": "comment.msx-basic-dignified"},
+                        "6": {"name": "entity.name.class.msx-basic-dignified"},
+                        "7": {"name": "variable.parameter.msx-basic-dignified"}
+                    }
+                },
+                {
+                    "comment": "Double quotes",
+                    "name": "string.quoted.double.msx-basic-dignified",
+                    "begin": "\"",
+                    "end": "\"|$"
+                },
+                {
+                    "comment": "Regular comment block",
+                    "name": "comment.msx-basic-dignified",
+                    "begin": "(^\\s*'')",
+                    "end": "(''\\s*$)"
+                },
+                {
+                    "comment": "Exclusive comment block",
+                    "name": "comment.msx-basic-dignified",
+                    "begin": "(^\\s*###)",
+                    "end": "(###\\s*$)"
+                },
+                {
+                    "comment": "Exclusive comment inline",
+                    "match": "(^|\\s*)##.*$",
+                    "name": "comment.msx-basic-dignified"
+                },
+                {
+                    "comment": "Regular comments",
+                    "match": "(?i)((')|(\\brem\\b))(.*)$",
+                    "captures":
+                    {
+                        "2": {"name": "comment.msx-basic-dignified"},
+                        "3": {"name": "keyword.control.msx-basic-dignified"},
+                        "4": {"name": "comment.msx-basic-dignified"}
+                    }
+                },
+                {
+                    "comment": "Toggle rems keep",
+                    "name": "entity.name.tag.msx-basic-dignified",
+                    "begin": "^\\s*keep\\s+",
+                    "end": "$",
+                    "patterns":
+                    [
+                        {
+                            "match": "(#[a-zA-Z_]\\w*\\s*)",
+                            "name": "entity.name.class.msx-basic-dignified"
+                        },
+                        {
+                            "match": ".+",
+                            "name": "invalid.msx-basic-dignified"
+                        }
+                    ]
+                },
+                {
+                    "comment": "Toggl rems line",
+                    "match": "^\\s*#[a-zA-Z_]\\w*\\s+",
+                    "name": "entity.name.class.msx-basic-dignified"
+                },
+                {
+                    "comment": "Data lines",
+                    "name": "constant.global.msx-basic-dignified",
+                    "begin": "(?<=data)",
+                    "end": "(?=:)|$",
+                    "patterns": 
+                    [
+                        {
+                            "match": ",",
+                            "name": "keyword.operator.msx-basic-dignified"
+                        },
+                        {
+                            "name": "constant.global.msx-basic-dignified",
+                            "begin": "\"",
+                            "end": "\"|$"
+                        }        
+                    ]
+                },
+                {
+                    "comment": "[?] Define",
+                    "match": "\\[\\?\\]",
+                    "name": "entity.name.class.msx-basic-dignified"
+                },
+                {
+                    "comment": "Define definitions",
+                    "name": "entity.name.tag.msx-basic-dignified",
+                    "begin": "(?i:^\\s*define\\s*)",
+                    "end": "$",
+                    "patterns":
+                    [
+                        {
+                            "match": "\\[\\s*\\]\\s*(?=\\[)",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "match": "\\[\\W+\\]\\s*(?=\\[)",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "match": "\\[[0-9_]+[A-Za-z_0-9]*\\]\\s*(?=\\[)",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "match": "\\[[A-Za-z][A-Za-z_0-9]*\\]\\s*(?=\\[)",
+                            "name": "entity.name.class.msx-basic-dignified"
+                        },
+                        {
+                            "name": "entity.name.class.msx-basic-dignified",
+                            "begin": "\\[",
+                            "end": "\\]|$",
+                            "patterns": 
+                            [
+                                {
+                                    "name": "entity.name.class.msx-basic-dignified",
+                                    "begin": "\\[",
+                                    "end": "\\]",
+                                    "patterns":
+                                    [
+                                        {
+                                            "match": "\\[",
+                                            "name": "invalid.msx-basic-dignified"
+                                        },
+                                        {
+                                            "include": "#keywords"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "include": "#keywords"
+                                }
+                            ]
+                        },
+                        {
+                            "match": ",\\s*(,|(?=\\n|\\r))",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "match": "[^\\[, \\n\\r]",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "include": "#keywords"
+                        }
+                    ]
+                },
+                {
+                    "comment": "Define brackets",
+                    "match": "\\[[A-Za-z][A-Za-z_0-9]*\\]",
+                    "name": "entity.name.class.msx-basic-dignified"
+                },
+                {
+                    "comment": "Line join _",
+                    "begin": "(?<=\\W)(_)(\\s+($|(##.*$\\n)))",
+                    "beginCaptures":
+                    {
+                        "1": {"name": "entity.name.tag.msx-basic-dignified"},
+                        "3": {"name": "comment.msx-basic-dignified"}
+                    },
+                    "end": "((?=_)|\\n)",
+                    "patterns":
+                    [
+                        {
+                            "match": "^\\s*\\d+",
+                            "name": "constant.numeric.msx-basic-dignified"
+                        },
+                        {
+                            "include": "#keywords"
+                        }
+                    ]
+                },
+                {
+                    "comment": "Special cases for on xxx goto/gosub",
+                    "match": "\\b(?i:error|interval|key|sprite|stop|strig)\\s*(?=(?i:goto|gosub))\\b",
+                    "name": "support.function.msx-basic-dignified"
+                },
+                {
+                    "comment": "Special cases for defusr",
+                    "match": "\\b(?i:def\\s*usr(\\d?))\\b",
+                    "captures":
+                    {
+                        "0": {"name": "keyword.control.msx-basic-dignified"},
+                        "1": {"name": "constant.numeric.msx-basic-dignified"}
+                    }
+                },
+                {
+                    "comment": "Special cases for usr",
+                    "match": "\\b(?i:usr\\s*(\\d?)(?=\\())\\b",
+                    "captures":
+                    {
+                        "0": {"name": "support.function.msx-basic-dignified"},
+                        "1": {"name": "constant.numeric.msx-basic-dignified"}
+                    }
+                },
+                {
+                    "comment": "Def fn",
+                    "match": "\\b(?i:(fn)\\s+(~?)(\\w+)(\\$|\\%|\\!|\\#)?(?=\\())",
+                    "captures":
+                    {
+                      "1": {"name": "support.function.msx-basic-dignified"},
+                      "2": {"name": "keyword.operator.msx-basic-dignified"},
+                      "3": {"name": "support.function.msx-basic-dignified"},
+                      "4": {"name": "keyword.operator.msx-basic-dignified"}
+                    }
+                },
+                {
+                    "comment": "Instructions",
+                    "match": "\\b(?i:as(?=\\s*#|\\s*\\w+\\$)|auto|as|beep|bload|bsave|circle|clear|cload|close|cls|cmd|color|cont|copy|copy|csave|csrlin|data|(def)(dbl|(?=\\s?fn)|int|sng|str)|delete|dim|draw|dsko\\$|else|end|erase|error|field|files|for|get|gosub|goto|if|input(?!\\$)|ipl|kanji|key(?!(\\()| +\\()|kill|let|line|list|llist|load|locate|lprint|lset|maxfiles|merge|motor|name|new|next|off|on|open|out|output|paint|play(?!(\\()| +\\()|point|poke|preset|print|pset|put|read|renum|restore|resume|return|rset|run|save|screen|(set)(\\sadjust|\\sbeep|\\spage|\\spassword|\\sprompt|\\sscreen|\\sscroll|\\stitle|\\svideo|(\\b|(?=_)))|sound|sprite\\$|sprite|step|stop|swap|then|to|troff|tron|using|vpoke|wait|width)\\b",
+                    "name": "keyword.msx-basic-dignified"
+                },
+                {
+                    "comment": "Functions without $",
+                    "match": "\\b(?i:abs|asc|atn|base|cdbl|cdbl|cint|cint|cos|csng|csng|cvd|cvi|cvs|date|dskf|eof|erl|err|exp|fix|fn|fpos|fre|inp|instr|interval|int|key(?=(\\(|\\s+\\())|len|loc|lof|log|lpos|pad|pdl|peek|play(?=(\\(|\\s+\\())|pos|rnd|sgn|sin|spc|sqr|stick|strig|tab|tan|time|val|varptr|varptr|vdp|vpeek)\\b",
+                    "name": "support.function.msx-basic-dignified"
+                },
+                {
+                    "comment": "Call and _ plus any 15 char string",
+                    "match": "\\b(call\\s+|_\\s*)(\\w{,15})\\b",
+                    "captures":
+                    {
+                        "1": {"name": "keyword.msx-basic-dignified"},
+                        "2": {"name": "support.function.msx-basic-dignified"}
+                    }
+                },
+                {
+                    "comment": "Allows ? without the \\b",
+                    "match": "[\\?]",
+                    "name": "keyword.msx-basic-dignified"
+                },
+                {
+                    "comment": "Functions with $",
+                    "match": "\\b(?i:attr\\$|bin\\$|chr\\$|hex\\$|inkey\\$|input\\$|left\\$|mid\\$|mkd\\$|mki\\$|mks\\$|oct\\$|right\\$|space\\$|str\\$|string\\$)",
+                    "name": "support.function.msx-basic-dignified"
+                },
+                {
+                    "comment": "Include",
+                    "match": "(?i:^\\s*include)\\b",
+                    "name": "entity.name.tag.msx-basic-dignified"
+                },
+                {
+                    "comment": "Endif",
+                    "match": "(?i:\\bendif\\b)",
+                    "name": "entity.name.tag.msx-basic-dignified"
+                },
+                {
+                    "comment": "Labels with only numbers",
+                    "match": "{\\d+?}",
+                    "name": "invalid.msx-basic-dignified"
+                },
+                {
+                    "comment": "Labels with valid characters",
+                    "match": "{(\\w+?|@)}",
+                    "name": "entity.name.class.msx-basic-dignified"
+                },
+                {
+                    "comment": "Labels with everything else",
+                    "match": "{.+?}",
+                    "name": "invalid.msx-basic-dignified"
+                },
+                {
+                    "comment": "Loop labels with only numbers",
+                    "match": "^\\s*(\\d+?){",
+                    "name": "invalid.msx-basic-dignified"
+                },
+                {
+                    "comment": "Loop labels open",
+                    "match": "^\\s*(\\w+?){\\s*",
+                    "name": "entity.name.class.msx-basic-dignified"
+                },
+                {
+                    "comment": "Loop labels close",
+                    "match": "\\s*}\\s*$",
+                    "name": "entity.name.class.msx-basic-dignified"
+                },
+                {
+                    "comment": "Loop labels exit",
+                    "match": "\\s*(?i:exit)\\s*$",
+                    "name": "entity.name.tag.msx-basic-dignified"
+                },
+                {
+                    "comment": "Function definition",
+                    "match": "(?i:)(^\\s*func\\s+)",
+                    "name": "entity.name.tag.msx-basic-dignified"
+                },
+                {
+                    "comment": "Function call",
+                    "match": "(?i:)(\\.\\w+)(?=\\()",
+                    "name": "entity.name.class.msx-basic-dignified"
+                },
+                {
+                    "comment": "Function ret",
+                    "match": "(?i:^\\s*\\bret\\b)",
+                    "name": "entity.name.tag.cocobasicdignified"
+                },
+                {
+                    "comment": "Instruction separator",
+                    "match": ":",
+                    "name": "comment.msx-basic-dignified"
+                },
+                {
+                    "comment": "Separators",
+                    "match": "[.,;]",
+                    "name": "keyword.operator.msx-basic-dignified"
+                },
+                {
+                    "comment": "Operator signs and hash",
+                    "match": "(?i:\\+|-|\\*|/|\\^|\\\\|=|<>|>=|<=|<|>|#)",
+                    "name": "keyword.operator.msx-basic-dignified"
+                },
+                {
+                    "comment": "Operator names",
+                    "match": "\\b(?i:and|or|not|xor|eqv|imp|mod)\\b",
+                    "name": "keyword.operator.msx-basic-dignified"
+                },
+                {
+                    "comment": "Booleans",
+                    "match": "\\b(?i:true|false)\\b",
+                    "name": "constant.numeric.msx-basic-dignified"
+                },
+                {
+                    "comment": "Declare declarations",
+                    "begin": "(?i:)(^\\s*declare(\\s+|$))((,)|(?=.|\\s))",
+                    "beginCaptures":
+                    {
+                        "1": {"name": "entity.name.tag.msx-basic-dignified"},
+                        "4": {"name": "invalid.msx-basic-dignified"}
+                    },
+                    "end": "(?=$|##)",
+                    "patterns":
+                    [
+                        {
+                            "match": "(\\s*)\\w(\\s*)(?=,|\\n)",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "match": "\\s*(\\w{1,2})(\\:)",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "match": "(\\W)\\d+(\\W)",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "match": "\\s*(\\w{2,})((\\:)[A-Za-z][A-Za-z0-9]?)?\\s*(?=\\n|,|##)",
+                            "captures":
+                            {
+                                "1": {"name": "constant.global.msx-basic-dignified"},
+                                "2": {"name": "entity.name.class.msx-basic-dignified"},
+                                "3": {"name": "keyword.operator.msx-basic-dignified"}
+                            }
+                        },
+                        {
+                            "match": "[^,]+?(?=\\n|,|##)",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "match": ",\\s*(?=\\n|,|##)",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "include": "#keywords"
+                        }
+                    ]
+                },
+                {
+                    "comment": "Numbers starting a line",
+                    "match": "^\\s*\\d+",
+                    "name": "invalid.msx-basic-dignified"
+                },
+                {
+                    "comment": "Numbers",
+                    "match": "\\b([0-9]+[0-9]*)(\\.?)([ed][+-])?([%!#]?)",
+                    "captures":
+                    {
+                        "1": {"name": "constant.numeric.msx-basic-dignified"},
+                        "2": {"name": "keyword.operator.msx-basic-dignified"},
+                        "3": {"name": "keyword.operator.msx-basic-dignified"},
+                        "4": {"name": "keyword.operator.msx-basic-dignified"}
+                    }
+                },
+                {
+                    "comment": "Variables",
+                    "match": "([A-Za-z]\\d*)([%!#\\$]?)",
+                    "captures":
+                    {
+                        "1": {"name": "variable.other.msx-basic-dignified"},
+                        "2": {"name": "keyword.operator.msx-basic-dignified"}
+                    }
+                },
+                {
+                    "comment": "Hex, Octo and binary numbers",
+                    "match": "(&[hH])([0-9a-fA-F]+)|(&[bB])([01]+)|(&[oO])([0-7]+)",
+                    "captures":
+                    {
+                        "1": {"name": "keyword.operator.msx-basic-dignified"},
+                        "2": {"name": "constant.numeric.msx-basic-dignified"},
+                        "3": {"name": "keyword.operator.msx-basic-dignified"},
+                        "4": {"name": "constant.numeric.msx-basic-dignified"},
+                        "5": {"name": "keyword.operator.msx-basic-dignified"},
+                        "6": {"name": "constant.numeric.msx-basic-dignified"}
+                    }
+                },
+                {
+                    "comment": "~ Variable definition",
+                    "name": "variable.other.msx-basic-dignified",
+                    "begin": "(~)",
+                    "beginCaptures":
+                    {
+                        "0": {"name": "variable.parameter.msx-basic-dignified"}
+                    },
+                    "end": "(\\B|\\W)",
+                    "patterns":
+                    [
+                        {
+                            "match": "[A-Za-z_][A-Za-z_0-9]{2,}",
+                            "name": "variable.other.msx-basic-dignified"
+                        },
+                        {
+                            "match": "\\d+\\w*(?=\\W)",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "match": "\\w{0,2}(?=\\W)",
+                            "name": "invalid.msx-basic-dignified"
+                        },
+                        {
+                            "include": "#keywords"
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

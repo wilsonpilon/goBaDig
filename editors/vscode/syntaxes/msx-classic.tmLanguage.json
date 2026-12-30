@@ -1,0 +1,137 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "MSX Basic classic",
+    "scopeName": "source.msx-basic-classic",
+    "patterns":
+    [
+        {"include": "#keywords"}
+    ],
+"repository":
+    {
+        "keywords":
+        {
+            "patterns":
+            [
+                {
+                    "match": "((start|^end|^lines|^size))|((^[0-9a-fA-F]{4})(:)([ 0-9a-fA-F]{5}(?:[ 0-9a-fA-F]{5})?)([ 0-9a-fA-F]{3})+)?(\\s{8}|$)",
+                    "captures":
+                    {
+                        "2": {"name": "keyword.control.msx-basic-classic"},
+                        "3": {"name": "keyword.operator.msx-basic-classic"},
+                        "4": {"name": "support.function.msx-basic-classic"},
+                        "5": {"name": "comment.msx-basic-classic"},
+                        "6": {"name": "constant.numeric.msx-basic-classic"}
+                    }
+                },
+                {
+                    "name": "constant.global.msx-basic-classic",
+                    "begin": "(?<=data)",
+                    "end": "(?=:)|$",
+                    "patterns": 
+                    [
+                        {
+                            "match": ",",
+                            "name": "keyword.operator.msx-basic-classic"
+                        },
+                        {
+                            "name": "constant.global.msx-basic-classic",
+                            "begin": "\"",
+                            "end": "\"|$"
+                        }        
+                    ]
+                },
+                {
+                    "name": "string.quoted.double.msx-basic-classic",
+                    "begin": "\"",
+                    "end": "\"|$"
+                },
+                {
+                    "match": "(?i)((')|(rem))(.*)$",
+                    "captures":
+                    {
+                        "2": {"name": "comment.msx-basic-classic"},
+                        "3": {"name": "keyword.control.msx-basic-classic"},
+                        "4": {"name": "comment.msx-basic-classic"}
+                    }
+                },
+                {
+                    "match": "(?i:error|interval|key|sprite|stop|strig)\\s*(?=(?i:goto|gosub))",
+                    "name": "support.function.msx-basic-classic"
+                },
+                {
+                    "match": "(?i:asc)",
+                    "name": "support.function.msx-basic-classic"
+                },
+                {
+                    "match": "(?i:(fn)\\s*(\\w+)(\\$|\\%|\\!|\\#)?(?=\\())",
+                    "captures":
+                    {
+                        "1": {"name": "support.function.msx-basic-classic"},
+                        "2": {"name": "support.function.msx-basic-classic"},
+                        "3": {"name": "keyword.operator.msx-basic-classic"}
+                    }
+                },
+                {
+                    "match": "(?i:\\?|as(?=\\s*#|\\s*\\w+\\$)|auto|as|beep|bload|bsave|circle|clear|cload|close|cls|cmd|color|cont|copy|copy|csave|csrlin|data|(def)(dbl|(?=\\s?fn)|int|sng|str|\\s?usr)|delete|dim|draw|dsko\\$|else|end|erase|error|field|files|for|get|gosub|goto|if|input|ipl|kanji|(?<=:|^|\\d)\\s*key(?!\\()|kill|let|line|list|llist|load|locate|lprint|lset|maxfiles|merge|motor|name|new|next|off|on|open|out|output|paint|play(?!(\\()| +\\()|point|poke|preset|print|pset|put|read|renum|restore|resume|return|rset|run|run|save|screen|(set)(\\sadjust|\\sbeep|\\spage|\\spassword|\\sprompt|\\sscreen|\\sscroll|\\stitle|\\svideo|\\b)|sound|sprite\\$|sprite|step|stop|swap|then|to|troff|tron|using|vpoke|wait|width)",
+                    "name": "keyword.msx-basic-classic"
+                },       
+                {
+                    "match": "(?i:abs|asc|atn|attr\\$|base|bin\\$|cdbl|cdbl|chr\\$|cint|cint|cos|csng|csng|cvd|cvi|cvs|date|dskf|eof|erl|err|exp|fix|fn|fpos|fre|hex\\$|inkey\\$|inp|input\\$|instr|interval|int|key|left\\$|len|loc|lof|log|lpos|mid\\$|mkd\\$|mki\\$|mks\\$|oct\\$|pad|pdl|peek|play(?=(\\(|\\s+\\())|pos|right\\$|rnd|sgn|sin|space\\$|spc|sqr|stick|str\\$|strig|string\\$|tab|tan|time|usr|val|varptr|varptr|vdp|vpeek)",
+                    "name": "support.function.msx-basic-classic"
+                },        
+                {
+                    "match": "(call\\s+|_\\s*)(\\w{,15})",
+                    "captures":
+                    {
+                        "1": {"name": "keyword.msx-basic-classic"},
+                        "2": {"name": "support.function.msx-basic-classic"}
+                    }
+                },        
+                {
+                    "match": ":",
+                    "name": "comment.msx-basic-classic"
+                },        
+                {
+                    "match": "[.,;]",
+                    "name": "keyword.operator.msx-basic-classic"
+                },
+                {
+                    "match": "(?i:\\+|-|\\*|/|\\^|\\\\|=|<|>|and|or|not|xor|eqv|imp|mod)",
+                    "name": "keyword.operator.msx-basic-classic"
+                },
+                {
+                    "match": "(#?)([1-9]+[0-9]*|0)(\\.?)([ed][+-])?([%!#]?)",
+                    "captures":
+                    {
+                        "1": {"name": "keyword.operator.msx-basic-classic"},
+                        "2": {"name": "constant.numeric.msx-basic-classic"},
+                        "3": {"name": "keyword.operator.msx-basic-classic"},
+                        "4": {"name": "keyword.operator.msx-basic-classic"},
+                        "5": {"name": "keyword.operator.msx-basic-classic"}
+                    }
+                },
+                {
+                    "match": "(#?)([A-Za-z]\\d*)([%!#\\$]?)",
+                    "captures":
+                    {
+                        "1": {"name": "keyword.operator.msx-basic-classic"},
+                        "2": {"name": "constant.global.msx-basic-classic"},
+                        "3": {"name": "keyword.operator.msx-basic-classic"}
+                    }
+                },
+                {
+                    "match": "(&[hH])([0-9a-fA-F]+|)|(&[bB])([01]+|)|(&[oO])([1-7]+|)",
+                    "captures":
+                    {
+                        "1": {"name": "keyword.operator.msx-basic-classic"},
+                        "2": {"name": "constant.numeric.msx-basic-classic"},
+                        "3": {"name": "keyword.operator.msx-basic-classic"},
+                        "4": {"name": "constant.numeric.msx-basic-classic"},
+                        "5": {"name": "keyword.operator.msx-basic-classic"},
+                        "6": {"name": "constant.numeric.msx-basic-classic"}
+                    }
+                }
+            ]
+        }
+    }
+}

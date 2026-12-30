@@ -6142,3 +6142,55 @@ encerramento (nao houve mudanca de codigo). Para retomar em 2027: ler
 "Estado atual" no topo do OUTLINE.md e atacar o Bloco 8.
 Remote atualizado para git@github.com-pessoal:wilsonpilon/goBaDig.git
 (nome novo do repositorio, mantendo o alias SSH pessoal).
+
+MARCO 2026-12-30: BLOCO 8 - EXTENSAO VSCODE UNIFICADA (itens 1-6)
+Retomado o Bloco 8 conforme planejado no encerramento acima. Unificados
+os 3 package.json antigos (MSX/ZX81/Spectrum, cada um sua propria
+extensao em badig/*/VSCode Extension, referencia gitignored) num so em
+editors/vscode/ - 6 linguagens namespaced (badig-{msx,zx81,spectrum}-
+{dignified,classic}); scopeName TextMate interno de cada gramatica
+mantido intacto, so o languageId do VS Code mudou (sem risco pros
+temas/cross-reference source.basic.spectrum do classic). Configuracao
+unica badig.exePath substitui badigPath/pythonInterpreter/
+spectrum-basic.*. tasks.json fundido em 3 tarefas genericas (converter/
++executar/+executar com emulador a escolha) que servem os 6 modos de
+linguagem, ja que o goBaDig decide sozinho plataforma e direcao pela
+extensao do arquivo. Temas: decidido fazer bundle direto no VSIX unico
+(7 arquivos do MSX, conteudo inalterado) em vez de extensao separada.
+
+Lado Go: internal/cli/cli.go ganhou reportError (v1.78.0) - uma linha
+"arquivo:linha:coluna: error: mensagem" antes do texto multi-linha de
+sempre, pra dar um problemMatcher de verdade no VS Code (as 3 extensoes
+antigas nao tinham um funcional). go build/vet/test limpos, current/
+recompilado.
+
+Node.js foi instalado na maquina durante esta sessao (nao tinha antes -
+test-grammar.js so existia revisado manualmente, nao executado). Com
+ele: npm install, npm test (editors/vscode/test/test-grammar.js,
+generaliza o teste do Spectrum pras 6 linguagens via vscode-textmate/
+vscode-oniguruma; MSX classic so com teste de fumaca, gramatica herdada
+em formato de dump hex nao mapeada a fundo) e npm run package (vsce
+package) rodados de verdade. Rodar o teste pegou um bug PRE-EXISTENTE
+na gramatica ZX81 classic herdada: CHR$/STR$/INKEY$ nunca destacavam
+como funcao (o \b final do regex nunca casava depois do $, ja que $ e
+nao-palavra); corrigido em editors/vscode/syntaxes/
+zx81-classic.tmLanguage.json (a copia de referencia em badig/, gitignored,
+foi deixada como estava). VSIX empacotado de ponta a ponta: 60 KB, 38
+arquivos, conteudo conferido.
+
+Corrigido tambem no caminho: package.json tinha "files" E .vscodeignore
+ao mesmo tempo (vsce nao aceita os dois) - removido o "files", fica so
+o .vscodeignore (exclude-list, como as 3 extensoes antigas). .gitignore
+da raiz ganhou editors/vscode/node_modules/ e editors/vscode/*.vsix.
+
+OUTLINE.md: Bloco 8 itens 1-6 marcados [x] com os detalhes acima; item
+5 era so decisao (feita), item 6 ficou com a ressalva do MSX classic.
+Falta: item 7 (publicacao na loja oficial), Sublime Text (prioridade 2,
+nem comecado).
+
+PENDENTE: nenhum commit/release feito ainda nesta sessao - falta decidir
+com o usuario o bump de versao (X sempre foi 1 em toda a historia do
+CHANGELOG; Y deveria ir pra 78, feature "vscode", bloco continua "NEW"
+como sempre foi) e rodar o processo de release completo do CLAUDE.md
+(CHANGELOG/MANUAL/docs/releases, build.ps1, commit/tag/push/gh release)
+so com confirmacao do usuario.

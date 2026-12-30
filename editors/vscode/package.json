@@ -1,0 +1,267 @@
+{
+  "name": "basic-dignified",
+  "displayName": "Basic Dignified (goBaDig)",
+  "description": "MSX, ZX-81 and ZX Spectrum Basic Dignified: syntax highlighting, snippets and build tasks for the goBaDig single-binary converter.",
+  "version": "1.0.0",
+  "publisher": "wilsonpilon",
+  "author": "Wilson Pilon",
+  "license": "GPL-3.0-or-later",
+  "icon": "images/logo.png",
+  "homepage": "https://github.com/wilsonpilon/goBaDig",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wilsonpilon/goBaDig.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets",
+    "Themes"
+  ],
+  "keywords": [
+    "basic",
+    "dignified",
+    "gobadig",
+    "msx",
+    "zx81",
+    "zx-81",
+    "zxspectrum",
+    "sinclair",
+    "highlight",
+    "build"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "badig-msx-dignified",
+        "aliases": ["MSX Basic Dignified"],
+        "extensions": [".dmx", ".bad"],
+        "configuration": "./config/msx-dignified.configuration.json",
+        "icon": {
+          "light": "./images/icon-light-dignified.png",
+          "dark": "./images/icon-dark-dignified.png"
+        }
+      },
+      {
+        "id": "badig-msx-classic",
+        "aliases": ["MSX Basic classic"],
+        "extensions": [".amx", ".lmx", ".asc"],
+        "configuration": "./config/msx-classic.configuration.json",
+        "icon": {
+          "light": "./images/icon-light-classic.png",
+          "dark": "./images/icon-dark-classic.png"
+        }
+      },
+      {
+        "id": "badig-zx81-dignified",
+        "aliases": ["ZX-81 Basic Dignified", "ZX81 Basic Dignified"],
+        "extensions": [".dzx", ".DZX"],
+        "configuration": "./config/zx81-dignified.configuration.json",
+        "icon": {
+          "light": "./images/icon-light-dignified.png",
+          "dark": "./images/icon-dark-dignified.png"
+        }
+      },
+      {
+        "id": "badig-zx81-classic",
+        "aliases": ["ZX-81 BASIC", "ZX81 BASIC"],
+        "extensions": [".azx", ".AZX"],
+        "configuration": "./config/zx81-classic.configuration.json",
+        "icon": {
+          "light": "./images/icon-light-classic.png",
+          "dark": "./images/icon-dark-classic.png"
+        }
+      },
+      {
+        "id": "badig-spectrum-dignified",
+        "aliases": ["Spectrum Dignified", "ZX Spectrum Dignified"],
+        "extensions": [".dzs", ".DZS", ".dsp", ".DSP"],
+        "configuration": "./config/spectrum.configuration.json",
+        "icon": {
+          "light": "./images/icon-light-dignified.png",
+          "dark": "./images/icon-dark-dignified.png"
+        }
+      },
+      {
+        "id": "badig-spectrum-classic",
+        "aliases": ["Sinclair BASIC", "ZX Spectrum classic"],
+        "extensions": [".azs", ".AZS", ".asp", ".ASP"],
+        "configuration": "./config/spectrum.configuration.json",
+        "icon": {
+          "light": "./images/icon-light-classic.png",
+          "dark": "./images/icon-dark-classic.png"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "badig-msx-dignified",
+        "scopeName": "source.msx-basic-dignified",
+        "path": "./syntaxes/msx-dignified.tmLanguage.json"
+      },
+      {
+        "language": "badig-msx-classic",
+        "scopeName": "source.msx-basic-classic",
+        "path": "./syntaxes/msx-classic.tmLanguage.json"
+      },
+      {
+        "language": "badig-zx81-dignified",
+        "scopeName": "source.zx81-basic-dignified",
+        "path": "./syntaxes/zx81-dignified.tmLanguage.json"
+      },
+      {
+        "language": "badig-zx81-classic",
+        "scopeName": "source.zx81-basic-classic",
+        "path": "./syntaxes/zx81-classic.tmLanguage.json"
+      },
+      {
+        "language": "badig-spectrum-dignified",
+        "scopeName": "source.basic.spectrum",
+        "path": "./syntaxes/spectrum-dignified.tmLanguage.json"
+      },
+      {
+        "language": "badig-spectrum-classic",
+        "scopeName": "source.basic.spectrum.classic",
+        "path": "./syntaxes/spectrum-classic.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "badig-msx-dignified",
+        "path": "./snippets/msx-dignified-snippets.json"
+      },
+      {
+        "language": "badig-zx81-dignified",
+        "path": "./snippets/zx81-dignified-snippets.json"
+      },
+      {
+        "language": "badig-spectrum-dignified",
+        "path": "./snippets/spectrum-dignified-snippets.json"
+      }
+    ],
+    "commands": [
+      {
+        "category": "Basic Dignified",
+        "command": "workbench.action.tasks.build",
+        "icon": "$(play)",
+        "title": "Converter"
+      },
+      {
+        "category": "Basic Dignified",
+        "command": "workbench.action.tasks.test",
+        "icon": "$(play)",
+        "title": "Converter e executar no emulador"
+      },
+      {
+        "category": "Basic Dignified",
+        "command": "workbench.action.tasks.runTask",
+        "icon": "$(play)",
+        "title": "Escolher tarefa Basic Dignified"
+      }
+    ],
+    "problemMatchers": [
+      {
+        "name": "basicDignifiedProblem",
+        "owner": "basic-dignified",
+        "fileLocation": ["absolute"],
+        "pattern": {
+          "regexp": "^(.*):(\\d+):(\\d+):\\s+error:\\s+(.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "message": 4
+        }
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "category": "Basic Dignified",
+          "command": "workbench.action.tasks.runTask",
+          "title": "Escolher tarefa Basic Dignified",
+          "when": "resourceLangId == badig-msx-dignified || resourceLangId == badig-msx-classic || resourceLangId == badig-zx81-dignified || resourceLangId == badig-zx81-classic || resourceLangId == badig-spectrum-dignified || resourceLangId == badig-spectrum-classic"
+        }
+      ],
+      "editor/title/run": [
+        {
+          "command": "workbench.action.tasks.build",
+          "group": "navigation@0",
+          "when": "resourceLangId == badig-msx-dignified || resourceLangId == badig-msx-classic || resourceLangId == badig-zx81-dignified || resourceLangId == badig-zx81-classic || resourceLangId == badig-spectrum-dignified || resourceLangId == badig-spectrum-classic"
+        },
+        {
+          "command": "workbench.action.tasks.test",
+          "group": "navigation@1",
+          "when": "resourceLangId == badig-msx-dignified || resourceLangId == badig-msx-classic || resourceLangId == badig-zx81-dignified || resourceLangId == badig-zx81-classic || resourceLangId == badig-spectrum-dignified || resourceLangId == badig-spectrum-classic"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "workbench.action.tasks.test",
+        "key": "ctrl+shift+alt+b",
+        "when": "editorTextFocus && (resourceLangId == badig-msx-dignified || resourceLangId == badig-msx-classic || resourceLangId == badig-zx81-dignified || resourceLangId == badig-zx81-classic || resourceLangId == badig-spectrum-dignified || resourceLangId == badig-spectrum-classic)"
+      }
+    ],
+    "configuration": {
+      "title": "Basic Dignified (goBaDig)",
+      "properties": {
+        "badig.exePath": {
+          "type": "string",
+          "order": 0,
+          "default": "goBaDig",
+          "scope": "machine",
+          "markdownDescription": "Caminho para o executável `goBaDig` (basta `goBaDig`/`goBaDig.exe` se estiver no `PATH`). Substitui as antigas configurações `badigPath`/`pythonInterpreter` das extensões separadas - o goBaDig não depende de Python."
+        }
+      }
+    },
+    "themes": [
+      {
+        "label": "Dignified Boxy Ocean Dim",
+        "uiTheme": "vs-dark",
+        "path": "./themes/Dignified Boxy Ocean Dim.json"
+      },
+      {
+        "label": "Dignified Boxy Ocean",
+        "uiTheme": "vs-dark",
+        "path": "./themes/Dignified Boxy Ocean.tmTheme"
+      },
+      {
+        "label": "Dignified Material Oceanic Next",
+        "uiTheme": "vs-dark",
+        "path": "./themes/Dignified Material Oceanic Next.tmTheme"
+      },
+      {
+        "label": "Dignified Monokai",
+        "uiTheme": "vs-dark",
+        "path": "./themes/Dignified Monokai.tmTheme"
+      },
+      {
+        "label": "MSX Blue",
+        "uiTheme": "vs-dark",
+        "path": "./themes/MSX Blue.tmTheme"
+      },
+      {
+        "label": "MSX Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/MSX Dark.tmTheme"
+      },
+      {
+        "label": "MSX Light",
+        "uiTheme": "vs",
+        "path": "./themes/MSX Light.tmTheme"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node test/test-grammar.js",
+    "package": "vsce package --allow-missing-repository --skip-license"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.6.0",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.3.2"
+  }
+}

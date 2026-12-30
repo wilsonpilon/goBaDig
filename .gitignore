@@ -61,3 +61,9 @@ go.work.sum
 # tests) while porting to Go. Confirmed by the user on 2026-11-05: it
 # must never be committed. See docs/RESOURCES.md.
 /badig/
+
+# editors/vscode/ is an npm package (grammar test, vsce packaging) -
+# its node_modules/ and the packaged .vsix are build output, not
+# source.
+editors/vscode/node_modules/
+editors/vscode/*.vsix

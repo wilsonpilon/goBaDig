@@ -5296,18 +5296,53 @@ Notepad++/UltraEdit (opcional, "se for possível").
 
 **VSCode (VSIX único):**
 
-- [ ] Consolidar os 3 `package.json` num só, IDs de linguagem namespaced
+- [x] Consolidar os 3 `package.json` num só, IDs de linguagem namespaced
   (`badig-msx-dignified`, `badig-zx81-dignified`, `badig-spectrum-dignified`,
-  e variantes "classic"). — **M**, **1** (para a entrega final)
-- [ ] Unificar settings sob seção `badig.*` (caminho do binário Go único,
-  sem precisar mais de Python/interpretador). — **B**, **1**
-- [ ] Fundir tasks.json das 3 plataformas usando o padrão mais rico
-  (Spectrum) como base. — **M**, **1**
-- [ ] Portar commands/menus/keybindings do MSX para as 3 linguagens. — **M**, **2**
-- [ ] Decidir sobre temas (hoje só MSX tem 7) — incluir no VSIX unificado
-  ou manter como extensão de tema separada. — **B**, **3**
-- [ ] Testes de gramática automatizados para as 3 linguagens (replicar
-  `test-grammar.js` do Spectrum). — **M**, **2**
+  e variantes "classic"). — **M**, **1** (para a entrega final) —
+  **feito em 2026-12-30**: `editors/vscode/package.json`, 6 linguagens
+  namespaced, `scopeName` TextMate interno de cada gramática mantido
+  intacto (só o `languageId` do VS Code mudou, evitando qualquer risco
+  pros temas/cross-reference do classic Spectrum em
+  `source.basic.spectrum`).
+- [x] Unificar settings sob seção `badig.*` (caminho do binário Go único,
+  sem precisar mais de Python/interpretador). — **B**, **1** — **feito
+  em 2026-12-30**: configuração única `badig.exePath`, substitui
+  `badigPath`/`pythonInterpreter`/`spectrum-basic.*`.
+- [x] Fundir tasks.json das 3 plataformas usando o padrão mais rico
+  (Spectrum) como base. — **M**, **1** — **feito em 2026-12-30**:
+  `editors/vscode/.vscode/tasks.json` (modelo pro usuário copiar pro
+  próprio projeto, como já era o caso nas 3 extensões antigas), 3
+  tarefas genéricas (converter / converter+executar / converter+executar
+  com emulador à escolha) que servem os 6 modos de linguagem ao mesmo
+  tempo, já que o `goBaDig` decide sozinho plataforma e direção pela
+  extensão do arquivo.
+- [x] Portar commands/menus/keybindings do MSX para as 3 linguagens. — **M**, **2**
+  — **feito em 2026-12-30**: comandos/menus/keybinding cobrindo as 6
+  linguagens via `resourceLangId`. Para viabilizar um `problemMatcher`
+  de verdade (as extensões antigas não tinham um funcional), foi
+  adicionada uma linha `arquivo:linha:coluna: error: mensagem` à saída
+  de erro do CLI direto (`internal/cli/cli.go`, função `reportError`,
+  v1.78.0) — o formato multi-linha legível pro terminal/TUI/GUI
+  continua igual, essa linha só foi acrescentada antes dele.
+- [x] Decidir sobre temas (hoje só MSX tem 7) — incluir no VSIX unificado
+  ou manter como extensão de tema separada. — **B**, **3** — **decidido
+  em 2026-12-30**: bundle direto no VSIX único (os 7 arquivos de tema
+  do MSX, conteúdo inalterado); custo baixo e evita fragmentar a
+  instalação em duas extensões pra algo tão pequeno.
+- [x] Testes de gramática automatizados para as 3 linguagens (replicar
+  `test-grammar.js` do Spectrum). — **M**, **2** — **feito e executado
+  de verdade em 2026-12-30** (`editors/vscode/test/test-grammar.js`,
+  `npm test`, Node.js instalado na máquina nesta sessão): generaliza o
+  teste do Spectrum (preservado) pras 6 linguagens via
+  `vscode-textmate`/`vscode-oniguruma`; MSX classic só tem teste de
+  fumaça (gramática herdada em formato de dump hex, não mapeada a
+  fundo). Rodar de verdade **pegou um bug pré-existente** na gramática
+  ZX81 classic herdada (`CHR$`/`STR$`/`INKEY$` nunca destacavam como
+  função — o `\b` final do regex nunca casava depois do `$`), corrigido
+  em `editors/vscode/syntaxes/zx81-classic.tmLanguage.json` (a cópia de
+  referência gitignored em `badig/` foi deixada como estava). `npm run
+  package` (`vsce package`) também testado de ponta a ponta: VSIX de
+  60 KB/38 arquivos, conteúdo conferido.
 - [ ] Publicação na loja oficial do VSCode. — **B** (processo), **1**
 
 **Sublime Text:**

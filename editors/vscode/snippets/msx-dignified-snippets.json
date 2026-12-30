@@ -1,0 +1,70 @@
+{
+    "for next step":
+    {
+        "prefix": "for-next-step",
+        "description": "A basic FOR NEXT loop",
+        "body":
+        [
+            "for ${1:f} = ${2:1} to ${3:}${4: step $5}",
+            "\t${6:}",
+            "next$7",
+            "$0"
+        ]
+    },
+    "if then else":
+    {
+        "prefix": "if-then-else",
+        "description": "A basic IF THEN ELSE clause",
+        "body":
+        [
+            "if $1 then _",
+            "\t$2",
+            "${3:else _",
+            "\t$5}",
+            "$0"
+        ]
+    },
+    "locate x,y:?":
+    {
+        "prefix": "locate-?-print",
+        "description": "locate x,y:?",
+        "body":
+        [
+            "locate ${1:0},${2:0}:?$0"
+        ]
+   },
+   "screen setup":
+   {
+       "prefix": "screen-width",
+       "description": "Screen setup",
+       "body":
+       [
+           "screen ${1:0} :width ${2:40}${3: :key off}${4: :color ${5:1},${6:1},${7:1}}"
+       ]
+   },
+   "func ret":
+   {
+       "prefix": "func-ret",
+       "description": "Function setup",
+       "body":
+       [
+           "func .${1:name}(${2:})",
+           "\t${3:}",
+           "ret",
+           "$0"
+       ]
+   },
+   "remtags":
+   {
+       "prefix": "remtags",
+       "description": "Remtags setup",
+       "body":
+       [
+           "##BB:export_file=${1:}",
+           "##BB:arguments=${2:}",
+           "##BB:help=${3:}",
+           "${0:## add a space between ## and BB to deactivate",
+           "## run with help=true to see additional remtags}"
+       ]
+   }
+}

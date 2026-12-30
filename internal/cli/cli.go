@@ -25,6 +25,21 @@ import (
 	"github.com/wilsonpilon/goBaDig/internal/version"
 )
 
+// reportError prints a failure to stderr for the direct CLI path
+// (goBaDig <arquivo>, not the --cli console). When err carries a
+// source position (a compile Diagnostic), it is preceded by one
+// "arquivo:linha:coluna: error: mensagem" line - the single-line,
+// no-context format editor tooling (VSCode's problemMatcher, see
+// editors/vscode) expects to jump to the right place; the existing
+// "goBaDig: " line with the source excerpt and "^" pointer still
+// follows, unchanged, for a human reading the terminal directly.
+func reportError(err error) {
+	if loc, ok := core.ErrorLocation(err); ok {
+		fmt.Fprintf(os.Stderr, "%s:%d:%d: error: %s\n", loc.File, loc.Line, loc.Column, loc.Message)
+	}
+	fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+}
+
 // Mode is what the CLI decided to do after looking at the arguments.
 type Mode int
 
@@ -198,7 +213,7 @@ func Run(args []string) (handled bool, exitCode int) {
 	// prog.dmx" would see "100" as a second file candidate.
 	overrides, err := dialect.ParseCompileOverrides(args)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return true, 1
 	}
 	args = dialect.StripCompileOverrideFlags(args)
@@ -292,19 +307,19 @@ func runCompile(path string, overrides dialect.CompileOverrides) int {
 	}
 	store, err := config.OpenDefault()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	defer store.Close()
 
 	project, err := store.ProjectForPath(path)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	settings, msxParser, reports, err := dialect.ResolveCompileInputs(store, project)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	overrides.ApplyTo(settings, msxParser, reports)
@@ -315,7 +330,7 @@ func runCompile(path string, overrides dialect.CompileOverrides) int {
 		return 0
 	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	fmt.Fprint(os.Stdout, convertedText(path, classicPath, binaryPath))
@@ -352,7 +367,7 @@ func convertedText(path, classicPath, binaryPath string) string {
 func runDignifyZxSpectrum(path string) int {
 	dzsPath, err := zxspectrum.DignifyFile(path)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	fmt.Fprintf(os.Stdout, "Convertido: %s\n  -> %s\n", path, dzsPath)
@@ -368,7 +383,7 @@ func runDignifyZxSpectrum(path string) int {
 func runDignifyZx81(path string) int {
 	dzxPath, err := zx81.DignifyFile(path)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	fmt.Fprintf(os.Stdout, "Convertido: %s\n  -> %s\n", path, dzxPath)
@@ -384,7 +399,7 @@ func runDignifyZx81(path string) int {
 func runDignifyMsx(path string) int {
 	dmxPath, err := msx.DignifyFile(path)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	fmt.Fprintf(os.Stdout, "Convertido: %s\n  -> %s\n", path, dmxPath)
@@ -397,19 +412,19 @@ func runDignifyMsx(path string) int {
 func runCompileAsm(path string) int {
 	store, err := config.OpenDefault()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	defer store.Close()
 
 	asmsxExe, err := msx.ResolveAsmsxPath(store)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	binPath, output, err := msx.CompileAsm(path, asmsxExe)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	if output != "" {
@@ -446,7 +461,7 @@ func runMan(topic string) int {
 	}
 	page, err := man.Lookup(topic)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	for _, line := range page.PlainLines() {
@@ -485,7 +500,7 @@ func runIncFile(path string) int {
 	}
 	incPath, err := msx.BuildIncFile(path)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	fmt.Fprintf(os.Stdout, "Gerado: %s\n  -> %s\n", path, incPath)
@@ -499,7 +514,7 @@ func runInstallBas2Rom() int {
 	fmt.Fprintln(os.Stdout, "Baixando o MSXBAS2ROM (release oficial mais recente)...")
 	exePath, version, err := msx.InstallBas2Rom()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	fmt.Fprintf(os.Stdout, "MSXBAS2ROM %s instalado: %s\n", version, exePath)
@@ -575,7 +590,7 @@ func stripEmulatorFlag(args []string) []string {
 func runExecute(path, backend string) int {
 	artifactPath, err := dialect.RunInEmulatorByExtension(path, backend)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goBaDig: %v\n", err)
+		reportError(err)
 		return 1
 	}
 	fmt.Fprintf(os.Stdout, "Gerado: %s\nAbrindo no emulador...\n", artifactPath)
