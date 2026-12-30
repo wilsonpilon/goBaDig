@@ -112,9 +112,28 @@ var jumps = map[string]bool{
 //     multi-character string; this port handles 1 or 2 digits
 //     correctly instead of reproducing that crash.
 func Tokenize(lines []string) ([]byte, error) {
+	program, _, err := tokenizeLines(lines)
+	return program, err
+}
+
+// tokenLine is one physical source line's own record inside the
+// tokenized program, plus the address it starts at and its original
+// (un-split) source text - everything listing.go's MakeListing needs
+// to mirror msxbatoken.py's own make_list_line per line, without
+// re-running the tokenizer a second time.
+type tokenLine struct {
+	address int    // where record's own first byte (its line-pointer) sits
+	record  []byte // line-pointer(2) + line-number(2) + token bytes + 0x00
+	source  string // raw, as given to Tokenize (still carries its own line number)
+}
+
+// tokenizeLines is Tokenize's real body, also returning the per-line
+// records MakeListing needs.
+func tokenizeLines(lines []string) ([]byte, []tokenLine, error) {
 	var out bytes.Buffer
 	out.WriteByte(0xff)
 
+	var tokenLines []tokenLine
 	address := base
 	lastLineNumber := -1
 	for i, raw := range lines {
@@ -123,31 +142,34 @@ func Tokenize(lines []string) ([]byte, error) {
 		}
 		lineNumber, rest, err := splitLineNumber(raw)
 		if err != nil {
-			return nil, fmt.Errorf("line %d: %w", i+1, err)
+			return nil, nil, fmt.Errorf("line %d: %w", i+1, err)
 		}
 		if lineNumber <= lastLineNumber {
-			return nil, fmt.Errorf("line %d: line number out of order: %d", i+1, lineNumber)
+			return nil, nil, fmt.Errorf("line %d: line number out of order: %d", i+1, lineNumber)
 		}
 		if lineNumber > 65529 {
-			return nil, fmt.Errorf("line %d: line number too high: %d", i+1, lineNumber)
+			return nil, nil, fmt.Errorf("line %d: line number too high: %d", i+1, lineNumber)
 		}
 		lastLineNumber = lineNumber
 
 		tokenBytes, err := scanLine(rest)
 		if err != nil {
-			return nil, fmt.Errorf("line %d: %w", i+1, err)
+			return nil, nil, fmt.Errorf("line %d: %w", i+1, err)
 		}
 
 		nextAddress := address + 5 + len(tokenBytes)
-		out.Write(le16(nextAddress))
-		out.Write(le16(lineNumber))
-		out.Write(tokenBytes)
-		out.WriteByte(0x00)
+		record := make([]byte, 0, 5+len(tokenBytes))
+		record = append(record, le16(nextAddress)...)
+		record = append(record, le16(lineNumber)...)
+		record = append(record, tokenBytes...)
+		record = append(record, 0x00)
+		out.Write(record)
+		tokenLines = append(tokenLines, tokenLine{address: address, record: record, source: raw})
 		address = nextAddress
 	}
 
 	out.Write([]byte{0x00, 0x00})
-	return out.Bytes(), nil
+	return out.Bytes(), tokenLines, nil
 }
 
 var lineNumberPattern = regexp.MustCompile(`^\s*\d+\s?`)

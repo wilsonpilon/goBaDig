@@ -56,7 +56,6 @@ const (
 // recognizes (so they never trigger "not available") but cannot act on
 // yet - using one logs a warning instead of silently doing nothing.
 var unsupportedRemtags = map[string]string{
-	"TK_LIST":    "the tokenizer's list file (.lmx) is not ported",
 	"TK_VERBOSE": "the tokenizer has no verbosity levels of its own here (use VERBOSE_LEVEL)",
 	"EM_MONITOR": "the emulator execution monitor is not ported",
 	"EM_VERBOSE": "the emulator has no verbosity levels of its own here (use VERBOSE_LEVEL)",
@@ -203,6 +202,13 @@ func ApplyRemtags(settings *CompileSettings, tags map[string]string) error {
 		default:
 			return fmt.Errorf("remtag tk_format must be tap, tzx, both, z80, sna or all: %s", v)
 		}
+	}
+	if v := tags["TK_LIST"]; v != "" {
+		n, convErr := strconv.Atoi(v)
+		if convErr != nil {
+			return fmt.Errorf("remtag tk_list must be a number of bytes per row (0 disables): %s", v)
+		}
+		settings.ListWidth = n
 	}
 	if v := tags["TK_AUTORUN"]; v != "" {
 		n, convErr := strconv.Atoi(v)

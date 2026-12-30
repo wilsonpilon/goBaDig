@@ -89,6 +89,15 @@ type CompileSettings struct {
 	// DeleteAscii is TK_DEL_ASCII: delete the ASCII listing once the
 	// binary has been produced.
 	DeleteAscii bool
+	// ListWidth is TK_LIST (MSX only): bytes shown per row of the
+	// tokenizer's own .lmx listing file (msxbatoken.py's own `-el`/
+	// `stg.list`); 0 (Go's zero-value, and the only way to turn it
+	// off - Python's own own default, 16, is always-on, but no
+	// existing MSX build here has ever produced a .lmx, so this port
+	// keeps that off unless the remtag asks for it) means no listing;
+	// a value is clamped to 1..32 the same way Python's own
+	// `min(abs(el), 32)` does (ver msx/listing.go).
+	ListWidth int
 	// SpectrumModel is SP_MODEL ("48"/"128"; empty = 48).
 	SpectrumModel string
 	// TapeName is TK_NAME, the Spectrum tape header name (empty =

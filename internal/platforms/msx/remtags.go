@@ -9,7 +9,7 @@ import "github.com/wilsonpilon/goBaDig/internal/core"
 var remtagGroups = []core.RemtagGroup{
 	{Program: "MSX Batoken", Tags: []core.Remtag{
 		{Name: "TK_TOKENIZE", Help: "Tokenize the ASCII code.", Metavar: "True or false"},
-		{Name: "TK_LIST", Help: "Export a list file.", Metavar: "Config_file"},
+		{Name: "TK_LIST", Help: "Export a list file.", Metavar: "Bytes_per_row(0-32, 0=off)"},
 		{Name: "TK_DEL_ASCII", Help: "Delete the ASCII file after tokenizing.", Metavar: "True or false"},
 		{Name: "TK_VERBOSE", Help: "Level of information given.", Metavar: "0-5"},
 	}},

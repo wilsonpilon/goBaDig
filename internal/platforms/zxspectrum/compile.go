@@ -140,6 +140,9 @@ func compileFile(dzsPath string, settings *core.CompileSettings, reports *core.R
 	if model == "128" && settings.EmRun {
 		logger.Log(2, "SP_MODEL=128: the emulator profile is still the 48K one")
 	}
+	if model == "128" && (slices.Contains(formats, ".z80") || slices.Contains(formats, ".sna")) {
+		return "", "", nil, fmt.Errorf("TK_FORMAT=%s snapshots are 48K-only; SP_MODEL=128 is not supported", settings.TapeFormat)
+	}
 
 	ctx := &core.CompileContext{
 		Source:       lines,
@@ -201,6 +204,16 @@ func compileFile(dzsPath string, settings *core.CompileSettings, reports *core.R
 			return "", "", nil, fmt.Errorf("package %s: %w", dzsPath, err)
 		}
 	}
+	if slices.Contains(formats, ".z80") {
+		if tapes[".z80"], err = MakeZ80(program); err != nil {
+			return "", "", nil, fmt.Errorf("package %s: %w", dzsPath, err)
+		}
+	}
+	if slices.Contains(formats, ".sna") {
+		if tapes[".sna"], err = MakeSNA(program); err != nil {
+			return "", "", nil, fmt.Errorf("package %s: %w", dzsPath, err)
+		}
+	}
 	for _, ext := range formats {
 		path := base + ext
 		if tapPath == "" {
@@ -219,10 +232,9 @@ func compileFile(dzsPath string, settings *core.CompileSettings, reports *core.R
 	return azsPath, tapPath, settings, nil
 }
 
-// tapeFormats turns TK_FORMAT into the tape extensions to write (empty
-// = tap). The original's z80/sna snapshots come from a separate
-// emulation engine this port does not have, so they are refused up
-// front instead of being quietly skipped.
+// tapeFormats turns TK_FORMAT into the output extensions to write
+// (empty = tap). z80/sna are native snapshots (see snapshot.go) - no
+// external engine, no Python, needed for them.
 func tapeFormats(format string) ([]string, error) {
 	switch format {
 	case "", "tap":
@@ -231,8 +243,14 @@ func tapeFormats(format string) ([]string, error) {
 		return []string{".tzx"}, nil
 	case "both":
 		return []string{".tap", ".tzx"}, nil
+	case "z80":
+		return []string{".z80"}, nil
+	case "sna":
+		return []string{".sna"}, nil
+	case "all":
+		return []string{".tap", ".tzx", ".z80", ".sna"}, nil
 	}
-	return nil, fmt.Errorf("TK_FORMAT=%s needs the snapshot engine, which is not ported yet - use tap, tzx or both", format)
+	return nil, fmt.Errorf("TK_FORMAT=%s is not a supported format (tap, tzx, both, z80, sna, all)", format)
 }
 
 // DignifyFile reads a numbered Classic ZX Spectrum listing (azsPath)

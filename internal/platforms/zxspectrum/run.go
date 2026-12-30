@@ -115,21 +115,31 @@ func RunInEmulatorWith(tapPath, exePath, settingFile string) error {
 	return nil
 }
 
-// RunInZEsarUX launches ZEsarUX with tapPath loaded as its tape - an
-// alternative to EightyOne requested by the user (2026-11-26), and
-// much simpler to integrate: no INI profile at all, just two flags.
-// Confirmed reading zesarux.exe's own `--help` text and by actually
-// launching it this way on this machine: `--machine 48k` selects the
-// 48K Spectrum model, `--tape <file>` accepts `.tap` directly. Always
-// the 48K profile, same deliberate scope limit as RunInEmulator's own
-// doc comment. Does not wait for the emulator to exit, same as
-// RunInEmulator.
+// RunInZEsarUX launches ZEsarUX with tapPath loaded - an alternative
+// to EightyOne requested by the user (2026-11-26), and much simpler to
+// integrate: no INI profile at all, just two flags. `--machine 48k`
+// selects the 48K Spectrum model, confirmed reading zesarux.exe's own
+// `--help` text and by actually launching it this way on this
+// machine, same as always. The second flag now depends on tapPath's
+// own extension: `--tape <file>` for `.tap`/`.tzx` (confirmed as
+// before), `--snapshot <file>` for the native `.z80`/`.sna` snapshots
+// this package can produce since this session - per ZEsarUX's own
+// documented flag name, NOT re-confirmed by actually launching it
+// (ZEsarUX is not installed on this machine - see docs/RESOURCES.md).
+// Always the 48K profile, same deliberate scope limit as
+// RunInEmulator's own doc comment. Does not wait for the emulator to
+// exit, same as RunInEmulator.
 func RunInZEsarUX(tapPath string) error {
 	exePath, err := exec.LookPath("zesarux")
 	if err != nil {
 		return fmt.Errorf("zesarux not found in PATH: %w", err)
 	}
-	cmd := exec.Command(exePath, "--machine", "48k", "--tape", tapPath)
+	flag := "--tape"
+	switch filepath.Ext(tapPath) {
+	case ".z80", ".sna":
+		flag = "--snapshot"
+	}
+	cmd := exec.Command(exePath, "--machine", "48k", flag, tapPath)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start zesarux: %w", err)
 	}

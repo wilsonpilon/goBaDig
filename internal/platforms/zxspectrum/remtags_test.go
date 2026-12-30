@@ -47,10 +47,34 @@ func TestRemtagsChooseNameFormatAndAutorun(t *testing.T) {
 	}
 }
 
-func TestTkFormatSnapshotsAreRefusedUpFront(t *testing.T) {
+func TestTkFormatSnapshotsAreNativelyGenerated(t *testing.T) {
 	dzs := writeDzs(t, "##BB:TK_FORMAT=sna", "print 1")
-	if _, _, err := CompileFile(dzs, nil, nil); err == nil || !strings.Contains(err.Error(), "snapshot engine") {
-		t.Fatalf("err = %v, want the snapshot-engine explanation", err)
+	_, tap, err := CompileFile(dzs, nil, nil)
+	if err != nil {
+		t.Fatalf("TK_FORMAT=sna: %v", err)
+	}
+	if !strings.HasSuffix(tap, ".sna") || !fileExists(tap) {
+		t.Fatalf("tap = %q, want a written .sna path", tap)
+	}
+
+	dzs = writeDzs(t, "##BB:TK_FORMAT=z80", "print 1")
+	if _, tap, err = CompileFile(dzs, nil, nil); err != nil || !strings.HasSuffix(tap, ".z80") || !fileExists(tap) {
+		t.Fatalf("TK_FORMAT=z80: tap=%q err=%v", tap, err)
+	}
+
+	// 128K has no native snapshot support (the formulas in
+	// snapshot.go are 48K-only) - refused up front, not silently
+	// wrong.
+	dzs = writeDzs(t, "##BB:TK_FORMAT=sna", "##BB:SP_MODEL=128", "print 1")
+	if _, _, err := CompileFile(dzs, nil, nil); err == nil || !strings.Contains(err.Error(), "48K-only") {
+		t.Fatalf("err = %v, want the 48K-only explanation", err)
+	}
+}
+
+func TestTkFormatUnknownValueIsRejected(t *testing.T) {
+	dzs := writeDzs(t, "##BB:TK_FORMAT=nonsense", "print 1")
+	if _, _, err := CompileFile(dzs, nil, nil); err == nil || !strings.Contains(err.Error(), "tk_format must be") {
+		t.Fatalf("err = %v, want the unsupported-format explanation", err)
 	}
 }
 

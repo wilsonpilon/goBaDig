@@ -92,14 +92,15 @@ func TestApplySourceRemtagsCopiesSettingsAndWarnsAboutUnknownAndUnsupported(t *t
 		{Number: 1, Text: "##BB:BAS2ROM=true"},
 		{Number: 2, Text: "##BB:nonsense=1"},
 		{Number: 3, Text: "##BB:tk_list=16"},
-		{Number: 4, Text: "##BB:sp_model=48"},
+		{Number: 4, Text: "##BB:em_monitor=true"},
+		{Number: 5, Text: "##BB:sp_model=48"},
 	}
 	var out bytes.Buffer
 	logger := &Logger{Level: 2, Writer: &out}
 	caller := &CompileSettings{}
 
 	got, err := ApplySourceRemtags(caller, lines, logger, RemtagGroup{Program: "MSX", Tags: []Remtag{
-		{"BAS2ROM", "x", "x"}, {"TK_LIST", "x", "x"},
+		{"BAS2ROM", "x", "x"}, {"TK_LIST", "x", "x"}, {"EM_MONITOR", "x", "x"},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -107,14 +108,17 @@ func TestApplySourceRemtagsCopiesSettingsAndWarnsAboutUnknownAndUnsupported(t *t
 	if !got.Bas2Rom || caller.Bas2Rom {
 		t.Error("remtags must land on a copy, never on the caller's settings")
 	}
+	if got.ListWidth != 16 {
+		t.Errorf("ListWidth = %d, want 16 (TK_LIST is now a real, supported remtag)", got.ListWidth)
+	}
 	log := out.String()
-	for _, want := range []string{"Remtag not available: NONSENSE", "Remtag not supported yet: TK_LIST", "Remtag not available: SP_MODEL"} {
+	for _, want := range []string{"Remtag not available: NONSENSE", "Remtag not supported yet: EM_MONITOR", "Remtag not available: SP_MODEL"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("log lacks %q:\n%s", want, log)
 		}
 	}
-	if strings.Contains(log, "BAS2ROM") {
-		t.Errorf("a known remtag must not warn:\n%s", log)
+	if strings.Contains(log, "BAS2ROM") || strings.Contains(log, "TK_LIST") {
+		t.Errorf("a known, supported remtag must not warn:\n%s", log)
 	}
 }
 

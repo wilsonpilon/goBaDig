@@ -184,6 +184,17 @@ func compileFile(dmxPath string, settings *core.CompileSettings, parser *Parser,
 	if err := os.WriteFile(bmxPath, tokenized, 0o644); err != nil {
 		return "", "", nil, fmt.Errorf("write %s: %w", bmxPath, err)
 	}
+	// TK_LIST: a .lmx listing alongside the binary, same base name.
+	if settings.ListWidth != 0 {
+		lmxPath := base + ".lmx"
+		listing, err := MakeListing(result.Code, settings.ListWidth, filepath.Base(amxPath))
+		if err != nil {
+			return "", "", nil, fmt.Errorf("list %s: %w", dmxPath, err)
+		}
+		if err := os.WriteFile(lmxPath, []byte(listing), 0o644); err != nil {
+			return "", "", nil, fmt.Errorf("write %s: %w", lmxPath, err)
+		}
+	}
 	// TK_DEL_ASCII: the binary is the product, the listing is not kept.
 	if settings.DeleteAscii {
 		if err := os.Remove(amxPath); err != nil {
