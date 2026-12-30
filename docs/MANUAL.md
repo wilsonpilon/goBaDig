@@ -1191,11 +1191,28 @@ mínima — ver `go test ./internal/core/...` e `OUTLINE.md`, Bloco 1.
 
 Suporte planejado, por ordem de prioridade (ver `OUTLINE.md`, Bloco 8):
 
-1. **Visual Studio Code** — um único VSIX cobrindo os três dialetos
-   (MSX, ZX81, ZX Spectrum), substituindo as três extensões separadas do
-   projeto Python.
+1. **Visual Studio Code** — **desde a `v1.78.0`**, um único VSIX cobrindo
+   os três dialetos (MSX, ZX81, ZX Spectrum), substituindo as três
+   extensões separadas do projeto Python. Fonte em `editors/vscode/`
+   (não publicada na loja oficial ainda): 6 linguagens namespaced
+   (`badig-{msx,zx81,spectrum}-{dignified,classic}`), realce de sintaxe
+   (gramáticas TextMate herdadas das 3 extensões antigas, conteúdo
+   inalterado), snippets, os 7 temas do MSX e uma única configuração
+   `badig.exePath` (aponta pro executável do goBaDig, sem mais
+   Python/interpretador). Um `.vscode/tasks.json` de modelo (em
+   `editors/vscode/.vscode/`, copiar pro próprio projeto) traz 3 tarefas
+   — converter / converter e executar / converter e executar com
+   emulador à escolha — que servem os 6 modos de linguagem de uma vez,
+   já que o `goBaDig` decide sozinho plataforma e direção pela extensão
+   do arquivo; o erro de compilação do CLI direto agora também traz uma
+   linha `arquivo:linha:coluna: error: mensagem`, reconhecida pelo
+   `problemMatcher` da extensão. Testes de gramática automatizados
+   (`npm test`, em `editors/vscode/test/test-grammar.js`) cobrem 5 dos 6
+   modos de linguagem (MSX classic só tem teste de fumaça — gramática
+   herdada em formato de dump hex, não mapeada a fundo ainda).
 2. **Sublime Text** — pacotes equivalentes (syntax, build system,
-   snippets), um por plataforma ou unificados, a definir.
+   snippets), um por plataforma ou unificados, a definir. Ainda não
+   começado.
 3. **Editor próprio** (baseado no Norton Editor 2.0) — **integrado a
    partir da `v1.2.0`**: o editor **WibEdit**, portado do projeto
    `wibworks` do mesmo autor, está embutido na TUI (`Editor > Open`,
@@ -1245,9 +1262,11 @@ Suporte planejado, por ordem de prioridade (ver `OUTLINE.md`, Bloco 8):
   Spectrum (sem dicionário equivalente), cai no índice geral.
 - **GUI**: ainda não chama nenhum desses comandos.
 
-**(pendente)** — nenhum pacote de editor Go-native existe ainda; os
-pacotes Python (`badig/*/VSCode Extension/`, `badig/*/Sublime Package/`)
-continuam a base de referência para a unificação.
+**(pendente)** — o pacote VS Code (`editors/vscode/`) já existe e foi
+testado, mas ainda não foi publicado na loja oficial; o Sublime Text
+continua sem pacote próprio. Os pacotes Python antigos
+(`badig/*/VSCode Extension/`, `badig/*/Sublime Package/`) continuam
+como referência local, gitignored.
 
 ## 10. Solução de problemas
 

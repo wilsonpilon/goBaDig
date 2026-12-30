@@ -35,6 +35,46 @@ exata do pacote.
 
 ---
 
+## [1.78.0] — 2026-12-30 — bloco **NEW**, feature **vscode** (build 0)
+
+**Inicia o Bloco 8 (suporte a editores)** - extensao VS Code unica,
+substituindo as 3 extensoes separadas da era Python (MSX, ZX81,
+Spectrum, hoje so referencia local gitignored em `badig/*/VSCode
+Extension`).
+
+- **`editors/vscode/`** (extensao nova): 6 linguagens namespaced
+  (`badig-{msx,zx81,spectrum}-{dignified,classic}`) num `package.json`
+  so; o `scopeName` TextMate interno de cada gramatica foi mantido
+  intacto (so o `languageId` do VS Code mudou), sem risco pros temas
+  nem pro cross-reference `source.basic.spectrum` do classic Spectrum.
+- **Configuracao unica `badig.exePath`**, substituindo
+  `badigPath`/`pythonInterpreter`/`spectrum-basic.*` das 3 extensoes
+  antigas - chama o binario Go direto, sem Python/interpretador.
+- **`tasks.json` fundido** em 3 tarefas genericas (converter / converter
+  e executar / converter e executar com emulador a escolha) que servem
+  os 6 modos de linguagem ao mesmo tempo, ja que o `goBaDig` decide
+  sozinho plataforma e direcao pela extensao do arquivo.
+- **`problemMatcher` funcional**: `internal/cli/cli.go` ganhou
+  `reportError`, que antecede o erro de compilacao de uma linha
+  `arquivo:linha:coluna: error: mensagem` (so no caminho direto do CLI,
+  `goBaDig <arquivo>` - o `--cli` interativo nao muda); o texto
+  multi-linha legivel de sempre continua depois, inalterado.
+- **Temas**: os 7 do MSX foram trazidos (bundle direto no VSIX unico,
+  conteudo inalterado) em vez de virar extensao separada.
+- **Testes de gramatica automatizados** (`editors/vscode/test/
+  test-grammar.js`, `npm test`), generalizando o teste existente do
+  Spectrum pras 6 linguagens via `vscode-textmate`/`vscode-oniguruma`
+  (MSX classic so com teste de fumaca - gramatica herdada em formato de
+  dump hex, nao mapeada a fundo ainda). Rodar o teste de verdade pegou
+  um **bug pre-existente** na gramatica ZX81 classic herdada:
+  `CHR$`/`STR$`/`INKEY$` nunca ganhavam destaque de funcao (o `\b` final
+  do regex nunca casava depois do `$`); corrigido em
+  `editors/vscode/syntaxes/zx81-classic.tmLanguage.json`.
+- `npm run package` (`vsce package`) testado de ponta a ponta: VSIX de
+  60 KB/38 arquivos.
+- Pendente (fora do escopo desta release): publicacao na loja oficial
+  do VS Code, suporte a Sublime Text (prioridade 2 do Bloco 8).
+
 ## [1.77.0] — 2026-12-21 — bloco **NEW**, feature **gui-final** (build 0)
 
 **Fecha o Bloco 7 (GUI)** - pedido do usuario ("fecha o bloco 7"): os
