@@ -200,9 +200,14 @@ do msx.org (CAS/DSK), nota técnica
 
 ### ROM ZX Spectrum 48K
 
-- **O que é**: imagem da ROM original de 48K, usada pelo SkoolKit
-  (Python) hoje para simular a rotina real de LOAD; seria necessária
-  também para um futuro emulador Z80 em Go (snapshots Z80/SNA nativos).
+- **O que é**: imagem da ROM original de 48K. Usada pelo SkoolKit
+  (Python) para simular a rotina real de LOAD — mas **não é mais
+  necessária no Go** (desde a `v2.0.0`): como o goBaDig só gera fitas
+  com BASIC tokenizado puro, o estado da memória após "LOAD e parar" é
+  determinístico a partir dos bytes do programa, sem emulação Z80 nem
+  ROM alguma (`internal/platforms/zxspectrum/snapshot.go`). Continua
+  listada aqui só por completude histórica, caso um emulador Z80 em Go
+  venha a ser útil por outro motivo no futuro.
 - **Onde baixar**: idem nota acima sobre direitos autorais — confirmar
   fonte antes de redistribuir qualquer coisa.
 - **Onde colocar**: `resource/roms/zxspectrum-48k-rom.bin`.
@@ -227,19 +232,24 @@ do msx.org (CAS/DSK), nota técnica
 
 ## Ferramentas de conversão / dependências opcionais
 
-### SkoolKit (Python)
+### SkoolKit (Python) — SUPERADO, não é mais usado no Go
 
-- **O que é**: pacote Python usado hoje (versão Python do projeto) para
+- **O que é**: pacote Python usado pela versão Python do projeto para
   gerar snapshots Z80/SNA do ZX Spectrum, simulando a rotina de LOAD da
-  ROM 48K real.
-- **Para que serve no Go**: não é mais um requisito do caminho principal.
-  Só relevante se decidirmos manter uma ponte temporária Python↔Go para
-  snapshots antes de termos um emulador Z80 nativo (ver `OUTLINE.md`,
-  Bloco 4, item Z80/SNA — fase tardia).
-- **Onde baixar**: `pip install skoolkit` (PyPI), versão `>=8.10,<11`.
-- **Onde colocar**: não se aplica a `resource/` diretamente (é um
-  pacote Python instalado via `pip`, não um arquivo solto) — documentar
-  aqui só para registrar a dependência e a decisão de adiá-la.
+  ROM 48K real via um simulador Z80 completo.
+- **Status no Go**: **não é dependência de nada**, nem opcional, desde
+  a `v2.0.0` — `TK_FORMAT=z80`/`sna` geram o snapshot nativamente em Go
+  (`internal/platforms/zxspectrum/snapshot.go`), sem Python, sem
+  SkoolKit, sem emulação Z80: o estado de memória após "LOAD e parar" é
+  determinístico a partir dos bytes do programa, porque o goBaDig só
+  gera fitas com BASIC tokenizado puro (nunca código de máquina).
+  Continua instalado neste ambiente só porque foi usado para **validar**
+  a implementação Go (rodado de verdade, gerando snapshots reais de 3
+  programas de tamanhos diferentes, comparados byte a byte contra a
+  saída do Go — ver `internal/platforms/zxspectrum/snapshot_test.go` e
+  `testdata/`), não porque o goBaDig precise dele para funcionar.
+- **Onde baixar** (só se for reproduzir essa validação): `pip install
+  "skoolkit>=8.10,<11"` (PyPI).
 
 ### MSXBAS2ROM
 

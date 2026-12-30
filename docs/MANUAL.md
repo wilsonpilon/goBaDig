@@ -1093,16 +1093,29 @@ o padrão é 3).
 | `EM_MACHINE`, `EM_EXTENSION` (`nome` ou `nome:extX`), `EM_SETTING`, `EM_NOTHROTTLE` | MSX | Opções do openMSX; valem também no `execute` (openMSX e ROMs do MSXBAS2ROM) |
 | `EM_PATH`, `EM_SETTING` | Spectrum | Executável do EightyOne e INI a copiar pra sessão (também no `execute`) |
 | `SP_MODEL` | Spectrum | `48` (padrão) ou `128` |
-| `TK_NAME`, `TK_FORMAT` (`tap`, `tzx`, `both`), `TK_AUTORUN` (`-1` ou `0-9999`) | Spectrum | Nome no cabeçalho da fita, formato e linha de autorun. Um `EM_RUN` sem `TK_AUTORUN` autorun na linha 0, como no original |
+| `TK_NAME`, `TK_FORMAT` (`tap`, `tzx`, `both`, `z80`, `sna`, `all`), `TK_AUTORUN` (`-1` ou `0-9999`) | Spectrum | Nome no cabeçalho da fita, formato e linha de autorun. Um `EM_RUN` sem `TK_AUTORUN` autorun na linha 0, como no original. `z80`/`sna` são snapshots nativos (desde a `v2.0.0`, ver abaixo) - `SP_MODEL=128` os recusa, só valem no 48K |
+| `TK_LIST` (`0-32`, `0` desliga) | MSX | Desde a `v2.0.0`: gera `.lmx` junto do `.bmx`, um dump byte a byte do tokenizado ao lado de cada linha-fonte (uso de depuração, não afeta a conversão) - `0` (ou ausente) não gera o arquivo |
 
 **Reconhecidas, mas ainda não suportadas** (usá-las gera o aviso
-`Remtag not supported yet`): `TK_LIST` (arquivo `.lmx`), `TK_VERBOSE`,
-`EM_MONITOR`, `EM_VERBOSE` (use `VERBOSE_LEVEL`), e os formatos de
-`TK_FORMAT` `z80`/`sna`/`all` (snapshots - a conversão é recusada com
-uma mensagem explicando). As remtags do CoCo não existem porque o CoCo
+`Remtag not supported yet`): `TK_VERBOSE`, `EM_MONITOR`, `EM_VERBOSE`
+(use `VERBOSE_LEVEL`). As remtags do CoCo não existem porque o CoCo
 ainda não foi portado. `execute` respeita `EXPORT_FILE`, `TK_*`,
 `SP_MODEL` e `EM_*`; as flags de `ARGUMENTS` só valem em `compile`/
 `goBaDig arquivo` (o `execute` já ignorava as opções persistidas).
+
+### Snapshots Z80/SNA nativos (desde a `v2.0.0`)
+
+`TK_FORMAT=z80` ou `TK_FORMAT=sna` (ZX Spectrum, só 48K) geram o
+snapshot de memória diretamente em Go, sem Python nem SkoolKit: como o
+goBaDig só gera fitas com BASIC tokenizado puro (nunca código de
+máquina nem variáveis pré-existentes), o estado da memória depois de
+"LOAD e parar" é determinístico a partir dos bytes do programa - não
+precisa de emulação Z80 nenhuma. Os bytes cosméticos que a ROM real
+deixaria variáveis entre execuções (a tela de carregamento, os
+registradores `HL`/`R`, um pequeno trecho de rascunho logo após a
+`E_LINE` e a pilha já descartada abaixo do `SP`) usam valores fixos em
+vez de reproduzir exatamente uma simulação real - nenhum deles é lido
+de volta pelo BASIC depois do LOAD.
 
 ### Compilando para ROM com o MSXBAS2ROM (desde a `v1.74.0`)
 

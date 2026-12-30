@@ -35,6 +35,77 @@ exata do pacote.
 
 ---
 
+## [2.0.0] — 2026-12-30 — bloco **FREE**, feature **no-python-deps** (build 0)
+
+**Primeiro bloco `X` diferente de `NEW` em toda a história do projeto**
+(todo release de `v1.1.1` a `v1.78.0` usou bloco `NEW`). Disparado por
+uma auditoria pedida pelo usuário sobre dependências remanescentes do
+código Python original (`badig/*`) - achou 3 gaps reais: `TK_LIST`,
+`EM_MONITOR` e snapshots Z80/SNA. Esta versão fecha os dois primeiros;
+`EM_MONITOR` foi avaliado e descartado por ora (ver `OUTLINE.md`,
+Bloco FREE).
+
+### Snapshots `.Z80`/`.SNA` nativos (ZX Spectrum)
+
+Fecha o item mais antigo e tecnicamente mais incerto do backlog
+(`OUTLINE.md`, pergunta 5 da seção 8, aberta desde 2026-11-20):
+snapshots `.Z80`/`.SNA` nativos do ZX Spectrum, sem Python, sem
+SkoolKit, **sem emulador Z80 nenhum**.
+
+- **A descoberta**: o plano original assumia que seria preciso simular
+  a ROM 48K real (como o SkoolKit faz via um emulador Z80 completo,
+  executando a rotina de LOAD até um endereço de retorno conhecido).
+  Isso é desnecessário aqui: o goBaDig só gera fitas com BASIC
+  tokenizado puro (nunca código de máquina, nunca variáveis
+  pré-existentes), então o estado da memória 48K após "LOAD e parar" é
+  **determinístico a partir dos bytes do programa** - zero emulação.
+- **Fórmulas derivadas e confirmadas** contra 3 execuções reais do
+  SkoolKit (`tap2sna.py --sim-load`) em 3 tamanhos de programa
+  diferentes: `PROG=23755` fixo, `VARS=PROG+len(programa)`, `IX=VARS`,
+  `E_LINE=VARS+4`, 9 ponteiros de system-variable derivados de `VARS`,
+  mais um punhado de constantes fixas de registrador/pilha.
+  Deliberadamente **não** reproduzido byte a byte (confirmado
+  não-determinístico entre execuções reais independentes, e confirmado
+  que o próprio validador do `build()` do Python nunca checa): a tela
+  de carregamento, os registradores `HL`/`R`, um trecho de rascunho
+  logo após a `E_LINE`, e a pilha já descartada abaixo do `SP` real.
+- **`internal/platforms/zxspectrum/snapshot.go`** (novo): `MakeSNA`
+  (header 27 bytes) e `MakeZ80` (v1, header 30 bytes com PC inline,
+  sempre 48K sem compressão). Testado byte a byte contra uma execução
+  **real** do `snapshot_zxspectrum.py` original (`snapshot_test.go`,
+  `testdata/snapshot-hello-real.sna`), excluindo só os bytes
+  confirmados não-determinísticos acima.
+- **`TK_FORMAT=z80`/`sna`/`all`** passam a funcionar de verdade (antes
+  eram recusados explicitamente); `SP_MODEL=128` continua recusando
+  snapshots - as fórmulas são só 48K.
+- **`RunInZEsarUX`** usa `--snapshot` em vez de `--tape` quando o
+  arquivo é `.z80`/`.sna` (não reconfirmado lançando de verdade -
+  ZEsarUX não está instalado nesta máquina).
+- `docs/RESOURCES.md`: SkoolKit marcado como superado - continua
+  instalado nesta máquina só porque foi usado pra **validar** a
+  implementação Go (gerando os vetores reais acima), não porque o
+  goBaDig precise dele pra funcionar.
+
+### `TK_LIST` (arquivo `.lmx`, MSX)
+
+Porta fiel de `make_list_line`/`save_list`/`tok`
+(`badig/msx/msxbatoken/msxbatoken.py`, lido na íntegra): um dump byte a
+byte do tokenizado junto de cada linha-fonte.
+
+- **`##BB:TK_LIST=N`** (`1-32` bytes por linha de listagem, `0` ou
+  ausente desliga) gera `<nome>.lmx` junto do `.bmx`. Testado byte a
+  byte (exceto a linha `' Date:`, um timestamp) contra 2 execuções
+  **reais** do `msxbatoken.py -el 16` nesta máquina (uma linha simples,
+  uma linha longa o bastante pra forçar a lógica de continuação de
+  múltiplas linhas) - `internal/platforms/msx/listing_test.go`,
+  `testdata/listing-*-real.lmx`.
+- `internal/platforms/msx/tokenizer.go`: `Tokenize` virou um wrapper
+  fino de uma `tokenizeLines` interna que também devolve o registro de
+  cada linha (endereço, bytes, texto-fonte), sem rodar o tokenizador
+  duas vezes.
+- `docs/MANUAL.md` atualizado: `TK_LIST` sai de "reconhecida, mas ainda
+  não suportada" pra tabela de remtags com efeito real.
+
 ## [1.78.0] — 2026-12-30 — bloco **NEW**, feature **vscode** (build 0)
 
 **Inicia o Bloco 8 (suporte a editores)** - extensao VS Code unica,

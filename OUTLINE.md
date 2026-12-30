@@ -83,8 +83,9 @@ registrados nas releases anteriores. Resumo por bloco:
   catálogo SQLite" — acabou sendo implementado na `v1.74.0`
   (2026-12-21): é a camada de maior prioridade (remtag > flag > opção
   de projeto > opção global), com `ARGUMENTS` aceitando as mesmas
-  flags do CLI dentro do fonte. Seguem sem efeito (só avisam)
-  `TK_LIST`, `TK_VERBOSE`, `EM_MONITOR` e `EM_VERBOSE`.
+  flags do CLI dentro do fonte. `TK_LIST` ganhou efeito real na
+  `v2.0.0` (2026-12-30, Bloco FREE). Seguem sem efeito (só avisam)
+  `TK_VERBOSE`, `EM_MONITOR` e `EM_VERBOSE`.
 - **Bloco 6** (TUI): **fechado por completo** em 2026-12-09. Editor
   WibEdit completo (destaque de sintaxe pros 3 dialetos + `.asm` Z80/
   asMSX, autocomplete, manual/ajuda embutidos via `Shift+F1`),
@@ -631,16 +632,28 @@ comportando como "CLI adicional reprocessada").
   programa (RAMTOP−PROG 48K). **TZX**: assinatura `ZXTape!`, blocos `0x10`
   (Standard Speed Data), reempacotando os mesmos blocos TAP. Ambos 100%
   mecânicos — portáveis diretamente.
-- **Snapshots Z80/SNA via SkoolKit** (dependência Python externa opcional):
-  **única peça não-mecânica do módulo**. SkoolKit roda um **simulador Z80
-  completo executando a rotina real de LOAD da ROM 48K** até um endereço
-  de retorno conhecido, valida PC/PROG/VARS resultantes, e só então
-  converte para SNA. Não é um decodificador de formato — é um emulador.
-  **Decisão recomendada**: adiar para fase tardia do roadmap Go; se/quando
-  portar, usar uma lib de CPU Z80 em Go já existente (ex. `remogatto/z80`)
-  rodando a ROM 48K real (de domínio público de fato, amplamente
-  redistribuída por emuladores) até o endereço de retorno do loader —
-  conceitualmente o mesmo que o SkoolKit faz, só que nativo.
+- **Snapshots Z80/SNA — PORTADO NATIVAMENTE em Go na `v2.0.0`**
+  (2026-12-30, Bloco FREE, sem SkoolKit nem emulação Z80).
+  A leitura original deste item (acima) estava certa sobre o Python -
+  SkoolKit roda um simulador Z80 completo executando a rotina real de
+  LOAD da ROM 48K - mas essa simulação só é necessária porque o SkoolKit
+  é uma ferramenta genérica para QUALQUER fita; o goBaDig só gera fitas
+  com BASIC tokenizado puro (nunca código de máquina, nunca variáveis
+  pré-existentes), então o estado da memória 48K após "LOAD e parar" é
+  **determinístico a partir dos bytes do programa**, sem rodar nada.
+  Fórmulas derivadas e confirmadas contra 3 execuções REAIS do SkoolKit
+  (`tap2sna.py --sim-load`) em tamanhos de programa diferentes:
+  `PROG=23755` (fixo), `VARS=PROG+len(programa)`, `IX=VARS`,
+  `E_LINE=VARS+4`, 9 ponteiros de system-variable derivados de `VARS`,
+  mais um punhado de constantes fixas (`SP=0xFF54`, `PC=0x1B76`, etc.).
+  O que NÃO é reproduzido byte a byte (confirmado não-determinístico
+  entre execuções reais independentes, e confirmado que o próprio
+  validador do Python nunca checa): a tela de carregamento (usa tela
+  limpa), os registradores `HL`/`R`, um pequeno trecho de rascunho logo
+  após a `E_LINE`, e a pilha já descartada abaixo do `SP` real (lixo não
+  lido de volta). Ver `internal/platforms/zxspectrum/snapshot.go`
+  (doc comment completo) e `snapshot_test.go` (golden test byte a byte
+  contra uma saída real do SkoolKit, em `testdata/`).
 - **Modelo 128K opcional**: tokens `SPECTRUM`/`PLAY` reaproveitando os
   códigos dos UDGs `%T`/`%U` do 48K (mutuamente exclusivos por modelo).
   Z80/SNA bloqueados explicitamente com 128K. **Bug conhecido**: launcher
@@ -833,8 +846,10 @@ seção 7). Não é código ainda.
    EightyOne). O backend ZEsarUX (ZRCP) é candidato prioritário para
    monitoramento de erro em tempo real nas plataformas Sinclair — ver
    seção 5.3.
-10. **Z80/SNA via emulador Z80 em Go é trabalho de fase tardia** — não
-    bloqueia MVP (texto + TAP/TZX cobre carregar e rodar em emulador).
+10. **Z80/SNA PORTADO na `v2.0.0`** (2026-12-30) — sem precisar de
+    emulador Z80 nenhum (ver seção 4.3, item Z80/SNA): o próprio
+    goBaDig só gera BASIC tokenizado, então o estado pós-LOAD é
+    determinístico a partir do programa, sem simular nada.
 11. **Paridade de opções entre interfaces**: CLI, TUI e GUI devem expor,
     na medida do possível, o mesmo conjunto de opções/funções — cada uma
     só muda a forma de apresentação (flags vs. menus vs. telas), não o
@@ -905,12 +920,11 @@ hoje, não pedido): **DignifieR** (conversão reversa Classic→Dignified)
 em nenhuma das 3 plataformas (`msxbader.py`/ZX81/`dignifier.py` -
 654 linhas só o do MSX); **monitoramento de execução em tempo real**
 no emulador (mapear erro pra linha Dignified de origem - via stdio no
-openMSX, via ZRCP no ZEsarUX); **snapshots Z80/SNA** (ZX Spectrum,
-dependência externa SkoolKit); **128K ZX Spectrum de ponta a ponta**
+openMSX, via ZRCP no ZEsarUX); **128K ZX Spectrum de ponta a ponta**
 (o `Tokenizer` já tem a lógica/dados prontos - `model128Tokens` etc. -
 mas `compile.go`/`run.go` ainda fixam `model="48"`, sem opção pra
-trocar); **`.lmx`** (lista de desmontagem do tokenizer MSX); e um
-punhado de itens menores por plataforma já listados nos próprios
+trocar); e um punhado de itens menores por plataforma já listados nos
+próprios
 Blocos 2/3/4 abaixo (`remx`-como-diretiva no ZX81/Spectrum,
 `.81`/`.p81`, notação científica em números MSX, etc.). Nenhum desses
 é um gap de fidelidade do DIALETO - são ferramentas/recursos
@@ -3604,11 +3618,13 @@ ainda não chamam nenhum desses comandos.
 - [ ] Investigar/corrigir o bug de freeze do launcher 128K do EightyOne
   (pode ser mais fácil de diagnosticar com `exec`/pipes do Go do que foi
   em Python). — **M**, **2**
-- [ ] Snapshots Z80/SNA via emulador Z80 em Go (substituindo a dependência
-  SkoolKit) — **adiar para fase tardia**, não bloqueia MVP. — **A**, **3**
+- [x] Snapshots Z80/SNA — **feito na `v2.0.0`** (2026-12-30, Bloco FREE),
+  sem emulador Z80 nenhum: o estado pós-LOAD é determinístico a partir
+  dos bytes do programa (ver seção 4.3). — **A**, **3**
 - [ ] Monitoramento de erro de ROM — **investigado e considerado inviável
-  por automação externa** no Python (só via simulação offline). Reavaliar
-  só se/quando o emulador Z80 em Go (item anterior) existir. — **A**, **3**
+  por automação externa** no Python (só via simulação offline), e o
+  item anterior (snapshots Z80/SNA) não precisou de um emulador Z80
+  depois de tudo, então isso continua sem uma via óbvia. — **A**, **3**
 
 ### Bloco 5 — CLI
 
@@ -5400,6 +5416,38 @@ Notepad++/UltraEdit (opcional, "se for possível").
 - [ ] Suporte a Microdrive/disco, NextBASIC, turbo, fitas multi-arquivo
   (Spectrum 128K avançado).
 
+### Bloco FREE — Eliminação da dependência do código Python original
+
+Primeiro bloco da história do projeto com `X` diferente de `NEW` (todo
+release de `v1.1.1` a `v1.78.0` usou bloco `NEW` - ver `CHANGELOG.md`).
+Disparado em 2026-12-30 por uma auditoria pedida pelo usuário ("existe
+alguma parte do código ou feature não implementada que dependa do
+código original em Python do BaDig?"), que achou 3 gaps reais: `TK_LIST`
+(MSX, item 1), snapshots Z80/SNA (ZX Spectrum, item 3) e `EM_MONITOR`
+(MSX/openMSX, item 2). Itens 1 e 3 fechados na mesma sessão; item 2
+avaliado e descartado (ver abaixo) - nenhum deles bloqueava o MVP, mas
+os dois primeiros eram reais e portáveis sem reabrir nenhum Bloco
+anterior.
+
+- [x] **`TK_LIST` (.lmx)** — **feito na `v2.0.0`** (2026-12-30):
+  `internal/platforms/msx/listing.go`, porta fiel de
+  `make_list_line`/`save_list`/`tok` (`badig/msx/msxbatoken/
+  msxbatoken.py`). Testado byte a byte (exceto a linha `Date:`, um
+  timestamp) contra 2 execuções REAIS do `msxbatoken.py` desta máquina
+  (uma linha simples, uma linha longa o bastante pra forçar a lógica de
+  continuação de múltiplas linhas de listagem) - ver
+  `internal/platforms/msx/listing_test.go` e `testdata/listing-*-real.lmx`.
+- [x] **Snapshots Z80/SNA nativos** — **feito na `v2.0.0`** (2026-12-30) -
+  ver seção 4.3 (detalhe completo da descoberta "não precisa de
+  emulador Z80") e `internal/platforms/zxspectrum/snapshot.go`.
+- [ ] **`EM_MONITOR`** (monitor de execução do openMSX via script TCL) —
+  **avaliado e descartado por ora**: real e funcional no Python *nix/
+  Mac, mas o próprio Python já não funciona no Windows pra esse recurso
+  (ambiente de desenvolvimento deste projeto é Windows) - portar daria
+  zero ganho prático imediato. Reabrir só se/quando houver uso real em
+  outro SO, ou se o backend ZRCP (ZEsarUX, seção 5.3) cobrir a mesma
+  necessidade por outra via.
+
 ---
 
 ## 8. Perguntas da seção 8 — todas respondidas pelo usuário em 2026-11-20
@@ -5420,9 +5468,14 @@ Histórico preservado (pergunta original + decisão), nenhuma reaberta por ora.
    o usuário quer avaliar a viabilidade do ZRCP antes de fechar a
    arquitetura do módulo `emulator`, podendo mudar prioridades dos
    Blocos 3/4/8. Ver novo item no Bloco 0.
-5. **Snapshots Z80/SNA via emulador Z80 em Go** — **RESOLVIDO: confirmado,
-   fase tardia (Bloco 10).** v1 do Spectrum entrega só TAP/TZX; SkoolKit
-   continua a dependência opcional até lá.
+5. **Snapshots Z80/SNA via emulador Z80 em Go** — **RESOLVIDO (revisão
+   2026-12-30): implementado na `v2.0.0`, sem precisar de emulador Z80
+   nenhum.** A decisão original (adiar para fase tardia, Bloco 10,
+   mantendo SkoolKit como dependência opcional) partia do pressuposto
+   de que seria preciso simular a ROM; o goBaDig só gera BASIC
+   tokenizado puro, então o estado pós-LOAD é determinístico a partir
+   dos bytes do programa - não há nada pra simular. SkoolKit deixou de
+   ser dependência de qualquer tipo (ver `docs/RESOURCES.md`).
 6. **Driver SQLite** — resolvido em 2026-11-07: `modernc.org/sqlite`
    (puro Go, sem CGO para a camada SQLite). Já registrado no Bloco 0,
    primeira fatia de schema criada para temas.
@@ -5541,7 +5594,7 @@ internal/
   platforms/
     msx/              [ ] Description/Lexer/Parser MSX, tokenizer MSX Batoken, DignifieR MSX
     zx81/              [ ] idem ZX81, formato .p
-    zxspectrum/        [ ] idem ZX Spectrum, TAP/TZX, (futuro) Z80/SNA
+    zxspectrum/        [ ] idem ZX Spectrum, TAP/TZX, Z80/SNA
   emulator/           [ ] interface EmulatorController + implementações (openMSX, EightyOne, Spectaculator)
 editors/
   vscode/             [ ] fonte do VSIX único (grammars, snippets, tasks, settings)

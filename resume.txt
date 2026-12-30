@@ -26,7 +26,9 @@ as 2 pontes Assembly->BASIC que faltavam, [INCDATA] e incfile
 (v1.53.0); Bloco 5 Fase 1 - catalogo de opcoes chega de verdade na
 compilacao, 7 opcoes + 8 flags de override no CLI (v1.54.0).
 
-Versao atual: v1.77.0, bloco NEW, feature gui-final (ver MARCOs no fim).
+Versao atual: v2.0.0, bloco FREE, feature no-python-deps (ver MARCOs no
+fim - MARCO mais recente: eliminacao da dependencia Python, 2026-12-30,
+PRIMEIRO bloco X != NEW da historia do projeto).
 
 AUDITORIA DE COMPATIBILIDADE COM O PYTHON ORIGINAL (2026-11-28, pedida
 pelo usuario antes desta pausa - CLI/TUI, sem GUI): ~75-85% do
@@ -6194,3 +6196,93 @@ CHANGELOG; Y deveria ir pra 78, feature "vscode", bloco continua "NEW"
 como sempre foi) e rodar o processo de release completo do CLAUDE.md
 (CHANGELOG/MANUAL/docs/releases, build.ps1, commit/tag/push/gh release)
 so com confirmacao do usuario.
+
+====================================================================
+MARCO "ELIMINACAO DA DEPENDENCIA PYTHON" (2026-12-30)
+====================================================================
+
+Sessao iniciada retomando o trabalho apos o Bloco 8 (v1.78.0, vscode).
+Usuario pediu auditoria: "existe alguma parte do codigo ou feature nao
+implementada que dependa do codigo original em Python do BaDig?". Grep
+confirmou que NENHUM codigo Go executa/le Python em runtime ou em
+teste hoje - so comentarios de proveniencia e fixtures literais. Achados
+3 gaps reais: (1) TK_LIST (.lmx, MSX), (2) EM_MONITOR (openMSX, MSX),
+(3) snapshots Z80/SNA (ZX Spectrum). Usuario: "quero me livrar do
+codigo python o quanto antes, vamos com 1 e 3 agora, se der tempo
+encaramos 2 ainda hoje".
+
+ITEM 3 (Z80/SNA) - a descoberta principal da sessao: o OUTLINE.md
+assumia que precisaria de um emulador Z80 completo (como o SkoolKit do
+Python, que simula a rotina real de LOAD da ROM 48K). Isso e FALSO pro
+goBaDig: como ele so gera fitas com BASIC tokenizado puro (nunca codigo
+de maquina, nunca variaveis pre-existentes), o estado da memoria 48K
+apos "LOAD e parar" e DETERMINISTICO a partir dos bytes do programa -
+zero emulacao necessaria. Formulas derivadas e confirmadas contra 3
+execucoes REAIS do SkoolKit (tap2sna.py --sim-load) em tamanhos de
+programa diferentes (91/97/3254 bytes): PROG=23755 fixo, VARS=PROG+len,
+IX=VARS, E_LINE=VARS+4, 9 ponteiros de system-variable derivados de
+VARS, varias constantes fixas de registrador. O que NAO e reproduzido
+byte a byte (confirmado nao-deterministico entre execucoes reais
+independentes, e confirmado que o proprio validador do build() do
+Python nunca checa): tela de carregamento, HL/R, um trecho de rascunho
+pos-E_LINE, e a pilha ja descartada abaixo do SP real (lixo nao lido).
+Python/pip instalados nesta maquina pela primeira vez nesta sessao
+(python.exe em C:\Users\barney\AppData\Local\Python\pythoncore-3.15-64\)
+so pra rodar o SkoolKit de verdade e gerar os vetores golden.
+
+internal/platforms/zxspectrum/snapshot.go (novo): MakeSNA/MakeZ80,
+formatos .SNA (header 27 bytes) e .Z80 v1 (header 30 bytes, PC inline,
+sempre 48K uncompressed). snapshot_test.go: TestSnapshotMemoryFormulas,
+TestMakeSNARejectsOversizedProgram, TestMakeSNAMatchesRealSkoolKitRun
+(golden byte a byte contra testdata/snapshot-hello-real.sna, uma
+execucao REAL do snapshot_zxspectrum.py original), TestMakeZ80HeaderAndRAM.
+Bug corrigido no meio do caminho: AF do header SNA estava com os bytes
+invertidos (snapAFAtReturn = 0x0100 devia ser 0x0001); e a exclusao do
+teste golden precisou cobrir nao so o workspace-scratch pos-E_LINE mas
+TAMBEM a pilha ja descartada abaixo do SP real (ambos nao-deterministicos
+entre execucoes). compile.go: tapeFormats() ganhou z80/sna/all, guard
+de 128K (snapshots so valem 48K). run.go: RunInZEsarUX ganhou --snapshot
+em vez de --tape quando o arquivo e .z80/.sna (nao re-confirmado
+lancando de verdade - zesarux nao esta instalado nesta maquina).
+
+ITEM 1 (TK_LIST/.lmx) - porta fiel de badig/msx/msxbatoken/msxbatoken.py
+(make_list_line/save_list/tok, lido na integra). internal/platforms/
+msx/tokenizer.go: Tokenize() virou um wrapper fino de tokenizeLines(),
+que tambem retorna os records por linha (endereco + bytes + texto-fonte)
+que o listing.go precisa, sem rodar o tokenizador duas vezes.
+internal/platforms/msx/listing.go (novo): MakeListing, incluindo a
+peculiaridade do Python (o primeiro salto de endereco entre linhas de
+listagem de uma MESMA linha-fonte e sempre hardcoded +12, nao um delta
+real). Testado byte a byte (exceto a linha "' Date:") contra 2 execucoes
+REAIS do msxbatoken.py -el 16 (uma linha simples, uma linha longa o
+bastante pra forcar continuacao multi-linha) - testdata/listing-*-real.lmx.
+core/settings.go ganhou CompileSettings.ListWidth; core/remtags.go
+removeu TK_LIST de unsupportedRemtags e ganhou o parsing real (int,
+0 desliga); msx/compile.go escreve o .lmx quando ListWidth != 0.
+
+ITEM 2 (EM_MONITOR) - avaliado e DESCARTADO por ora: o monitor de
+execucao do openMSX via script TCL ja nao funciona no Windows nem na
+propria versao Python (ambiente de desenvolvimento deste projeto e
+Windows) - portar daria zero ganho pratico imediato. Registrado no
+OUTLINE.md, Bloco FREE, pra reabrir se um dia fizer sentido.
+
+VERSIONAMENTO: usuario escolhido (2 perguntas feitas, 2 respondidas)
+abrir um BLOCO NOVO (X sobe) em vez de uma feature dentro de NEW - a
+primeira vez que X muda em toda a historia do projeto (v1.1.1-v1.78.0
+sempre foi bloco NEW). Nome do comando BASIC escolhido: FREE (tema:
+livrar o projeto do Python). Uma release so (v2.0.0, feature
+no-python-deps) cobrindo os dois itens - perguntado explicitamente
+(separar em v2.0.0+v2.1.0 exigiria desmembrar CHANGELOG/MANUAL ja
+escritos cobrindo os dois juntos em dois commits), usuario preferiu
+uma so, ja que pediu os dois itens juntos na mesma sessao.
+
+Suite inteira (go build/vet/test, todos os pacotes) limpa depois dos
+dois itens. current/goBaDig.exe recompilado. OUTLINE.md: secao 4.3
+(Z80/SNA) reescrita com a descoberta, novo "Bloco FREE" criado na secao
+7 (apos o Bloco 10), pergunta 5 da secao 8 revisada, linha 87/836/3607/
+908-912/5544 (varias mencoes espalhadas do gap) atualizadas. docs/
+MANUAL.md: TK_LIST e TK_FORMAT z80/sna/all saem de "reconhecidas mas
+nao suportadas" pra tabela de suportadas, nova subsecao explicando o
+snapshot nativo. docs/RESOURCES.md: secao SkoolKit marcada SUPERADA
+(so documentado por completude historica/validacao, nao e mais
+dependencia de nada, nem opcional).
