@@ -26,9 +26,11 @@ as 2 pontes Assembly->BASIC que faltavam, [INCDATA] e incfile
 (v1.53.0); Bloco 5 Fase 1 - catalogo de opcoes chega de verdade na
 compilacao, 7 opcoes + 8 flags de override no CLI (v1.54.0).
 
-Versao atual: v2.0.0, bloco FREE, feature no-python-deps (ver MARCOs no
-fim - MARCO mais recente: eliminacao da dependencia Python, 2026-12-30,
-PRIMEIRO bloco X != NEW da historia do projeto).
+Versao atual: v2.1.0, bloco FREE (inalterado), feature tui-polish (ver
+MARCOs no fim - MARCO mais recente: leva de correcoes de UX na TUI
+reportadas pelo usuario, 2026-12-31, logo apos o v2.0.0/eliminacao da
+dependencia Python, 2026-12-30, PRIMEIRO bloco X != NEW da historia do
+projeto).
 
 AUDITORIA DE COMPATIBILIDADE COM O PYTHON ORIGINAL (2026-11-28, pedida
 pelo usuario antes desta pausa - CLI/TUI, sem GUI): ~75-85% do
@@ -6286,3 +6288,71 @@ nao suportadas" pra tabela de suportadas, nova subsecao explicando o
 snapshot nativo. docs/RESOURCES.md: secao SkoolKit marcada SUPERADA
 (so documentado por completude historica/validacao, nao e mais
 dependencia de nada, nem opcional).
+
+MARCO "TUI-POLISH" (2026-12-31) - v2.1.0, bloco FREE inalterado
+====================================================================
+
+Sessao de testes manuais do usuario logo apos o v2.0.0, uma leva de
+correcoes pequenas de UX na TUI, uma por mensagem:
+
+1. Barra de status do File Manager lotada demais: F12 agora cicla
+   entre 3 paginas (navegacao/arquivo/projeto). Pediu uma tecla
+   diferente de F1 (ja e "ajuda" no WibEdit) - sugeri F12, aceito.
+
+2. Lista de projetos (Ctrl+P) "desconexa do resto" + pergunta sobre
+   temas independentes entre TUI/File Manager/WibEdit. Investigacao:
+   TUI e File Manager JA compartilhavam o mesmo tema desde 26/11
+   (filemanagerColorsFor em tui.go) - quem e de fato independente e o
+   WibEdit, que tem 5 perfis de cor FIXOS proprios (Options > Display,
+   os mesmos nomes do EDIT.COM do MS-DOS) por decisao de design
+   anterior, documentada. Usuario escolheu a opcao hibrida: manter os
+   5 perfis fixos como estao, adicionar um 6o "Sync c/ tema TUI"
+   opcional (novo Editor.SetTUITheme, chamado pela TUI toda vez que o
+   tema muda). Lista de projetos tambem ganhou Esc-pra-cancelar
+   (list.SetDoneFunc) e um scrollbar visual estilo DOS classico
+   (chrome.AttachListScrollbar, reusa o mesmo visual do WibEdit).
+
+3. "Atalhos ainda truncados/bagunçados" - nomes ambiguos (Ctrl+N
+   Projeto/Ctrl+P Projetos viraram "Novo Projeto"/"Listar Projetos"
+   por extenso) + um bug real: fm.status (TextView da barra do File
+   Manager) nunca tinha SetWrap(false), diferente da barra da TUI
+   principal que ja tinha - sem isso o tview tentava quebrar linha
+   numa caixa de 1 linha so, dando impressao de atalhos "colados".
+
+4. Autocomplete do MSX sempre completava em MAIUSCULAS mesmo digitando
+   minusculo ("pri"+Tab virava PRINT, nao print) - as tabelas de
+   keyword sao todas uppercase e o texto inserido vinha direto delas.
+   Corrigido com matchCandidateCase: olha a primeira letra do prefixo
+   ja digitado (minuscula = minusculo, resto = maiusculo como antes).
+   Mesma logica TUI e GUI (autocomplete.go/gui_autocomplete.go
+   compartilham candidatesFor/confirmAutocomplete).
+
+5. "Atalhos ainda truncados/bagunçados" de novo, MESMO depois da
+   correcao do item 3 - usuario confirmou que ja tinha reaberto o
+   programa (nao era build velho). Pedi o texto EXATO que aparecia:
+   cada palavra ganhava uma letra extra colada no final, comendo 1
+   espaco do que vinha depois - E ACONTECIA TAMBEM NA BARRA PRINCIPAL
+   DA TUI (que eu nao tinha tocado nesta sessao), provando que nao era
+   bug introduzido agora. Investigacao funda em tcell/tview (console_
+   win.go, tscreen.go, cell.go) sem achar o mecanismo exato por leitura
+   de codigo so - perguntei se redimensionar a janela do Windows
+   Terminal corrigia, usuario confirmou QUE SIM. Diagnostico: tela do
+   tcell fica dessincronizada do tamanho real da janela (classico em
+   apps TUI no Windows Terminal/ConPTY). Fix: Ctrl+L no InputCapture
+   top-level da TUI (ANTES da delegacao por pagina, entao funciona em
+   qualquer tela) chamando app.Sync() - a propria doc do tview recomenda
+   literalmente essa tecla pra "quando a tela do terminal esta
+   corrompida". Documentado em MANUAL.md secao 10 (Solucao de
+   problemas).
+
+VERSIONAMENTO: usuario pediu "bump pra versao minor bug fixes" - uma
+pergunta feita (nome da feature Y), "tui-polish" escolhido. v2.1.0,
+bloco FREE inalterado (nao e um bloco novo, so uma feature nova dentro
+do mesmo bloco), feature tui-polish, build 0.
+
+Testes novos: TestAutocompleteMatchesTypedCase,
+TestGUIEditorViewConfirmAutocompleteMatchesTypedCase,
+TestR25DisplaySyncsWithTUITheme,
+TestR25DisplaySyncFallsBackWithoutTUITheme,
+TestCtrlLForcesAFullRepaintWithoutDisturbingTheCurrentPage. Suite
+inteira (go build/vet/test) limpa. current/goBaDig.exe recompilado.

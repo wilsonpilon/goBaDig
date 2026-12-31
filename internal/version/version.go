@@ -5,10 +5,10 @@ package version
 // Version follows the project's own X.Y.Z scheme (see CHANGELOG.md),
 // not SemVer: X is a named block of finished work, Y a named feature
 // within that block, Z a build counter within that feature.
-const Version = "2.0.0"
+const Version = "2.1.0"
 
 // Block is the BASIC-command name attached to X.
 const Block = "FREE"
 
 // Feature is the short name attached to Y.
-const Feature = "no-python-deps"
+const Feature = "tui-polish"

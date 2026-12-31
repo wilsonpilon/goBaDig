@@ -5153,6 +5153,46 @@ ainda não chamam nenhum desses comandos.
 
   Novos tópicos `incdata`/`incfile` em `docs/man/badig.md`.
 
+- [x] **Polimento de UX na TUI** (2026-12-31, `v2.1.0`, feature
+  `tui-polish`, bloco `FREE` inalterado) - leva de correções pequenas
+  reportadas pelo usuário numa sessão de testes manuais logo após o
+  `v2.0.0`:
+  - Barra de status do gerenciador de arquivos: `F12` cicla entre 3
+    páginas de atalhos (ficava lotada demais numa linha só);
+    `Ctrl+N`/`Ctrl+P` passaram a `Novo Projeto`/`Listar Projetos` por
+    extenso (`Projeto`/`Projetos` sozinhos ficavam ambíguos); corrigido
+    um bug de renderização (faltava `fm.status.SetWrap(false)` - sem
+    isso o `tview` tentava quebrar linha numa caixa de 1 linha só, o
+    que dava a impressão de atalhos "grudados"/cortados).
+  - Lista de projetos (`Ctrl+P`): `Esc` cancela; barra de rolagem
+    visual estilo DOS clássico (▲/░/█/▼) quando há mais projetos do
+    que cabem na tela - novo helper `chrome.AttachListScrollbar`,
+    reaproveitando o mesmo visual do WibEdit.
+  - WibEdit: novo 6º perfil de cor opcional em Options > Display,
+    **"Sync c/ tema TUI"** - os outros 5 continuam fixos e
+    independentes do tema da TUI (decisão original mantida); esse novo
+    opta por acompanhar o tema ativo (mesmo mapeamento de cores do
+    gerenciador de arquivos), inclusive ao vivo se o tema mudar depois.
+  - Autocomplete (MSX/ZX81/ZX Spectrum, TUI e GUI): passou a respeitar
+    a letra inicial do prefixo já digitado - minúscula completa em
+    minúsculas, antes sempre completava em maiúsculas
+    independentemente do que foi digitado (`matchCandidateCase`).
+  - `Ctrl+L` força um redesenho completo da tela
+    (`tview.Application.Sync`) em qualquer tela (TUI, gerenciador de
+    arquivos, editor, agente) - contorna um problema visto no Windows
+    Terminal onde a tela do `tcell` ficava dessincronizada do tamanho
+    real da janela (caracteres sobrando/"grudados" na barra de
+    status; redimensionar a janela manualmente também corrigia, o que
+    confirmou o diagnóstico). Mesma convenção de
+    `bash`/`vim`/`tmux`/`less` pra "atualizar a tela".
+
+  Testes novos: `TestAutocompleteMatchesTypedCase`,
+  `TestGUIEditorViewConfirmAutocompleteMatchesTypedCase`,
+  `TestR25DisplaySyncsWithTUITheme`,
+  `TestR25DisplaySyncFallsBackWithoutTUITheme`,
+  `TestCtrlLForcesAFullRepaintWithoutDisturbingTheCurrentPage`. `go
+  build`/`go vet`/`go test ./...` limpos no repositório inteiro.
+
 ### Bloco 7 — GUI (Fyne)
 
 - [x] **Stub** (release 1.1.2): janela com menu `File > Exit` e

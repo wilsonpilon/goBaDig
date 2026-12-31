@@ -1283,7 +1283,22 @@ como referência local, gitignored.
 
 ## 10. Solução de problemas
 
-**(pendente — sem build ainda para ter FAQ real)**
+### A tela da TUI aparece com caracteres sobrando/"grudados"
+
+Em alguns terminais (relatado no Windows Terminal), a tela da TUI
+(incluindo o gerenciador de arquivos) pode ocasionalmente mostrar
+caracteres sobrando coladas no fim de alguns atalhos da barra de
+status, como se duas palavras tivessem ficado "grudadas". Isso não é
+um problema no texto em si (a lógica por trás da barra de status está
+correta) — é a tela do terminal ficando dessincronizada em relação ao
+tamanho real da janela, algo que redimensionar a janela manualmente já
+corrige.
+
+Pressione **Ctrl+L** a qualquer momento (funciona na tela principal, no
+gerenciador de arquivos, no editor e no agente) para forçar um redesenho
+completo da tela sem precisar redimensionar a janela — é a mesma
+convenção usada por `bash`, `vim`, `tmux` e outros programas de
+terminal para "atualizar a tela".
 
 Problemas conhecidos do projeto Python original que o Go deve evitar por
 desenho (não é algo que o usuário final deste manual precise contornar):

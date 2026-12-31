@@ -35,6 +35,60 @@ exata do pacote.
 
 ---
 
+## [2.1.0] — 2026-12-31 — bloco **FREE** (inalterado), feature **tui-polish** (build 0)
+
+Leva de correções e pequenas melhorias de usabilidade na TUI, todas
+reportadas pelo usuário numa única sessão de testes manuais após o
+`v2.0.0`. Sem mudança de bloco (ainda **FREE**).
+
+### Barra de status do gerenciador de arquivos
+
+- A barra de status ficava lotada demais pra caber todos os atalhos
+  numa linha só. **F12** agora cicla entre 3 páginas de atalhos
+  (navegação, arquivo, projeto/execução), em vez de mostrar tudo de
+  uma vez.
+- Corrigido um bug de renderização que fazia os atalhos aparecerem
+  "grudados"/cortados de forma estranha: faltava `SetWrap(false)`
+  nessa barra (a barra de status principal da TUI já tinha isso).
+- `Ctrl+N`/`Ctrl+P` agora mostram `Novo Projeto`/`Listar Projetos` por
+  extenso - os rótulos curtos (`Projeto`/`Projetos`) ficavam ambíguos.
+
+### Lista de projetos (`Ctrl+P`)
+
+- `Esc` agora cancela o diálogo, igual aos outros.
+- Nova barra de rolagem estilo DOS clássico (▲/░/█/▼) na borda direita
+  da lista, visível só quando há mais projetos do que cabem na tela -
+  reaproveita o mesmo visual que o editor WibEdit já usa no texto.
+  Virou um helper reutilizável (`chrome.AttachListScrollbar`).
+
+### WibEdit: tema sincronizado com a TUI (opcional)
+
+- Novo 6º perfil de cor em Options > Display: **"Sync c/ tema TUI"**.
+  O editor de texto (WibEdit) sempre teve seus próprios 5 perfis fixos
+  de cor, independentes do tema escolhido em Setup > Install na TUI -
+  essa continua sendo a opção padrão. Quem quiser o editor acompanhando
+  o tema da TUI (inclusive ao trocar de tema depois, sem reabrir o
+  diálogo) agora pode escolher esse 6º perfil.
+
+### Autocomplete do editor respeita maiúscula/minúscula
+
+- O autocomplete (MSX, ZX81 e ZX Spectrum) sempre completava em
+  maiúsculas, mesmo quando o prefixo foi digitado em minúsculas
+  (`pri` + Tab virava `PRINT`, não `print`). Agora segue a letra
+  inicial do que já foi digitado: minúscula completa em minúsculas,
+  qualquer outra coisa mantém maiúsculas como antes.
+
+### `Ctrl+L` força um redesenho completo da tela
+
+- Em alguns terminais (relatado no Windows Terminal), a tela da TUI
+  podia ficar com caracteres sobrando/"grudados" depois de um tempo -
+  não é um bug no texto em si, é a tela do tcell ficando
+  dessincronizada do tamanho real da janela (redimensionar a janela
+  manualmente já corrigia). `Ctrl+L` agora força um redesenho completo
+  (`tview.Application.Sync`, a mesma convenção de `bash`/`vim`/`tmux`
+  pra "atualizar a tela"), funciona em qualquer tela (TUI, gerenciador
+  de arquivos, editor, agente).
+
 ## [2.0.0] — 2026-12-30 — bloco **FREE**, feature **no-python-deps** (build 0)
 
 **Primeiro bloco `X` diferente de `NEW` em toda a história do projeto**
