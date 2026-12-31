@@ -63,6 +63,20 @@ func TestGUIEditorViewConfirmAutocompleteReplacesThePrefixWithTheCandidate(t *te
 	}
 }
 
+// TestGUIEditorViewConfirmAutocompleteMatchesTypedCase mirrors
+// TestAutocompleteMatchesTypedCase for the GUI editor view.
+func TestGUIEditorViewConfirmAutocompleteMatchesTypedCase(t *testing.T) {
+	v := NewGUIEditorView()
+	v.SetDialect(dialectZX81)
+	for _, r := range "prin" {
+		v.TypedRune(r)
+	}
+	v.confirmAutocomplete()
+	if got := v.Text(); got != "print" {
+		t.Fatalf("Text() = %q after confirming a lower case prefix, want %q", got, "print")
+	}
+}
+
 func TestGUIEditorViewTabConfirmsAutocomplete(t *testing.T) {
 	v := NewGUIEditorView()
 	v.SetDialect(dialectZX81)

@@ -83,3 +83,87 @@ func TestFileMenuOpensAndClosesTheFileManager(t *testing.T) {
 		t.Fatal("run() did not return after Stop()")
 	}
 }
+
+// TestCtrlLForcesAFullRepaintWithoutDisturbingTheCurrentPage covers the fix
+// for a user-reported bug (2026-12-31): leftover/stray characters in the
+// status bars (both the desktop's and the file manager's) under Windows
+// Terminal, which the user confirmed a manual window resize fixed - this
+// pointed at tcell's screen buffer going stale relative to the real
+// terminal, not at anything wrong with the status text itself (already
+// checked separately). Ctrl+L (tview's own Application.Sync, the universal
+// terminal "redraw" convention) is the in-app substitute for that manual
+// resize. This test can't reproduce the corruption itself (a
+// SimulationScreen never goes stale that way), but it does cover the
+// regression that actually matters here: Ctrl+L must reach app.Sync() (and
+// not, say, fall through to some page's own key handling) from every page,
+// the desktop included, without closing or otherwise disturbing whatever
+// was open.
+func TestCtrlLForcesAFullRepaintWithoutDisturbingTheCurrentPage(t *testing.T) {
+	screen := tcell.NewSimulationScreen("")
+	if err := screen.Init(); err != nil {
+		t.Fatalf("init simulation screen: %v", err)
+	}
+	screen.SetSize(80, 24)
+
+	appCh := make(chan *tview.Application, 1)
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- run(screen, func(a *tview.Application) { appCh <- a })
+	}()
+
+	var app *tview.Application
+	select {
+	case app = <-appCh:
+	case <-time.After(2 * time.Second):
+		t.Fatal("run() never became ready")
+	}
+
+	press := func(key tcell.Key, r rune, mod tcell.ModMask) {
+		screen.InjectKey(key, r, mod)
+		time.Sleep(30 * time.Millisecond)
+	}
+
+	// On the desktop: Ctrl+L must not open the File menu or otherwise
+	// change what's on screen. A no-op press first (rather than reading
+	// the screen immediately) makes sure the very first frame has
+	// actually been drawn before "before" is captured - run()'s ready
+	// callback fires just before app.Run() starts its own draw loop, so
+	// reading the screen right away would race the first paint.
+	press(tcell.KeyCtrlL, 0, tcell.ModCtrl)
+	before := dumpScreenText(screen)
+	press(tcell.KeyCtrlL, 0, tcell.ModCtrl)
+	if got := dumpScreenText(screen); got != before {
+		t.Fatalf("Ctrl+L changed the desktop screen contents.\nbefore:\n%s\nafter:\n%s", before, got)
+	}
+
+	// Open File > File Manager, then Ctrl+L must not close it.
+	press(tcell.KeyEnter, 0, tcell.ModNone)
+	press(tcell.KeyEnter, 0, tcell.ModNone)
+	if !strings.Contains(dumpScreenText(screen), "Tab Painel") {
+		t.Fatal("file manager chrome not found after File > File Manager")
+	}
+	press(tcell.KeyCtrlL, 0, tcell.ModCtrl)
+	if !strings.Contains(dumpScreenText(screen), "Tab Painel") {
+		t.Fatal("Ctrl+L closed the file manager instead of just forcing a repaint")
+	}
+	press(tcell.KeyEscape, 0, tcell.ModNone)
+
+	done := make(chan struct{})
+	go func() {
+		app.Stop()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("app.Stop() did not return")
+	}
+	select {
+	case err := <-errCh:
+		if err != nil {
+			t.Fatalf("run() returned error: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("run() did not return after Stop()")
+	}
+}

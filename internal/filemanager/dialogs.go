@@ -266,6 +266,11 @@ func (fm *FileManager) promptProjectList() {
 		})
 	}
 	list.AddItem("Cancelar", "", 0, func() { fm.closeDialog("project-list") })
+	// Esc cancels same as picking "Cancelar" - List has no SetCancelFunc
+	// of its own (that's a tview.Form-only method), but it does call
+	// SetDoneFunc on Escape, which amounts to the same thing here.
+	list.SetDoneFunc(func() { fm.closeDialog("project-list") })
+	chrome.AttachListScrollbar(list, colors.DialogBorder)
 	rows := min(len(projects)+6, 20)
 	window := tview.NewGrid().SetRows(0, rows, 0).SetColumns(0, 60, 0).
 		AddItem(list, 1, 1, 1, 1, 0, 0, true)

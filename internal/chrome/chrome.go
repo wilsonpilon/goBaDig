@@ -123,3 +123,56 @@ func WindowChrome(box *tview.Box, icon, title string, titleColor tcell.Color) {
 		return x + 1, y + 1, width - 2, height - 2
 	})
 }
+
+// AttachListScrollbar draws a classic DOS-style scrollbar (▲, a ░ track, a █
+// thumb, ▼) along a *tview.List's right edge, visible only once the list
+// holds more items than fit on screen - the same glyphs and layout
+// internal/editor's own document view already draws for its text content
+// (see document_view.go's Draw), reused here so a dialog that might need
+// scrolling says so instead of silently relying on the user already knowing
+// arrow keys work (reported by the user: the file manager's project list
+// gave no hint it could scroll, or that Esc would cancel it).
+//
+// Call this AFTER WindowChrome (or anything else that calls
+// list.Box.SetDrawFunc) - it wraps whatever draw func is already installed
+// instead of replacing it, and narrows the inner rect that func returns by
+// one column, so the list's own item text is laid out to leave that column
+// free rather than drawing under the bar.
+//
+// The thumb position is only an approximation: tview.List doesn't expose
+// its own scroll offset, so this uses GetCurrentItem()/GetItemCount()
+// instead - close enough to show roughly where you are, which is all the
+// indicator is for.
+func AttachListScrollbar(list *tview.List, thumbColor tcell.Color) {
+	box := list.Box
+	inner := box.GetDrawFunc()
+	box.SetDrawFunc(func(screen tcell.Screen, x, y, width, height int) (int, int, int, int) {
+		ix, iy, iw, ih := x, y, width, height
+		if inner != nil {
+			ix, iy, iw, ih = inner(screen, x, y, width, height)
+		}
+		count := list.GetItemCount()
+		if iw <= 1 || ih <= 2 || count <= ih {
+			return ix, iy, iw, ih
+		}
+		current := list.GetCurrentItem()
+		track := max(1, ih-2)
+		thumb := min(track-1, current*(track-1)/max(1, count-1))
+		col := ix + iw - 1
+		for dy := 0; dy < ih; dy++ {
+			ch := '\u2591'
+			style := tcell.StyleDefault
+			switch dy {
+			case 0:
+				ch = '\u2191'
+			case ih - 1:
+				ch = '\u2193'
+			case thumb + 1:
+				ch = '\u2588'
+				style = style.Foreground(thumbColor)
+			}
+			screen.SetContent(col, iy+dy, ch, nil, style)
+		}
+		return ix, iy, iw - 1, ih
+	})
+}

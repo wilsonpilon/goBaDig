@@ -231,6 +231,7 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 		}
 	}
 	ed := edit.NewEditor(app, closeEditor)
+	ed.SetTUITheme(activeTheme)
 	pages.AddPage("editor", ed, true, false)
 	openEditor := func() {
 		pages.SwitchToPage("editor")
@@ -342,6 +343,7 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 			setDesktop()
 			fm.SetColors(filemanagerColorsFor(item))
 			ag.SetColors(colors)
+			ed.SetTUITheme(item)
 			closeDialog()
 		})
 		form.AddButton("Cancel", closeDialog)
@@ -669,6 +671,24 @@ func run(screen tcell.Screen, ready func(*tview.Application)) (runErr error) {
 		renderBar()
 	}
 	app.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
+		// Ctrl+L forces a full repaint (tview's own Application.Sync,
+		// its doc comment literally recommends this exact binding for
+		// "when the terminal screen is corrupted") - checked before the
+		// per-page delegation below so it works everywhere, not just on
+		// the desktop. Added after the user reported stray leftover
+		// characters in the file manager's and the desktop's own status
+		// bars under Windows Terminal; resizing the window by hand also
+		// fixed it (confirmed with the user 2026-12-31), which pointed
+		// at tcell's screen buffer going stale relative to the real
+		// terminal size rather than anything wrong with the status text
+		// itself (already checked: the strings and their wrapping are
+		// correct). Ctrl+L is the universal terminal convention for
+		// "redraw" (bash, vim, tmux, less, htop...), unused anywhere
+		// else in this app.
+		if event.Key() == tcell.KeyCtrlL {
+			app.Sync()
+			return nil
+		}
 		if name, _ := pages.GetFrontPage(); name == "editor" {
 			return ed.Capture(event)
 		}

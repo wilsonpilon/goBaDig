@@ -77,6 +77,7 @@ func (v *GUIEditorView) confirmAutocomplete() {
 	d := v.document
 	start := d.byteOffset(d.clamp(v.ac.anchor))
 	end := d.byteOffset(d.cursor)
+	choice = matchCandidateCase(choice, d.text[start:end])
 	v.closeAutocomplete()
 	v.notify(d.replace(start, end, choice))
 }

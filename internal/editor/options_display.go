@@ -7,7 +7,16 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
+
+	"github.com/wilsonpilon/goBaDig/internal/theme"
 )
+
+// tuiSyncProfile is the display profile index for "Sync c/ tema TUI" - the
+// sixth radio choice displaySetup adds after the five original, fixed
+// profiles (Color 1/2, VGA Monochrome, Monochrome, LCD). Handled separately
+// from setDisplayPalette below (applyThemeSyncPalette instead), since it
+// needs the TUI's active theme.Theme, not just a profile index.
+const tuiSyncProfile = 5
 
 func setDisplayPalette(profile int) {
 	if profile < 0 || profile > 4 {
@@ -59,9 +68,61 @@ func setDisplayPalette(profile int) {
 	case 4:
 		mnemonicForegroundColor = tcell.ColorDefault
 	}
+	statusForegroundColor, statusBackgroundColor, _ = panelStyle.Decompose()
+	finishPaletteApply()
+}
+
+// applyThemeSyncPalette maps t's generic nine-color palette onto the
+// editor's own style vars, following the exact same field choices already
+// established for internal/filemanager's Colors (see tui.go's
+// filemanagerColorsFor): Surface for panel/dialog/content fill, Foreground
+// for their text, Primary for borders/accents/titles, Selection (with fixed
+// white text) for the highlighted selection, Hover for the "marked block"
+// interactive highlight. Falls back to profile 0 if t is the zero Theme
+// (palette fields empty) - happens if the editor is ever run standalone,
+// outside the TUI, where nothing calls SetTUITheme.
+func applyThemeSyncPalette(t theme.Theme) {
+	if t.Palette.Surface == "" {
+		setDisplayPalette(0)
+		return
+	}
+	surface := tcell.GetColor(t.Palette.Surface)
+	foreground := tcell.GetColor(t.Palette.Foreground)
+	primary := tcell.GetColor(t.Palette.Primary)
+	hover := tcell.GetColor(t.Palette.Hover)
+	selection := tcell.GetColor(t.Palette.Selection)
+	border := tcell.GetColor(t.Palette.Border)
+	muted := tcell.GetColor(t.Palette.Muted)
+
+	panelStyle = tcell.StyleDefault.Foreground(foreground).Background(surface)
+	menuStyle = panelStyle
+	dialogStyle = panelStyle
+	dialogTitleStyle = dialogStyle
+	selectedStyle = tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(selection)
+	pendingStyle = tcell.StyleDefault.Foreground(muted).Background(surface)
+	contentStyle = tcell.StyleDefault.Foreground(foreground).Background(surface)
+	blockStyle = tcell.StyleDefault.Foreground(hover).Background(surface)
+	panelShadowStyle = tcell.StyleDefault.Foreground(border).Background(border)
+	mnemonicForegroundColor = primary
+	scrollbarThumbColor = primary
+
+	// Status bar stays fixed Silver/Black regardless of theme - matching
+	// the rest of the suite's own established convention (see tui.go's
+	// applyPalette and internal/filemanager/colors.go's StatusBg/StatusFg):
+	// neither the TUI's own bars nor the file manager's are theme-driven.
+	statusForegroundColor = tcell.ColorBlack
+	statusBackgroundColor = tcell.ColorSilver
+	finishPaletteApply()
+}
+
+// finishPaletteApply applies the parts common to every display profile,
+// fixed or theme-synced: the marked-block marker mirrors blockStyle, the
+// tracked content background feeds every syntax-highlight style's own
+// background (see syntaxStyleFor) so highlighted tokens never show a
+// mismatched background square against the surrounding text.
+func finishPaletteApply() {
 	markerStyle = blockStyle
 	_, contentBackgroundColor, _ = contentStyle.Decompose()
-	statusForegroundColor, statusBackgroundColor, _ = panelStyle.Decompose()
 	syntaxKeywordStyle = syntaxKeywordStyle.Background(contentBackgroundColor)
 	syntaxFunctionStyle = syntaxFunctionStyle.Background(contentBackgroundColor)
 	syntaxCommentStyle = syntaxCommentStyle.Background(contentBackgroundColor)
@@ -97,7 +158,11 @@ func syntaxStyleFor(kind syntaxKind) (tcell.Style, bool) {
 
 func (e *Editor) applyDisplayPalette(profile int) {
 	e.colorProfile = profile
-	setDisplayPalette(profile)
+	if profile == tuiSyncProfile {
+		applyThemeSyncPalette(e.tuiTheme)
+	} else {
+		setDisplayPalette(profile)
+	}
 	e.SetBackgroundColor(contentBackgroundColor)
 	if e.root != nil {
 		e.root.SetBackgroundColor(contentBackgroundColor)
@@ -119,8 +184,8 @@ func (e *Editor) displaySetup() {
 	d.label(2, 2, "Color profile:")
 	d.add(dialogWidget{
 		kind: widgetRadio, id: "color",
-		choices:  []string{"Color 1", "Color 2", "VGA Monochrome", "Monochrome", "LCD"},
-		selected: e.colorProfile, x: 2, y: 3, width: 27, height: 5,
+		choices:  []string{"Color 1", "Color 2", "VGA Monochrome", "Monochrome", "LCD", "Sync c/ tema TUI"},
+		selected: e.colorProfile, x: 2, y: 3, width: 27, height: 6,
 	})
 	d.label(32, 2, "Display lines:")
 	d.add(dialogWidget{

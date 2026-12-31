@@ -9,6 +9,8 @@ package edit
 import (
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -76,6 +78,7 @@ func (e *Editor) confirmAutocomplete() {
 	d := e.area.document
 	start := d.byteOffset(d.clamp(e.ac.anchor))
 	end := d.byteOffset(d.cursor)
+	choice = matchCandidateCase(choice, d.text[start:end])
 	e.closeAutocomplete()
 	e.area.notify(d.replace(start, end, choice))
 }
@@ -206,6 +209,25 @@ func candidatesFor(dialect syntaxDialect, prefix string) []string {
 		matches = matches[:maxAutocompleteCandidates]
 	}
 	return matches
+}
+
+// matchCandidateCase adjusts a candidate from one of the dialect keyword/
+// function tables - always stored upper case (syntax_keywords.go), same
+// case the popup itself lists them in - to match how the user was already
+// typing the prefix being completed, literally mirroring a classic BASIC
+// IDE's own "caps lock" convention rather than true title-casing: a prefix
+// starting with a lower case letter completes lower case ("caps off"),
+// anything else (starting upper case, or no letter at all, e.g. an empty
+// prefix) completes upper case exactly as stored ("caps on") - the
+// behavior autocomplete already had for every prefix that wasn't typed
+// lower case. Reported by the user 2026-12-31: MSX autocomplete always
+// inserted upper case regardless of how the prefix itself was typed.
+func matchCandidateCase(candidate, prefix string) string {
+	first, _ := utf8.DecodeRuneInString(prefix)
+	if unicode.IsLower(first) {
+		return strings.ToLower(candidate)
+	}
+	return candidate
 }
 
 // drawAutocompletePopup draws Editor.ac's candidate list anchored at

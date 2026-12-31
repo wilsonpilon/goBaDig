@@ -105,6 +105,38 @@ func TestAutocompleteTabConfirmsAndReplacesPrefix(t *testing.T) {
 	}
 }
 
+// TestAutocompleteMatchesTypedCase covers the user's 2026-12-31 report:
+// MSX autocomplete always inserted upper case candidates, even when the
+// prefix itself was typed lower case ("pri" should complete to "print",
+// not "PRINT").
+func TestAutocompleteMatchesTypedCase(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "game.dmx")
+	if err := os.WriteFile(path, []byte(""), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	editor, app, screen := newTestEditor(t, 80, 25, nil)
+	if err := editor.OpenFile(path); err != nil {
+		t.Fatal(err)
+	}
+	drawEditor(editor, screen)
+
+	for _, r := range "pri" {
+		sendEditorKey(editor, app, tcell.NewEventKey(tcell.KeyRune, r, tcell.ModNone))
+	}
+	drawEditor(editor, screen)
+	if editor.ac == nil {
+		t.Fatal("lower case prefix did not open the autocomplete popup")
+	}
+
+	sendEditorKey(editor, app, tcell.NewEventKey(tcell.KeyTab, 0, tcell.ModNone))
+	drawEditor(editor, screen)
+
+	if got := editor.area.GetText(); got != "print" {
+		t.Fatalf("document text = %q, want %q (lower case prefix must complete lower case)", got, "print")
+	}
+}
+
 func TestAutocompleteEscapeClosesWithoutInserting(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "game.dmx")

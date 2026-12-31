@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
+
+	"github.com/wilsonpilon/goBaDig/internal/theme"
 )
 
 func TestR25DisplayAppliesSupportedSettingsAndReportsUnsupportedChoices(t *testing.T) {
@@ -222,6 +224,62 @@ func TestR25DisplayCancelDoesNotApplySettings(t *testing.T) {
 	if editor.colorProfile != 0 || !editor.displayScrollbar || editor.area.document.tabWidth != 8 {
 		t.Fatal("cancel applied display settings")
 	}
+}
+
+// TestR25DisplaySyncsWithTUITheme covers the hybrid "Sync c/ tema TUI"
+// profile added 2026-12-30: the user wanted a middle ground between
+// WibEdit's five independent, fixed color profiles (left untouched) and
+// fully adopting internal/theme - this sixth profile opts in without
+// changing the default behavior of the other five.
+func TestR25DisplaySyncsWithTUITheme(t *testing.T) {
+	editor, _, _ := newTestEditor(t, 80, 25, nil)
+	item := theme.Theme{Palette: theme.Palette{
+		Background: "#101010", Foreground: "#EEEEEE", Surface: "#202020",
+		Primary: "#3366FF", Hover: "#FF9900", Selection: "#445566",
+		Muted: "#888888", Border: "#333333", Error: "#FF0000",
+	}}
+	editor.SetTUITheme(item)
+
+	command, _ := commandByID("options.display")
+	editor.execute(command)
+	dialog := editor.dialogs[0]
+	dialogWidgetByID(t, dialog, "color").selected = tuiSyncProfile
+	dialog.activate("ok")
+
+	if editor.colorProfile != tuiSyncProfile {
+		t.Fatalf("colorProfile = %d, want %d (sync)", editor.colorProfile, tuiSyncProfile)
+	}
+	assertStyleColors(t, contentStyle, tcell.GetColor(item.Palette.Foreground), tcell.GetColor(item.Palette.Surface), "content (sync profile)")
+	if wantThumb := tcell.GetColor(item.Palette.Primary); scrollbarThumbColor != wantThumb {
+		t.Fatalf("scrollbarThumbColor = %v, want %v", scrollbarThumbColor, wantThumb)
+	}
+	if statusForegroundColor != tcell.ColorBlack || statusBackgroundColor != tcell.ColorSilver {
+		t.Fatal("status bar must stay fixed Silver/Black even in the sync profile, matching the rest of the suite")
+	}
+
+	// internal/tui's theme picker calls SetTUITheme again on every "Apply",
+	// without the user ever reopening Options > Display - that must refresh
+	// the editor's colors live when the sync profile is already active.
+	other := theme.Theme{Palette: theme.Palette{
+		Background: "#000000", Foreground: "#FFFFFF", Surface: "#111111",
+		Primary: "#00FF00", Hover: "#FF00FF", Selection: "#222222",
+		Muted: "#999999", Border: "#444444", Error: "#FF0000",
+	}}
+	editor.SetTUITheme(other)
+	assertStyleColors(t, contentStyle, tcell.GetColor(other.Palette.Foreground), tcell.GetColor(other.Palette.Surface), "content after live theme change")
+}
+
+// TestR25DisplaySyncFallsBackWithoutTUITheme covers running the editor
+// standalone (outside the TUI, nothing ever calls SetTUITheme): picking the
+// sync profile then has no theme to sync to, so it must fall back to
+// profile 0 instead of applying an empty/invalid palette.
+func TestR25DisplaySyncFallsBackWithoutTUITheme(t *testing.T) {
+	editor, _, _ := newTestEditor(t, 80, 25, nil)
+	editor.applyDisplayPalette(tuiSyncProfile)
+	if editor.colorProfile != tuiSyncProfile {
+		t.Fatal("colorProfile should still record the chosen profile even on fallback")
+	}
+	assertStyleColors(t, panelStyle, tcell.NewRGBColor(0, 0, 0), tcell.NewRGBColor(0, 170, 170), "panel falls back to profile 0 without a TUI theme")
 }
 
 func dialogWidgetByID(t *testing.T, dialog *editorDialog, id string) *dialogWidget {

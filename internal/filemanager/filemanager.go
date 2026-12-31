@@ -46,9 +46,38 @@ type FileManager struct {
 	status     *tview.TextView
 	colors     Colors
 	dialogOpen bool
+	helpGroup  int
 }
 
-const statusHelp = " Tab Painel  Enter/Backspace Navega  Insert Marca  F2 Compila  F3 Arquivo  F4 Edita  F5 Copia  F6 Move  F7 Dir  F8 Apaga  F9 Executa  Ctrl+N Projeto  Ctrl+P Projetos  Esc Fecha"
+// statusHelpGroups splits the full shortcut list into pages that F12
+// cycles through, one page shown at a time - the status bar got too
+// crowded to show everything at once (the original, single-line
+// statusHelp below was it, kept as the default/first page). XTree's
+// own trick of switching the hint line by which modifier key (Ctrl/
+// Shift/Alt) is currently held down doesn't translate to a terminal
+// program: terminals only report a modifier combined with another
+// key, never a bare Ctrl/Shift/Alt press by itself, so there is no
+// event to react to. F12 (not F1 - already "ajuda" in WibEdit) is a
+// manual substitute: same effect (less clutter, more atalhos
+// reachable), explicit key instead of a modifier state.
+var statusHelpGroups = []string{
+	statusHelp,
+	" F3 Arquivo  F4 Edita  F5 Copia  F6 Move  F7 Dir  F8 Apaga  F12 Mais",
+	// Ctrl+N/Ctrl+P spelled out in full (not abbreviated to "Prj") - the
+	// user found "Projeto"/"Projetos" alone ambiguous at a glance (which
+	// one creates, which one lists?), reported together with the wrap bug
+	// above since a truncated "Ctrl+P Projetos" and "Ctrl+N Projeto" read
+	// even more alike than the full labels do.
+	" F2 Compila  F9 Executa  Ctrl+N Novo Projeto  Ctrl+P Listar Projetos  F12 Mais",
+}
+
+const statusHelp = " Tab Painel  Enter/Backspace Navega  Insert Marca  Esc Fecha  F12 Mais"
+
+// statusHelpText returns the shortcut-list page currently selected by
+// F12 - see statusHelpGroups.
+func (fm *FileManager) statusHelpText() string {
+	return statusHelpGroups[fm.helpGroup]
+}
 
 // NewFileManager builds a ready-to-show file manager starting both
 // panels at the current working directory. colors is the palette to
@@ -82,8 +111,17 @@ func NewFileManager(app *tview.Application, store *config.Store, colors Colors, 
 	_ = fm.panels[0].load(start)
 	_ = fm.panels[1].load(start)
 
-	fm.status = tview.NewTextView().SetDynamicColors(true)
-	fm.setStatus(statusHelp)
+	// SetWrap(false): the TUI's own bars (tui.go's titleBar/bar/statusBar)
+	// already disable wrap for exactly this reason - without it, tview
+	// tries to word-wrap this single-row box's text as if it had room for
+	// a second line, which it never gets to draw. The user reported the
+	// visible result directly: shortcut labels getting cut off oddly or
+	// appearing "glued together" into one word, which is wrapping
+	// collapsing the double-space between two labels at the line break it
+	// computed internally rather than this box ever actually clipping
+	// cleanly at its own right edge.
+	fm.status = tview.NewTextView().SetDynamicColors(true).SetWrap(false)
+	fm.setStatus(fm.statusHelpText())
 
 	// Reset the status bar back to the shortcut list whenever the
 	// user moves the selection - the fix for a bug reported directly
@@ -102,7 +140,7 @@ func NewFileManager(app *tview.Application, store *config.Store, colors Colors, 
 	// overwrites this reset right back to the action's own message.
 	for _, p := range fm.panels {
 		p.table.SetSelectionChangedFunc(func(row, column int) {
-			fm.setStatus(statusHelp)
+			fm.setStatus(fm.statusHelpText())
 		})
 	}
 
@@ -214,6 +252,10 @@ func (fm *FileManager) Capture(event *tcell.EventKey) *tcell.EventKey {
 		return nil
 	case tcell.KeyCtrlP:
 		fm.promptProjectList()
+		return nil
+	case tcell.KeyF12:
+		fm.helpGroup = (fm.helpGroup + 1) % len(statusHelpGroups)
+		fm.setStatus(fm.statusHelpText())
 		return nil
 	}
 	return event

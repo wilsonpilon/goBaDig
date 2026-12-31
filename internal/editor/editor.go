@@ -12,6 +12,8 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 	"github.com/rivo/uniseg"
+
+	"github.com/wilsonpilon/goBaDig/internal/theme"
 )
 
 type Editor struct {
@@ -51,6 +53,7 @@ type Editor struct {
 	wrap             bool
 	over             bool
 	colorProfile     int
+	tuiTheme         theme.Theme
 	displayScrollbar bool
 	mouseButtonRight bool
 	mouseScrollDelay time.Duration
@@ -101,6 +104,25 @@ func NewEditor(app *tview.Application, onClose func()) *Editor {
 	e.shellRunner = e.runPowerShell
 	e.build()
 	return e
+}
+
+// SetTUITheme hands the TUI's currently active theme to the editor - called
+// once right after NewEditor (so the "Sync TUI theme" display profile has
+// something to sync to even before the user ever opens Setup > Install) and
+// again every time the user picks a different theme there. Storing it is
+// harmless when the editor's own Display setup (F1/Options/Display) isn't
+// set to tuiSyncProfile: setDisplayPalette's five independent, fixed color
+// profiles (the user's own deliberate past choice to keep WibEdit's classic
+// DOS-editor look untouched by the rest of the suite's theme picker) still
+// apply exactly as before. Only when the user explicitly opts into the
+// hybrid sixth profile does this theme ever reach the screen - requested by
+// the user 2026-12-30 as a middle ground between "leave WibEdit alone" and
+// "force it onto internal/theme".
+func (e *Editor) SetTUITheme(t theme.Theme) {
+	e.tuiTheme = t
+	if e.colorProfile == tuiSyncProfile {
+		e.applyDisplayPalette(tuiSyncProfile)
+	}
 }
 
 func Run() error {
