@@ -1,0 +1,18 @@
+## MSX defines/loop-label sample for Basic Dignified.
+## Demonstrates define with a default argument, a loop label and exit.
+
+define [beep][chr$(&h07)]
+
+screen 0 :width 40
+cls
+[?](2,2) "PRESS SPACE TO COUNT, Q TO QUIT"
+
+count = 0
+counting{
+    a$ = inkey$
+    if a$ = " " then count = count + 1 :[?](2,4) "COUNT: ";count;"  " :print [beep];
+    if a$ = "q" then exit
+}
+
+[?](2,6) "BYE!"
+end

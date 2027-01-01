@@ -1320,6 +1320,15 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 					return nil, nil, err
 				}
 				continue
+			case "ENDIF":
+				// Purely cosmetic (docs/BASIC_DIGNIFIED.md, secao 7):
+				// marks the visual end of a multi-line IF but carries
+				// no meaning to any classic dialect, so it's dropped
+				// with zero tokens emitted - same treatment DEFINE/
+				// FUNC/RET/DECLARE/KEEP get above, just with no
+				// content of its own left to process first.
+				i++
+				continue
 			}
 		}
 

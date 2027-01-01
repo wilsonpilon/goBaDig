@@ -386,7 +386,7 @@ func TestDignifyRejectsADestinationAfterTheProgram(t *testing.T) {
 
 // TestDignifyRejectsInvalidSource confirms Dignify validates through
 // Tokenize first (an unrecognized/malformed program never reaches the
-// renumbering logic at all) - here, PLAY without --sp_model 128.
+// renumbering logic at all) - here, PLAY without ##BB:SP_MODEL=128.
 func TestDignifyRejectsInvalidSource(t *testing.T) {
 	if _, err := Dignify(play128AZS, true, "48"); err == nil {
 		t.Fatal("Dignify() = nil error, want the model-48 Tokenize validation to reject PLAY")

@@ -867,6 +867,31 @@ func TestPass1ReadsSeveralDeclaresOnOneLine(t *testing.T) {
 	}
 }
 
+func TestPass1EndifIsRemovedWithoutAffectingOtherLines(t *testing.T) {
+	result, err := runFake(t, "PRINT 1", "endif", "PRINT 2")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []string{"10 PRINT 1", "20 PRINT 2"}
+	if strings.Join(result.Code, "|") != strings.Join(want, "|") {
+		t.Fatalf("Code = %v, want %v (ENDIF is purely cosmetic - docs/BASIC_DIGNIFIED.md, secao 7)", result.Code, want)
+	}
+}
+
+func TestPass1EndifRightAfterAColonDoesNotSwallowTheNextLine(t *testing.T) {
+	// Regression: badig.py's own ENDIF removal mishandled this exact
+	// shape (ver docs/BACKLOG.md) - an ENDIF right after a line ending
+	// in ":" ate the following line along with it.
+	result, err := runFake(t, "PRINT 1:", "endif", "PRINT 2", "PRINT 3")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := []string{"10 PRINT 1:PRINT 2", "20 PRINT 3"}
+	if strings.Join(result.Code, "|") != strings.Join(want, "|") {
+		t.Fatalf("Code = %v, want %v (ENDIF after \":\" must not consume the next line)", result.Code, want)
+	}
+}
+
 func TestPass1FailsWhenDeclareIsNotAtTheStartOfALine(t *testing.T) {
 	_, err := runFake(t, "PRINT 1 declare a1:aa")
 	if err == nil {

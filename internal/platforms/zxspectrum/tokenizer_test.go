@@ -307,8 +307,8 @@ func TestNativeCommandsCheckArgumentStructureAndStatementContext(t *testing.T) {
 func TestModel128EnablesSpectrumAndPlayTokens(t *testing.T) {
 	for _, statement := range []string{"SPECTRUM", `PLAY "a"`} {
 		_, err := Tokenize("10 "+statement, "48")
-		if err == nil || !strings.Contains(err.Error(), "--sp_model 128") {
-			t.Errorf("%q on 48K: expected --sp_model 128 error, got %v", statement, err)
+		if err == nil || !strings.Contains(err.Error(), "SP_MODEL=128") {
+			t.Errorf("%q on 48K: expected SP_MODEL=128 error, got %v", statement, err)
 		}
 	}
 	got := body(mustTokenize(t, "10 SPECTRUM", "128"))

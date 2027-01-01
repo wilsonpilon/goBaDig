@@ -19,20 +19,40 @@ regressão a escrever antes de fechar ou descartar cada um:
   número**: toggles, labels, `~`, declares, funções e variáveis de
   nome longo cujo nome começa com um dígito deveriam destacar como
   erro no editor (WibEdit e extensões externas). Não confirmado no
-  destaque atual (`internal/editor`, `editors/vscode/syntaxes/`).
-- **Mesmo caso na conversão**: identificadores inválidos começando por
-  número deveriam gerar erro de compilação, não resultado silencioso e
-  incorreto. Não há teste cobrindo esse caso especificamente em
-  `internal/core`/`internal/platforms/*`.
-- **`ENDIF` depois de um `:` em outra linha**: no Python original, um
-  `ENDIF` era removido incorretamente junto com a linha seguinte caso
-  estivesse logo após um `:`. Não verificado contra o parser Go.
-- **Colchetes em identificador de `define`**: `[`/`]` dentro do nome de
-  um `define` deveria ser erro claro, não aceito silenciosamente.
+  destaque atual (`internal/editor`, `editors/vscode/syntaxes/`) —
+  continua pendente (exige abrir um editor de verdade para checar
+  visualmente).
+- ~~**Mesmo caso na conversão**~~ — **confirmado corrigido** (2027-01):
+  `declare 1bad:b` já gera erro de compilação
+  (`invalid declared variable`), não resultado silencioso. Testado
+  diretamente contra `current/goBaDig.exe`.
+- ~~**`ENDIF` depois de um `:` em outra linha**~~ — **bug real
+  encontrado e corrigido** (2027-01): não era esse caso específico que
+  estava quebrado, e sim algo mais amplo — `pass1Dignified`
+  reconhecia `ENDIF` como instrução Dignified (léxico) mas nunca tinha
+  um `case` para descartá-lo, então ele sobrevivia e virava uma linha
+  BASIC clássica inválida (`endif`) na saída, em vez de ser removido
+  "sem processamento" como a documentação sempre descreveu
+  (`docs/BASIC_DIGNIFIED.md`, seção 7). Corrigido em
+  `internal/core/pipeline.go` (`pass1Dignified`, `case "ENDIF":`);
+  testes de regressão em `internal/core/pipeline_test.go`
+  (`TestPass1EndifIsRemovedWithoutAffectingOtherLines`,
+  `TestPass1EndifRightAfterAColonDoesNotSwallowTheNextLine` — este
+  último cobre exatamente o caso original do Python, que não regrediu
+  aqui, mas não custava travar com um teste).
+- ~~**Colchetes em identificador de `define`**~~ — **confirmado
+  corrigido** (2027-01): `define [ba[d][print "x"]` já gera erro de
+  compilação (`closing "]" not found`), não é aceito silenciosamente.
+  A mensagem poderia ser mais específica ("caractere inválido no nome
+  do define" em vez do genérico "closing ']' not found"), mas isso é
+  só clareza de mensagem, não um bug funcional — sem item de ação por
+  enquanto.
 - **Números hexadecimais colados a palavras `a`-`f`**: o destaque de
   sintaxe pode "vazar" do número hex para dentro da palavra seguinte
   quando os dois estão colados (já resolvido na *conversão* — ver
-  `docs/BASIC_DIGNIFIED.md`, seção 2 — mas não confirmado no destaque).
+  `docs/BASIC_DIGNIFIED.md`, seção 2 — mas não confirmado no destaque,
+  mesma limitação do primeiro item desta lista: exige um editor
+  aberto).
 
 ## Linguagem (Dignified)
 

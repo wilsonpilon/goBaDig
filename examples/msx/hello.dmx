@@ -1,0 +1,12 @@
+## MSX hello world sample for Basic Dignified.
+## Demonstrates SCREEN/COLOR/WIDTH setup and the [?](x,y) macro.
+
+screen 0 :width 40 :key off
+color 15,1,1
+cls
+
+[?](10,10) "HELLO, MSX!"
+[?](6,12) "BASIC DIGNIFIED SUITE"
+
+{wait_key}
+if inkey$ = "" then goto {wait_key}

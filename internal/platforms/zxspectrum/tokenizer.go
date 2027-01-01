@@ -302,7 +302,7 @@ func EncodeText(text string, raw bool, model string) ([]byte, error) {
 					return nil, tokenizeErrorf(`Graphic escape must be within \80..\A4`)
 				}
 				if model == "128" && (code == int(model128Tokens["SPECTRUM"]) || code == int(model128Tokens["PLAY"])) {
-					return nil, tokenizeErrorf(`\A3/\A4 are the SPECTRUM/PLAY tokens with --sp_model 128; use \{XX} for the raw byte`)
+					return nil, tokenizeErrorf(`\A3/\A4 are the SPECTRUM/PLAY tokens with ##BB:SP_MODEL=128; use \{XX} for the raw byte`)
 				}
 				consumed = m[1]
 			}
@@ -316,7 +316,7 @@ func EncodeText(text string, raw bool, model string) ([]byte, error) {
 				return nil, tokenizeErrorf("Spectrum UDG escapes use %%A..%%U")
 			}
 			if model == "128" && (letter == 'T' || letter == 'U') {
-				return nil, tokenizeErrorf("UDG %%T/%%U are not available with --sp_model 128; those codes are the SPECTRUM/PLAY tokens")
+				return nil, tokenizeErrorf("UDG %%T/%%U are not available with ##BB:SP_MODEL=128; those codes are the SPECTRUM/PLAY tokens")
 			}
 			result = append(result, byte(144+int(letter-'A')))
 			index += 2
@@ -727,7 +727,7 @@ func tokenizeLine(text, model string) ([]byte, error) {
 			if code, ok := tokenCodes[keyword]; ok {
 				model128Only := model128Supported[keyword]
 				if model128Only && model != "128" {
-					return nil, tokenizeErrorf("%s requires --sp_model 128", keyword)
+					return nil, tokenizeErrorf("%s requires ##BB:SP_MODEL=128 in the source", keyword)
 				}
 				if !model128Only && !supported[keyword] {
 					return nil, tokenizeErrorf("%s is not supported in Spectrum v%s", keyword, moduleVersion)

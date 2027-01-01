@@ -5,33 +5,33 @@ Programas de exemplo em Basic Dignified, um conjunto por plataforma
 que cada módulo existir. Cada exemplo é descrito aqui e também em
 [`docs/MANUAL.md`](../docs/MANUAL.md#6-converter-um-programa-dignified).
 
-**Estado atual**: o conversor já existe e funciona nas 3 plataformas há
-várias versões (ver `OUTLINE.md`), mas estas pastas ainda não têm os
-exemplos Go-nativos copiados para dentro do repositório — só este
-README por plataforma. Os exemplos reais usados até aqui (compilação
-manual, validação byte a byte) continuam em
+**Estado atual**: todas as 3 plataformas têm exemplos reais dentro do
+repositório, testados contra o `goBaDig` atual (compilação real, não
+só leitura do fonte). Os exemplos partem de
 `badig/examples/<plataforma>/` (referência local do projeto Python
-original, não versionada — ver `docs/RESOURCES.md`); copiá-los para
-estas pastas, adaptados ao `goBaDig`, é item aberto (ver
-`docs/BACKLOG.md`).
+original, não versionada — ver `docs/RESOURCES.md`), adaptados onde o
+`goBaDig` diverge do conversor Python antigo (remtags obsoletas
+removidas, remtags hoje exigidas adicionadas, um recurso ainda não
+implementado documentado em vez de copiado).
 
 ## [`msx/`](msx/README.md)
 
-Baseado em `badig/examples/msx/` (fonte `CGK173`, um jogo completo —
-bom teste de carga real, mas extenso; pode valer criar um "hello world"
-MSX mais curto além dele).
+Dois exemplos curtos e originais (`hello.dmx`,
+`defines-and-loop.dmx`) — o `CGK173` de `badig/examples/msx/` (jogo
+completo de terceiros, com copyright e repositório próprios) foi
+deliberadamente deixado de fora; ver o README da pasta.
 
 ## [`zx81/`](zx81/README.md)
 
-Baseado em `badig/examples/zx81/` (`zx81-intro`, introdução básica;
-`mcode-ok`, demonstra `remx`/machine code embutido).
+`zx81-intro` (introdução básica) e `mcode-ok` (`remx`/machine code
+embutido), adaptados de `badig/examples/zx81/`.
 
 ## [`zxspectrum/`](zxspectrum/README.md)
 
-Baseado em `badig/examples/zxspectrum/` (`hello`, `colours`, `data`,
-`functions`, `graphics`, `native`, `play128`, `streams`) — o conjunto
-mais completo hoje, já com validação manual parcial documentada em
-`badig/OUTLINE.md`.
+`hello`, `colours`, `data`, `fn`, `functions`, `graphics`, `native`,
+`play128`, `streams` — todos os 8 exemplos de
+`badig/examples/zxspectrum/`, adaptados onde necessário (ver o README
+da pasta para o caso de `graphics`/`REMX` e `play128`/`SP_MODEL`).
 
 ## Convenção
 

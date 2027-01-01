@@ -482,8 +482,9 @@ exemplos Go-nativos existirem em `examples/zx81/` (ver
   Dignified), com nomes/parâmetros de 1 letra e `$` opcional — ver
   `badig/documentation/ZX_SPECTRUM.md` (referência local) para o
   detalhamento dos slots de parâmetro do ROM.
-- **Modelo 128K** (`SP_MODEL=48|128`, remtag ou flag): liga os tokens
-  nativos `SPECTRUM`/`PLAY`. Snapshots `.z80`/`.sna` só valem no 48K.
+- **Modelo 128K** (`##BB:SP_MODEL=128`, remtag - não há flag de linha
+  de comando equivalente): liga os tokens nativos `SPECTRUM`/`PLAY`.
+  Snapshots `.z80`/`.sna` só valem no 48K.
 - Alocação de variável "nome nativo + 1 letra por categoria" (seção 5)
   é específica deste dialeto.
 

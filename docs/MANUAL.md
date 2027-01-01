@@ -965,10 +965,8 @@ rodar `settings` depois confirma que o persistido continua o mesmo.
 Um valor inválido (`--initial-line abc`, `--convert-print nada`) é um
 erro claro, sem compilar nada.
 
-Exemplos de referência (fonte Dignified real, do projeto Python
-original, úteis para entender a sintaxe enquanto o conversor Go não
-existe) estão em `badig/examples/`. Os exemplos oficiais do projeto Go
-ficarão em [`examples/`](../examples/README.md), um por plataforma.
+Exemplos prontos para compilar, um conjunto por plataforma (MSX, ZX81,
+ZX Spectrum), estão em [`examples/`](../examples/README.md).
 
 ### Compilando Assembly com ASMSX (desde a `v1.50.0`)
 
