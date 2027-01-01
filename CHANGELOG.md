@@ -35,6 +35,70 @@ exata do pacote.
 
 ---
 
+## [2.2.0] — 2027-01-01 — bloco **FREE** (inalterado), feature **docs-pack** (build 0)
+
+Fecha o **Bloco 9** (`OUTLINE.md`, "Documentação e empacotamento") por
+completo: três documentos novos e uma avaliação de empacotamento
+multiplataforma. Sem mudança de bloco (ainda **FREE**).
+
+### `docs/BASIC_DIGNIFIED.md` (novo)
+
+Referência formal única da linguagem **Dignified**, com seções por
+dialeto (MSX, ZX81, ZX Spectrum) e exemplos usando a sintaxe real do
+`goBaDig` (`goBaDig arquivo.dmx`), em vez do `python badig.py` do
+projeto original. Substitui `badig/documentation/BASIC_DIGNIFIED.md`
+(cópia de referência local do Python original, não versionada) como
+fonte de verdade — aquele arquivo tinha conflitos de merge nunca
+resolvidos entre as branches antigas de ZX81 e ZX Spectrum, e descrevia
+também o **CoCo**, dialeto nunca portado para o goBaDig. Os conflitos
+foram tratados como obsoletos pelo novo texto, não resolvidos linha a
+linha dentro do arquivo antigo.
+
+### `docs/INSTALLATION.md` (novo)
+
+Guia de instalação sem nenhuma dependência de Python/venv/SkoolKit:
+baixar um release pronto, compilar a partir do código-fonte (Windows,
+com nota específica sobre Linux/macOS) e a lista de emuladores externos
+opcionais. `docs/MANUAL.md`, seção 2 ("Requisitos"), passou a apontar
+pra lá em vez de duplicar o conteúdo, e teve dois erros de conteúdo
+desatualizado corrigidos de passagem: o `.DSK` do MSX já estava
+implementado (marcado como "planejado"), e os snapshots `.Z80`/`.SNA`
+já não dependem de nada externo desde a `v2.0.0` (o texto antigo ainda
+falava em "dependência externa a definir").
+
+### `docs/BACKLOG.md` (novo)
+
+Itens candidatos a *issues* do GitHub, curados a partir do backlog do
+projeto Python original (`badig/documentation/IMPLEMENTATIONS.md`) —
+descartando tudo que já foi resolvido "de graça" pelo redesenho em Go
+(arquitetura, `OUTLINE.md` seção 5.2) e mantendo só o que continua um
+candidato real de trabalho: bugs de validação/destaque nunca
+confirmados como corrigidos, ideias de linguagem nunca implementadas
+(em nenhuma versão), um item de DignifieR, e empacotamento/distribuição
+(instalador nativo, build Linux/macOS publicado, Sublime Text, cópia
+dos exemplos reais para dentro do repositório).
+
+### Empacotamento de binário único
+
+Windows já estava completo (`build.ps1` + `dist/`, um executável único
+empacotado em `.zip`) antes deste bloco. Avaliação de Mac/Linux (sem
+implementação, como planejado em `OUTLINE.md`): a CLI e a TUI são Go
+puro e cruzam `GOOS`/`GOARCH` sem esforço; a GUI (Fyne) precisa de CGO +
+compilador C + bibliotecas gráficas do sistema operacional alvo em cada
+plataforma, sem cross-compile trivial a partir do Windows — registrado
+em `docs/BACKLOG.md` como item aberto, sem compromisso de prioridade.
+
+### Correções de passagem
+
+`docs/MANUAL.md` (seção 1): o parágrafo de compatibilidade ainda dizia
+que o sistema de remtags "falta de verdade", desatualizado desde a
+`v1.74.0` (remtags existem e funcionam). `examples/README.md`: dizia
+"o conversor ainda não existe", desatualizado desde o Bloco 1-4
+(`v1.20.0`+). `OUTLINE.md`: a linha "Versão publicada mais recente" no
+topo da seção "Estado atual" estava presa em `v1.77.0` havia várias
+releases — corrigida, com uma nota explícita sobre até onde o restante
+do parágrafo (não reescrito) é histórico.
+
 ## [2.1.0] — 2026-12-31 — bloco **FREE** (inalterado), feature **tui-polish** (build 0)
 
 Leva de correções e pequenas melhorias de usabilidade na TUI, todas
