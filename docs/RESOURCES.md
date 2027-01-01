@@ -219,13 +219,15 @@ do msx.org (CAS/DSK), nota técnica
 ### MSX Screen 0 New.ttf / CoCo Lower Clean.ttf
 
 - **O que é**: fontes TrueType que simulam a tela original do MSX/CoCo,
-  usadas pelos pacotes Sublime Text originais (`badig/msx/Sublime
-  Package/.../extras/`, `badig/coco/Sublime Package/.../extras/`).
+  usadas pelos pacotes Sublime Text originais do projeto Python
+  (`<plataforma>/Sublime Package/.../extras/`).
 - **Para que serve**: eventual tema/preview fiel ao charset original em
   editores (baixa prioridade, Bloco 10).
-- **Onde baixar**: já existem em `badig/msx/Sublime Package/.../extras/`
-  e `badig/coco/Sublime Package/.../extras/` — copiar de lá, não é um
-  download externo.
+- **Onde baixar**: estavam em `badig/msx/Sublime Package/.../extras/` e
+  `badig/coco/Sublime Package/.../extras/`, mas `badig/` foi removida
+  do disco em 2027-01-01 (v2.4.1) — nunca chegaram a ser copiadas pra
+  cá. Se este item for retomado, precisam ser re-obtidas (projeto
+  Python original do usuário, fora deste repositório) antes de copiar.
 - **Onde colocar**: `resource/fonts/msx-screen0.ttf`.
 
 ---
@@ -323,19 +325,28 @@ Não invente caminhos aqui; peça ao usuário quando chegar a hora.
 
 ---
 
-## Material do projeto Python original (`badig/`)
+## Material do projeto Python original (`badig/`) — **removido em 2027-01-01**
 
 O diretório `badig/` (projeto Python original + extensões ZX81/ZXSpectrum
-do usuário) existe **só localmente, em disco, como referência** de
+do usuário) existiu **só localmente, em disco, como referência** de
 arquitetura, especificação de dialeto e oráculo de testes (golden
-vectors) — não é um "recurso externo" no sentido desta página, mas
-também **não é parte do histórico do Git deste repositório**.
+vectors) — nunca foi um "recurso externo" no sentido desta página, e
+também **nunca foi parte do histórico do Git deste repositório**
+(estava listado em `.gitignore` desde 2026-11-05, decisão do usuário,
+para evitar que um `git add` amplo o incluísse por engano).
 
-**Decisão confirmada pelo usuário em 2026-11-05**: `badig/` nunca deve
-ser commitado — serve só de referência durante o port, nada além disso.
-Está listado em `.gitignore` para evitar que um `git add` amplo o inclua
-por engano. Quem for reproduzir o ambiente em outra máquina precisa
-copiar essa pasta manualmente (ela não vem do `git clone`).
+**Removido do disco em 2027-01-01** (`v2.4.1`), depois de uma auditoria
+completa (`OUTLINE.md`, Bloco FREE) confirmar que nenhuma parte do
+código do goBaDig depende mais dele — o último gap real (`remx`/`REMX`
+como diretiva Dignified, ZX81 e ZX Spectrum) foi fechado na mesma
+sessão. O único dialeto do projeto original nunca portado é o CoCo
+(fora de escopo, decisão do usuário — ver `OUTLINE.md`, seção 1);
+nenhum outro material de `badig/` ficou sem equivalente versionado
+neste repositório (documentação substituída pelos próprios docs do
+goBaDig, golden vectors copiados em `docs/golden-vectors/`, exemplos
+reais copiados em `examples/`). As referências a `badig/` que
+permanecem no resto deste documento e em outros docs do projeto são
+**histórico** — onde cada coisa veio, não onde procurá-la agora.
 
 ---
 

@@ -2,7 +2,8 @@
 
 > Itens candidatos a virar *issues* no GitHub, levantados a partir de
 > `badig/documentation/IMPLEMENTATIONS.md` (backlog do projeto Python
-> original, referência local não versionada — ver `docs/RESOURCES.md`).
+> original — `badig/` foi a referência local, não versionada, usada
+> durante o port; removida do disco na `v2.4.1`, ver `docs/RESOURCES.md`).
 > A maior parte do backlog original era específica da arquitetura
 > Python e já foi resolvida "de graça" pelo redesenho em Go (ver
 > `OUTLINE.md`, seção 5.2) — **não repetida aqui**. Esta página lista só
@@ -86,13 +87,13 @@ Ideias do backlog original, nunca implementadas em nenhuma versão
 
 ## Exemplos
 
-- **Copiar os exemplos reais para `examples/<plataforma>/`**: hoje
-  `examples/msx`, `examples/zx81` e `examples/zxspectrum` têm só um
-  `README.md` cada — os fontes de exemplo usados para validar o
-  conversor (byte a byte, contra o `badig.py` original) continuam em
-  `badig/examples/<plataforma>/` (referência local, não versionada).
-  Copiá-los para dentro do repositório, adaptados ao `goBaDig`, fecha
-  esse gap para quem faz só `git clone` (sem a pasta `badig/` local).
+- ~~**Copiar os exemplos reais para `examples/<plataforma>/`**~~ —
+  **feito na `v2.3.0`** (2027-01-01): `examples/msx`, `examples/zx81`
+  e `examples/zxspectrum` agora têm fontes reais de verdade, não só um
+  `README.md` cada, adaptados dos que validavam o conversor byte a byte
+  contra o `badig.py` original. `badig/` em si foi removida do disco na
+  `v2.4.1` (2027-01-01), depois de confirmado que nada no código
+  dependia dela continuar existindo (ver `OUTLINE.md`, Bloco FREE).
 
 ## Empacotamento e distribuição
 

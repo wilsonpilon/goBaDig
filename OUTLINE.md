@@ -355,6 +355,12 @@ para a reescrita.
 
 ## 2. Achado importante: estado real do repositório `badig/`
 
+> **Nota (2027-01-01)**: esta seção descreve `badig/` como ele existia
+> quando foi investigado pela primeira vez (2026-11-05/2026-11-20) -
+> histórico, mantido por contexto. A pasta em si foi removida do disco
+> em 2027-01-01 (`v2.4.1`), depois de confirmado que nada no código do
+> goBaDig dependia dela continuar existindo — ver Bloco FREE, seção 9.
+
 - O repositório Go (`goBaDig`) já tem releases publicados (ver
   `CHANGELOG.md`/`docs/releases/`). **`badig/` nunca é commitado** —
   decisão confirmada pelo usuário em 2026-11-05: ele existe só
@@ -5631,16 +5637,23 @@ todos fechados na mesma sessão:
   (Bloco 4) estava **desatualizado** - a feature já funcionava, só
   nunca tinha sido marcada `[x]`.
 
-Depois dessa rodada, `badig/` não tem mais nenhuma dependência de
+Depois dessa rodada, `badig/` não tinha mais nenhuma dependência de
 CÓDIGO real pendente (ver `docs/RESOURCES.md`/`docs/BACKLOG.md` pro
-resto: documentação já superada pelos docs do próprio goBaDig,
-vetores de ouro já copiados versionados em `docs/golden-vectors/`,
-código de referência ainda citado em comentários por rastreabilidade
-histórica, não por dependência funcional). O único dialeto nunca
-portado é o **CoCo** (`badig/coco/`) - decisão do usuário, permanece
-fora de escopo (seção 1) - `badig/` como um todo pode ficar só até o
-usuário decidir apagá-lo; nada no build ou nos testes depende dele
-continuar existindo neste disco.
+resto: documentação já superada pelos docs do próprio goBaDig, vetores
+de ouro já copiados versionados em `docs/golden-vectors/`, código de
+referência ainda citado em comentários por rastreabilidade histórica,
+não por dependência funcional). O único dialeto nunca portado foi o
+**CoCo** (`badig/coco/`) - decisão do usuário, permanece fora de
+escopo (seção 1), nunca teve relação com esta eliminação.
+
+- [x] **`badig/` removida do disco** - **feito em 2027-01-01**
+  (`v2.4.1`), a pedido do usuário, logo depois de confirmado o item
+  acima. A pasta não era versionada (`.gitignore`) nem parte do
+  histórico do Git deste repositório, então a remoção em si não gerou
+  nenhuma mudança de código - só as atualizações de documentação que
+  deixam de apontar pra ela como referência presente (`docs/
+  RESOURCES.md` e demais docs, ver `CHANGELOG.md`/`docs/releases/
+  v2.4.1.md`).
 
 ---
 

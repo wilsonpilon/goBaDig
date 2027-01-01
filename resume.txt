@@ -6356,3 +6356,94 @@ TestR25DisplaySyncsWithTUITheme,
 TestR25DisplaySyncFallsBackWithoutTUITheme,
 TestCtrlLForcesAFullRepaintWithoutDisturbingTheCurrentPage. Suite
 inteira (go build/vet/test) limpa. current/goBaDig.exe recompilado.
+
+MARCO "DOCS-PACK" (2027-01-01) - v2.2.0, bloco FREE inalterado, Bloco 9 fechado
+====================================================================
+
+Fecha o Bloco 9 (OUTLINE.md, "Documentacao e empacotamento") por
+completo: docs/BASIC_DIGNIFIED.md (novo, referencia formal unica da
+linguagem Dignified, substitui a copia Python original que tinha
+conflitos de merge nunca resolvidos entre as branches antigas de
+ZX81/ZX Spectrum), docs/INSTALLATION.md (novo, guia sem dependencia de
+Python/venv/SkoolKit), docs/BACKLOG.md (novo, curado do backlog do
+Python original, descartando tudo ja resolvido "de graca" pelo
+redesenho em Go). Avaliacao de empacotamento Mac/Linux: CLI/TUI cruzam
+GOOS/GOARCH sem esforco, GUI (Fyne/CGO) nao tem cross-compile trivial
+a partir do Windows - registrado como item aberto, sem compromisso.
+Tres correcoes de passagem em docs ja desatualizados (remtags,
+conversor, versao presa em v1.77.0 no topo do OUTLINE.md).
+
+MARCO "EXAMPLES-PACK" (2027-01-01) - v2.3.0, bloco FREE inalterado
+====================================================================
+
+Pedido do usuario: "crie os exemplos reais para todas as 3 plataformas
+na pasta indicada" - item que o v2.2.0 tinha deixado aberto em
+docs/BACKLOG.md. 13 exemplos (msx com 2, zx81 com 2, zxspectrum com 8)
+dentro do repositorio, compilando de verdade contra o goBaDig.exe
+atual - os de ZX81/ZX Spectrum adaptados de badig/examples/ (ainda
+existia nesse momento), os de MSX escritos do zero. CGK173 (MSX) ficou
+de fora deliberadamente - jogo completo de terceiro, copyright proprio.
+
+Dois bugs REAIS encontrados testando os exemplos (nao so lendo
+codigo) e corrigidos: (1) ENDIF nunca era removido pelo pass1Dignified
+- sobrevivia a conversao e virava uma linha BASIC classica invalida;
+(2) mensagem de erro do PLAY/SPECTRUM 128K citava uma flag de linha de
+comando (--sp_model) que nunca existiu - o mecanismo real sempre foi a
+remtag ##BB:SP_MODEL=128.
+
+Erro de processo nesta sessao: o primeiro commit acidentalmente
+incluiu 4 arquivos ja staged antes da sessao comecar (git commit
+commita o INDEX inteiro, nao so o que acabou de ser "git add"ado) -
+corrigido com git reset --soft HEAD~1 + git restore --staged antes de
+qualquer push, sem perda de trabalho.
+
+MARCO "REMX" (2027-01-01) - v2.4.0, bloco FREE inalterado
+====================================================================
+
+Disparado pelo usuario perguntando se dava pra descartar badig/ por
+completo ja. Auditoria do proprio Bloco FREE (OUTLINE.md) achou 3 gaps
+novos, todos fechados na mesma sessao:
+
+1. remx/REMX como diretiva Dignified, ZX81 e ZX Spectrum - NAO estava
+   implementado de verdade (so o tokenizer de baixo nivel sabia gerar
+   a linha REM, chamado direto, nao via um arquivo .dzx/.dzs comum).
+   Pior no ZX81: remx 0,256,"0" nao so falhava, era MAL INTERPRETADO
+   SILENCIOSAMENTE como atribuicao de variavel (virava "let
+   z0,256,\"0\"", lixo), sem erro algum - o exemplo ja publicado na
+   v2.3.0 (examples/zx81/mcode-ok.dzx) estava "compilando com sucesso"
+   gerando um programa incorreto. So apareceu comparando a SAIDA real
+   contra o badig.py de verdade rodando nesta maquina, nao so checando
+   o codigo de saida da compilacao.
+   Implementado como passo de texto puro em volta do pipeline inteiro
+   (internal/platforms/{zx81,zxspectrum}/remx.go): extrai "remx
+   <linha>,<contagem>[,<byte>]" sozinho numa linha ANTES do Lexer/
+   Parser rodarem (compile.go), reinsere a REM na linha absoluta pedida
+   DEPOIS que Generate ja rodou. Zero mudanca em internal/core.
+   examples/zxspectrum/graphics.dzs recuperou sua linha REMX 1000,32
+   (tinha sido omitida na v2.3.0 por falta de implementacao).
+2. Checkbox de "Suporte a modelo 128K" no Bloco 4 estava desatualizado
+   - a feature ja funcionava desde a v2.3.0, so nunca foi marcada [x].
+
+Disco ficou SEM ESPACO (E: a 0 GB livre) no meio do build.ps1 desta
+release - achado que dist/ tinha 8.1 GB em ~90 pastas de staging
+desempacotadas (uma por release ja buildado, build.ps1 nunca limpa
+depois de zipar). Perguntado ao usuario, que pediu pra apagar tudo
+(zips inclusive) exceto a release mais recente - liberou ~8 GB.
+
+MARCO "BADIG REMOVIDA" (2027-01-01) - v2.4.1, bloco FREE inalterado
+====================================================================
+
+Logo depois do v2.4.0 confirmar que nada no codigo dependia mais de
+badig/, usuario pediu pra remover a pasta. Era gitignored, nunca fez
+parte do historico do Git - remocao em si nao mudou codigo nenhum, so
+documentacao que apontava pra ela como referencia AINDA PRESENTE no
+disco (docs/RESOURCES.md, ponto central, reescrito pra passado; docs/
+BACKLOG.md, OUTLINE.md secao 2 e Bloco FREE marcados como historico/
+fechados). Deixado de fora deliberadamente: as dezenas de citacoes
+"adaptado de badig/X"/"substitui badig/X" espalhadas em
+docs/MANUAL.md, docs/BASIC_DIGNIFIED.md, editors/*/README.md,
+examples/*/README.md, CHANGELOG.md e docs/releases/*.md antigos -
+sao atribuicao historica de proveniencia, continuam verdadeiras mesmo
+com a pasta removida, reescrever todas seria so ruido. O unico dialeto
+nunca portado (CoCo) permanece fora de escopo, decisao do usuario,
+sem relacao com esta remocao.
