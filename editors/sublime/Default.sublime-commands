@@ -1,0 +1,37 @@
+[
+	{
+		"caption": "goBaDig: Converter arquivo atual",
+		"command": "build",
+		"args": {"variant": ""}
+	},
+	{
+		"caption": "goBaDig: Converter e executar no emulador padrão",
+		"command": "build",
+		"args": {"variant": "Converter e executar no emulador padrão"}
+	},
+	{
+		"caption": "goBaDig: Converter e executar (ZEsarUX)",
+		"command": "build",
+		"args": {"variant": "Converter e executar (ZEsarUX)"}
+	},
+	{
+		"caption": "goBaDig: Converter e executar (EightyOne)",
+		"command": "build",
+		"args": {"variant": "Converter e executar (EightyOne)"}
+	},
+	{
+		"caption": "goBaDig: Converter e executar (openMSX)",
+		"command": "build",
+		"args": {"variant": "Converter e executar (openMSX)"}
+	},
+	{
+		"caption": "goBaDig: Converter e executar (fMSX)",
+		"command": "build",
+		"args": {"variant": "Converter e executar (fMSX)"}
+	},
+	{
+		"caption": "goBaDig: Converter e executar (blueMSX+)",
+		"command": "build",
+		"args": {"variant": "Converter e executar (blueMSX+)"}
+	}
+]

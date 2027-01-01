@@ -5419,10 +5419,37 @@ Notepad++/UltraEdit (opcional, "se for possível").
 
 **Sublime Text:**
 
-- [ ] Portar build systems/syntaxes/snippets das 3 plataformas,
+- [x] Portar build systems/syntaxes/snippets das 3 plataformas,
   idealmente gerados da mesma fonte de verdade do VSIX. — **M**, **2**
+  — **feito em 2027-01-01**: pacote novo `editors/sublime/` (não
+  reaproveita/rebrand dos pacotes antigos em `badig/<plataforma>/
+  Sublime Package`, decisão espelhando a do VSIX único). As seis
+  gramáticas (`syntaxes/*.tmLanguage`, formato plist legado que o
+  Sublime Text 4 ainda carrega direto) são geradas por
+  `editors/sublime/scripts/convert_tmlanguage.py`, que converte
+  mecanicamente (via `plistlib`, sem reescrever regra nenhuma) as
+  mesmas `editors/vscode/syntaxes/*.tmLanguage.json` que alimentam o
+  VSIX — mesma fonte de verdade, sem duas definições divergentes.
+  Cada gramática tem um `.sublime-settings` companheiro só com as
+  extensões de arquivo associadas (convenção herdada dos pacotes
+  Sublime antigos do projeto). Um único `build/goBaDig.sublime-build`
+  cobre as 6 linguagens (`selector`) com variantes por emulador
+  (ZEsarUX/EightyOne/openMSX/fMSX/blueMSX+) e o mesmo `file_regex`
+  `arquivo:linha:coluna: error: mensagem` do `problemMatcher` do VSIX;
+  `Default.sublime-commands` espelha as mesmas ações na paleta de
+  comandos; `snippets/*.sublime-completions` portam os mesmos trechos
+  dos três modos Dignified; `config/*.tmPreferences` dá alternância de
+  comentário (`Ctrl+/`) por linguagem. Sem prompt interativo de
+  emulador (limitação de `.sublime-build` sem plugin Python dedicado) —
+  coberto por variantes estáticas em vez disso. Ver
+  `editors/sublime/README.md`.
 - [ ] Decidir sobre portar os temas/fontes existentes (hoje só
-  MSX/CoCo têm). — **B**, **3**
+  MSX/CoCo têm). — **B**, **3** — ainda em aberto; os 7 temas do MSX
+  já foram portados pro VSIX (decisão de 2026-12-30), Sublime ainda
+  não.
+- [ ] Publicação na Package Control (ou distribuição manual via
+  GitHub Releases, análogo ao VSIX). — **B** (processo), **2** — ver
+  `docs/BACKLOG.md`.
 
 **Editor próprio (Norton Editor 2.0) e outros:**
 
@@ -5490,7 +5517,6 @@ Notepad++/UltraEdit (opcional, "se for possível").
 
 - [ ] Extração/detokenização de binários (TAP/TZX/Z80/SNA/.p/.bmx → fonte
   numerada) — recurso novo, não existe em nenhuma plataforma hoje.
-- [ ] Suporte a Sublime Text (gerar a partir da mesma fonte do VSIX).
 - [ ] "Ultra compact code" (modo de otimização de saída).
 - [ ] Suporte a Microdrive/disco, NextBASIC, turbo, fitas multi-arquivo
   (Spectrum 128K avançado).

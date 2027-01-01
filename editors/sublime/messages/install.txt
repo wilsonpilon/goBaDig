@@ -1,0 +1,15 @@
+goBaDig for Sublime Text
+=========================
+
+Obrigado por instalar o pacote goBaDig (BASIC for MSX, ZX-81,
+ZX Spectrum). Ele adiciona realce de sintaxe e um build system para os
+seis modos de linguagem do goBaDig (Dignified + classic de cada
+plataforma).
+
+Antes de converter um arquivo (Ctrl+B / Cmd+B), garanta que o binário
+`goBaDig` esteja no PATH do sistema - veja docs/INSTALLATION.md no
+repositório https://github.com/wilsonpilon/goBaDig.
+
+Use "Ctrl+Shift+B" / "Cmd+Shift+B" (Build With...) para escolher uma
+das variantes que já convertem e abrem o emulador (ZEsarUX, EightyOne,
+openMSX, fMSX, blueMSX+).

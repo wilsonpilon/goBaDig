@@ -1,0 +1,30 @@
+{
+	"scope": "source.zx81-basic-dignified",
+	"completions":
+	[
+		{
+			"trigger": "for-next",
+			"contents": "for ${1:index} = ${2:0} to ${3:10}\n\t${4:}\nnext ${1:index}\n$0"
+		},
+		{
+			"trigger": "print-at",
+			"contents": "print at ${1:0},${2:0}; ${3:}"
+		},
+		{
+			"trigger": "loop-label",
+			"contents": "{${1:loop}}\n${2:}\ngoto {${1:loop}}"
+		},
+		{
+			"trigger": "if-goto",
+			"contents": "if ${1:condition} then goto {${2:label}}"
+		},
+		{
+			"trigger": "remx",
+			"contents": "remx ${1:1},${2:100}\n$0"
+		},
+		{
+			"trigger": "remtags",
+			"contents": "##BB:export_file=${1:}\n##BB:arguments=${2:}\n##BB:help=${3:}\n$0"
+		}
+	]
+}

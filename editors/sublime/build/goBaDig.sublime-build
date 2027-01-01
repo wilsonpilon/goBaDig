@@ -1,0 +1,33 @@
+{
+	"selector": "source.msx-basic-dignified, source.msx-basic-classic, source.zx81-basic-dignified, source.zx81-basic-classic, source.basic.spectrum, source.basic.spectrum.classic",
+	"cmd": ["goBaDig", "$file"],
+	"file_regex": "^(.*):([0-9]+):([0-9]+):\\s+error:\\s+(.*)$",
+	"working_dir": "$file_path",
+	"variants":
+	[
+		{
+			"name": "Converter e executar no emulador padrão",
+			"cmd": ["goBaDig", "--execute", "$file"]
+		},
+		{
+			"name": "Converter e executar (ZEsarUX)",
+			"cmd": ["goBaDig", "--execute", "--emulator", "zesarux", "$file"]
+		},
+		{
+			"name": "Converter e executar (EightyOne)",
+			"cmd": ["goBaDig", "--execute", "--emulator", "eightyone", "$file"]
+		},
+		{
+			"name": "Converter e executar (openMSX)",
+			"cmd": ["goBaDig", "--execute", "--emulator", "openmsx", "$file"]
+		},
+		{
+			"name": "Converter e executar (fMSX)",
+			"cmd": ["goBaDig", "--execute", "--emulator", "fmsx", "$file"]
+		},
+		{
+			"name": "Converter e executar (blueMSX+)",
+			"cmd": ["goBaDig", "--execute", "--emulator", "bluemsx+", "$file"]
+		}
+	]
+}

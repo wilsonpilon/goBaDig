@@ -1,0 +1,38 @@
+{
+	"scope": "source.basic.spectrum",
+	"completions":
+	[
+		{
+			"trigger": "deffn",
+			"contents": "DEF FN ${1:f}(${2:x})=${3:x*x}$0"
+		},
+		{
+			"trigger": "byte",
+			"contents": "\\\\{${1:00}}$0"
+		},
+		{
+			"trigger": "remx",
+			"contents": "REMX ${1:1000},${2:256}${3:,48}$0"
+		},
+		{
+			"trigger": "udg",
+			"contents": "FOR ${1:i}=0 TO 7\n    READ ${2:pixel}\n    POKE USR \"${3:A}\"+${1:i},${2:pixel}\nNEXT ${1:i}\nDATA ${4:60,66,165,129,165,153,66,60}\nPRINT \"%${3:A}\"$0"
+		},
+		{
+			"trigger": "for",
+			"contents": "FOR ${1:i}=1 TO ${2:10}\n    $0\nNEXT ${1:i}"
+		},
+		{
+			"trigger": "goto",
+			"contents": "GO TO {${1:label}}"
+		},
+		{
+			"trigger": "printat",
+			"contents": "[?](${1:row},${2:column}) \"${3:text}\"$0"
+		},
+		{
+			"trigger": "declarestr",
+			"contents": "DECLARE ${1:title}:${2:n}\nLET ${1:title}\\$=\"${3:text}\"$0"
+		}
+	]
+}

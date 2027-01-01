@@ -87,9 +87,15 @@ Ideias do backlog original, nunca implementadas em nenhuma versão
   (ver `docs/INSTALLATION.md`, seção 2.1) — mas nenhum pacote pronto
   (`dist/`-equivalente) é gerado ou publicado para essas plataformas
   ainda. `build.ps1` é Windows-only.
-- **Sublime Text**: portar build systems/syntaxes/snippets dos 3
-  dialetos (ver `OUTLINE.md`, Bloco 8) — confirmado objetivo real do
-  projeto, ainda não iniciado.
+- **Sublime Text**: pacote novo criado em `editors/sublime/`, feito e
+  fechado em 2027-01-01 (ver `OUTLINE.md`, Bloco 8). Itens que sobraram
+  em aberto: publicar na Package Control (ou distribuir manualmente via
+  GitHub Releases, análogo ao VSIX); portar os 7 temas do MSX (já
+  incluídos no VSIX, ainda não no pacote Sublime); um teste automatizado
+  de gramática (o VS Code tem `npm test` via `vscode-textmate`; o
+  Sublime não tem equivalente embutido, precisaria de um plugin/script
+  próprio); variante de build com prompt interativo de emulador
+  (hoje são variantes estáticas, uma por emulador suportado).
 - **Notepad++/UltraEdit**: avaliação de viabilidade de realce de
   sintaxe (UDL), prioridade baixa (ver `OUTLINE.md`, Bloco 8/10).
 
