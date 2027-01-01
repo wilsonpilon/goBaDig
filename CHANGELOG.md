@@ -35,6 +35,41 @@ exata do pacote.
 
 ---
 
+## [2.4.1] — 2027-01-01 — bloco **FREE** (inalterado), feature **remx** (build 1)
+
+`badig/` (o projeto Python original, referência local não versionada)
+removida do disco a pedido do usuário, logo depois do `v2.4.0`
+confirmar que nada no código do goBaDig dependia mais dela. Sem
+mudança de código - só documentação. Sem mudança de bloco/feature
+(continuação direta do `v2.4.0`, mesmo fechamento do Bloco FREE).
+
+### Documentação atualizada
+
+`docs/RESOURCES.md` — a seção central sobre `badig/` reescrita pro
+passado, registrando a remoção e a conclusão da auditoria (nada fica
+sem equivalente versionado, exceto o CoCo, fora de escopo). A nota
+sobre as fontes TrueType do Sublime Text (que ainda não tinham sido
+copiadas pra `resource/fonts/`) também atualizada - não tem mais como
+"copiar de lá" se for retomado.
+
+`docs/BACKLOG.md` — item "Copiar os exemplos reais" marcado como já
+feito (era de antes da `v2.3.0`, tinha ficado sem marcar); nota de
+cabeçalho atualizada.
+
+`OUTLINE.md` — seção 2 ("Achado importante: estado real do
+repositório `badig/`") marcada como histórico (descreve `badig/` como
+era investigado em 2026-11-05, não como existe agora - porque não
+existe mais); Bloco FREE ganhou um item novo fechando a remoção em si.
+
+As dezenas de citações "adaptado de `badig/X`"/"substitui
+`badig/X`" espalhadas em `docs/MANUAL.md`, `docs/BASIC_DIGNIFIED.md`,
+`editors/*/README.md`, `examples/*/README.md` e releases antigos deste
+próprio `CHANGELOG.md` foram deixadas como estão - são atribuição
+histórica de proveniência, continuam verdadeiras mesmo com a pasta
+removida.
+
+---
+
 ## [2.4.0] — 2027-01-01 — bloco **FREE** (inalterado), feature **remx** (build 0)
 
 `remx`/`REMX` (reserva de bytes crus numa linha REM absoluta)
