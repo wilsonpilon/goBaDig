@@ -5415,7 +5415,10 @@ Notepad++/UltraEdit (opcional, "se for possível").
   referência gitignored em `badig/` foi deixada como estava). `npm run
   package` (`vsce package`) também testado de ponta a ponta: VSIX de
   60 KB/38 arquivos, conteúdo conferido.
-- [ ] Publicação na loja oficial do VSCode. — **B** (processo), **1**
+- [x] Publicação na loja oficial do VSCode. — **B** (processo), **1**
+  — **feito**: `gobadig-editor` publicado pelo usuário na Marketplace
+  oficial (`marketplace.visualstudio.com/items?itemName=WilsonPilon.
+  gobadig-editor`), link já destacado no topo do `README.md`.
 
 **Sublime Text:**
 
