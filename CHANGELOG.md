@@ -35,6 +35,52 @@ exata do pacote.
 
 ---
 
+## [2.4.0] — 2027-01-01 — bloco **FREE** (inalterado), feature **remx** (build 0)
+
+`remx`/`REMX` (reserva de bytes crus numa linha REM absoluta)
+implementado como diretiva Dignified real para MSX e ZX Spectrum -
+item que faltava pra considerar `badig/` (o projeto Python original,
+referência local não versionada) sem nenhuma dependência de código
+pendente. Disparado pelo usuário perguntando se `badig/` já podia ser
+descartado por completo. Sem mudança de bloco (ainda **FREE**).
+
+### `remx` como diretiva Dignified (ZX81 e ZX Spectrum)
+
+Implementado como um passo de texto puro em volta do pipeline inteiro
+(`internal/platforms/{zx81,zxspectrum}/remx.go`): extrai cada
+`remx <linha>,<contagem>[,<byte>]` sozinho numa linha-fonte ANTES do
+Lexer/Parser rodarem, e reinsere a linha REM resultante na linha
+absoluta pedida DEPOIS que `Generate` já rendeu o programa inteiro,
+checando colisão com uma linha que o programa já usa. Os dois
+reaproveitam código já existente (`parseRemx`/`EncodeText`/
+`model128Tokens`) em vez de duplicar a lógica de bytes/escapes.
+Confirmado byte a byte contra o `badig.py` real rodando nesta máquina,
+para os dois dialetos.
+
+**Achado mais sério nesta rodada**: testando `examples/zx81/
+mcode-ok.dzx` de verdade (não só checando o código de saída da
+compilação), `remx` como diretiva Dignified não só não funcionava no
+ZX81 - era **mal interpretado silenciosamente**: `remx 0,256,"0"`
+virava `let z0,256,"0"` (lixo), sem erro algum. O exemplo já versionado
+desde a `v2.3.0` estava "compilando com sucesso" gerando um programa
+incorreto. `examples/zxspectrum/graphics.dzs` também ganhou de volta a
+sua linha `REMX 1000,32` (omitida na `v2.3.0` por não existir
+implementação ainda). Testes de regressão novos:
+`internal/platforms/zx81/remx_test.go`,
+`internal/platforms/zxspectrum/remx_test.go`.
+
+### `OUTLINE.md` atualizado
+
+Bloco FREE ganhou uma segunda rodada de auditoria registrando os 3
+achados desta sessão (os dois bugs acima, mais o checkbox já
+desatualizado de "Suporte a modelo 128K" no Bloco 4 - a feature já
+funcionava, só nunca tinha sido marcada `[x]`). Registra também que,
+depois desta rodada, `badig/` não tem mais nenhuma dependência de
+código pendente - só o CoCo (fora de escopo, decisão do usuário) nunca
+foi portado.
+
+---
+
 ## [2.3.0] — 2027-01-01 — bloco **FREE** (inalterado), feature **examples-pack** (build 0)
 
 Exemplos reais, testados por compilação de verdade contra o
