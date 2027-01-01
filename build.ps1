@@ -120,8 +120,9 @@ try {
     foreach ($f in @("README.md", "CHANGELOG.md", "LICENSE", "OUTLINE.md")) {
         Copy-Item (Join-Path $repoRoot $f) $pkgDir
     }
-    Copy-Item (Join-Path $repoRoot "docs\MANUAL.md") (Join-Path $pkgDir "docs\MANUAL.md")
-    Copy-Item (Join-Path $repoRoot "docs\RESOURCES.md") (Join-Path $pkgDir "docs\RESOURCES.md")
+    foreach ($d in @("MANUAL.md", "RESOURCES.md", "INSTALLATION.md", "BASIC_DIGNIFIED.md", "BACKLOG.md")) {
+        Copy-Item (Join-Path $repoRoot "docs\$d") (Join-Path $pkgDir "docs\$d")
+    }
 
     $releaseNotes = Join-Path $repoRoot "docs\releases\$tag.md"
     if (Test-Path $releaseNotes) {

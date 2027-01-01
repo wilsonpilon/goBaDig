@@ -33,7 +33,10 @@ de cada plataforma, pronto para rodar em um emulador.
 
 Três formas de uso: **CLI** (linha de comando, scriptável), **TUI**
 (terminal interativo, `tview`/`tcell`) e **GUI** (`Fyne`). Configuração,
-palavras-chave e opções ficam em **SQLite**.
+palavras-chave e opções ficam em **SQLite**. Para instalar, ver
+[`INSTALLATION.md`](INSTALLATION.md); para a referência completa da
+linguagem Dignified em si (sintaxe, por dialeto), ver
+[`BASIC_DIGNIFIED.md`](BASIC_DIGNIFIED.md).
 
 **Compatibilidade com o BADIG Python original** (auditoria de
 2026-11-28, CLI/TUI - ver `OUTLINE.md`, início da seção 7, para o
@@ -48,33 +51,34 @@ validado byte a byte contra saída real do `badig.py`. Desde então
 `CAPITALIZE_ALL`, os 5 relatórios de depuração (`LABEL_REPORT`/
 `LINE_REPORT`/`VARIABLE_REPORT`/`LEXER_REPORT`/`PARSER_REPORT`) e
 `VERBOSE_LEVEL` também chegam de verdade na compilação - ver seção 6
-abaixo. O que falta de verdade hoje é o sistema de "remtags"
-(configuração embutida no código-fonte, substituído por design pelo
-catálogo SQLite + flags de CLI) - não falha de fidelidade do dialeto
-em si. `DignifieR` (conversão reversa) já está disponível pras 3
-plataformas (ver seção 6 abaixo); monitoramento de erro em tempo real
-no emulador continua fora de escopo.
+abaixo. O sistema de **remtags** (configuração embutida no
+código-fonte via `##BB:nome=valor`) chegou na `v1.74.0`, fechando o
+último gap de fidelidade conhecido. `DignifieR` (conversão reversa) já
+está disponível pras 3 plataformas (ver seção 6 abaixo); monitoramento
+de erro em tempo real no emulador continua fora de escopo.
 
 ## 2. Requisitos
 
-**(pendente de confirmação final — ver `OUTLINE.md` seção "Perguntas em
-aberto")**
+Guia completo de instalação em [`INSTALLATION.md`](INSTALLATION.md) —
+resumo:
 
-- Nenhuma dependência de Python/venv é necessária para o caminho
-  principal (texto → BASIC numerado → binário/fita) — diferente do
-  projeto original.
+- **Nenhuma dependência de Python/venv/SkoolKit** para nenhum caminho
+  do goBaDig (texto → BASIC numerado → binário/fita/snapshot) —
+  diferente do projeto original. Os snapshots `.Z80`/`.SNA` do ZX
+  Spectrum, em particular, são gerados nativamente em Go desde a
+  `v2.0.0`, sem nenhuma dependência externa (ver seção 6 abaixo).
 - Emuladores externos continuam sendo instalação manual do usuário, por
   plataforma (ver [`RESOURCES.md`](RESOURCES.md) para links, licenças e
   observações de cada um):
   - MSX: openMSX ou fMSX
-  - ZX81: EightyOne (Windows), ZEsarUX ou sz81/XZ81 (Linux)
+  - ZX81: EightyOne (Windows), ZEsarUX ou sz81 (Linux)
   - ZX Spectrum: EightyOne (Windows), Spectaculator (Windows) ou ZEsarUX
-- Formatos de mídia/fita/disco suportados, por plataforma: MSX (`.BMX`,
-  `.CAS`, `.DSK` — os dois últimos planejados); ZX81 (`.p`, `.81`,
-  `.p81` — os dois últimos planejados); ZX Spectrum (`.TAP`, `.TZX`,
-  `.Z80`, `.SNA`, `.DSK` +3 — os dois últimos planejados).
-- Snapshots Z80/SNA do ZX Spectrum (opcional, fase tardia): dependência
-  externa a definir (ver `OUTLINE.md`, Bloco 4).
+- Formatos de mídia/fita/disco suportados hoje, por plataforma: MSX
+  (`.BMX`, `.CAS`, `.DSK` — este último implementado em
+  `internal/platforms/msx/dsk`); ZX81 (`.p`; `.81`/`.p81` continuam
+  planejados); ZX Spectrum (`.TAP`, `.TZX`, `.Z80`, `.SNA` — os dois
+  últimos só no modelo 48K; `.DSK` +3 continua planejado, baixa
+  prioridade).
 
 ## 3. Download
 

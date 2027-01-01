@@ -113,8 +113,11 @@ para compilar estão no repositório.
 ## Documentação
 
 - [`OUTLINE.md`](OUTLINE.md) — arquitetura e próximos passos do projeto.
-- [`docs/MANUAL.md`](docs/MANUAL.md) — download, execução, conversão e integração com editores.
+- [`docs/INSTALLATION.md`](docs/INSTALLATION.md) — instalação (binário pronto ou a partir do código-fonte).
+- [`docs/MANUAL.md`](docs/MANUAL.md) — execução, conversão e integração com editores.
+- [`docs/BASIC_DIGNIFIED.md`](docs/BASIC_DIGNIFIED.md) — referência completa da linguagem Dignified.
 - [`docs/RESOURCES.md`](docs/RESOURCES.md) — recursos externos e emuladores.
+- [`docs/BACKLOG.md`](docs/BACKLOG.md) — itens candidatos a issues no GitHub.
 - [`CHANGELOG.md`](CHANGELOG.md) — histórico de versões.
 - [`examples/`](examples/README.md) — estrutura dos exemplos por plataforma.
 

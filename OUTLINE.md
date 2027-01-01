@@ -19,8 +19,24 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v1.77.0`** (bloco `NEW`, feature
-`gui-final`) — 2026-12-21. **Blocos 0-7 completos**
+**Versão publicada mais recente: `v2.2.0`** (bloco `FREE`, feature
+`docs-pack`) — 2027-01-01. **Bloco 9 (documentação e empacotamento)
+fechado por completo** nesta versão — ver o detalhamento no Bloco 9,
+seção 7, abaixo. Resumo: `docs/BASIC_DIGNIFIED.md` (nova referência
+formal da linguagem, substituindo a cópia local do projeto Python
+original como fonte de verdade), `docs/INSTALLATION.md` (novo, sem
+Python/venv/SkoolKit), `docs/BACKLOG.md` (novo, curado a partir do
+backlog do Python original) e o empacotamento de binário único
+(Windows, já completo; Mac/Linux avaliado e registrado como item
+aberto). O restante deste parágrafo "Estado atual" descreve o histórico
+até a `v1.77.0` e não foi reescrito — ver `CHANGELOG.md` (entrada mais
+recente no topo) e os MARCOs de `resume.txt` para o que aconteceu
+depois (Bloco 5 Fase 4, Bloco FREE, `tui-polish`) até chegar aqui.
+
+---
+
+**Histórico até a `v1.77.0`** (texto original desta seção, preservado
+sem reescrita): **Blocos 0-7 completos**
 (fundamentos, núcleo do motor, MSX, ZX81, ZX Spectrum, CLI, TUI, GUI).
 **Bloco 7 (GUI)** fechado na `v1.77.0`: FileManager, editor WibEdit
 integrado com **as 5 fases concluídas** (`v1.73.1`:
@@ -5438,14 +5454,37 @@ Notepad++/UltraEdit (opcional, "se for possível").
 
 ### Bloco 9 — Documentação e empacotamento
 
-- [ ] Reescrever `BASIC_DIGNIFIED.md` como gramática formal única com
+**Fechado por completo em 2027-01-01** (`v2.2.0`, feature `docs-pack`).
+
+- [x] Reescrever `BASIC_DIGNIFIED.md` como gramática formal única com
   seções por dialeto (resolver os merge conflicts pendentes antes ou
-  tratá-los como obsoletos pelo novo texto). — **M**, **2**
-- [ ] `INSTALLATION.md` novo: sem Python/venv/SkoolKit obrigatório — só
-  os emuladores externos continuam sendo "instalação manual". — **B**, **2**
-- [ ] Backlog/issues a partir de `IMPLEMENTATIONS.md` (ver seção 5.2). — **B**, **2**
-- [ ] Empacotamento de binário único (Windows prioritário, avaliar
-  Mac/Linux depois). — **M**, **2**
+  tratá-los como obsoletos pelo novo texto). — **M**, **2** — **feito**:
+  `docs/BASIC_DIGNIFIED.md` (novo), cobrindo MSX/ZX81/ZX Spectrum com
+  exemplos usando a sintaxe real do `goBaDig` (não mais `python
+  badig.py`). CoCo, nunca portado, foi deixado de fora. Os conflitos de
+  merge antigos (`badig/documentation/BASIC_DIGNIFIED.md`, referência
+  local não versionada) foram tratados como obsoletos pelo novo texto,
+  não resolvidos linha a linha — a opção explicitamente prevista acima.
+- [x] `INSTALLATION.md` novo: sem Python/venv/SkoolKit obrigatório — só
+  os emuladores externos continuam sendo "instalação manual". — **B**,
+  **2** — **feito**: `docs/INSTALLATION.md`, cobre release pronto,
+  compilação a partir do código-fonte (Windows/Linux/macOS) e a lista
+  de emuladores opcionais; `docs/MANUAL.md` seção 2 atualizada para
+  apontar pra lá em vez de duplicar o conteúdo.
+- [x] Backlog/issues a partir de `IMPLEMENTATIONS.md` (ver seção 5.2). —
+  **B**, **2** — **feito**: `docs/BACKLOG.md`, curado a partir do
+  backlog do Python original, descartando o que já foi resolvido "de
+  graça" pelo redesenho em Go (seção 5.2) e mantendo só os itens que
+  continuam candidatos reais de trabalho.
+- [x] Empacotamento de binário único (Windows prioritário, avaliar
+  Mac/Linux depois). — **M**, **2** — **Windows já completo** desde
+  antes deste bloco (`build.ps1` + `dist/`, um executável único + zip).
+  **Mac/Linux avaliado** (não implementado, como planejado): CLI/TUI
+  são Go puro e cruzam `GOOS`/`GOARCH` sem esforço extra; a GUI (Fyne)
+  exige CGO + compilador C + bibliotecas gráficas do SO alvo em cada
+  plataforma (sem cross-compile trivial a partir do Windows) — ver
+  `docs/INSTALLATION.md`, seção 2.1, e `docs/BACKLOG.md` (instalador
+  nativo/pacote Linux-macOS publicado, registrado como item aberto).
 
 ### Bloco 10 — Itens opcionais/tardios (prioridade 3, não bloqueiam v1)
 

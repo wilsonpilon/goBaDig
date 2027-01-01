@@ -1,0 +1,107 @@
+# Backlog
+
+> Itens candidatos a virar *issues* no GitHub, levantados a partir de
+> `badig/documentation/IMPLEMENTATIONS.md` (backlog do projeto Python
+> original, referência local não versionada — ver `docs/RESOURCES.md`).
+> A maior parte do backlog original era específica da arquitetura
+> Python e já foi resolvida "de graça" pelo redesenho em Go (ver
+> `OUTLINE.md`, seção 5.2) — **não repetida aqui**. Esta página lista só
+> o que **ainda não existe** no goBaDig e continua um candidato real de
+> trabalho futuro.
+
+## Validação/correção (editor e conversão)
+
+Itens do Python original nunca confirmados como corrigidos, e ainda não
+verificados contra o comportamento atual do goBaDig — candidatos a
+regressão a escrever antes de fechar ou descartar cada um:
+
+- **Destaque de sintaxe de identificadores inválidos começando por
+  número**: toggles, labels, `~`, declares, funções e variáveis de
+  nome longo cujo nome começa com um dígito deveriam destacar como
+  erro no editor (WibEdit e extensões externas). Não confirmado no
+  destaque atual (`internal/editor`, `editors/vscode/syntaxes/`).
+- **Mesmo caso na conversão**: identificadores inválidos começando por
+  número deveriam gerar erro de compilação, não resultado silencioso e
+  incorreto. Não há teste cobrindo esse caso especificamente em
+  `internal/core`/`internal/platforms/*`.
+- **`ENDIF` depois de um `:` em outra linha**: no Python original, um
+  `ENDIF` era removido incorretamente junto com a linha seguinte caso
+  estivesse logo após um `:`. Não verificado contra o parser Go.
+- **Colchetes em identificador de `define`**: `[`/`]` dentro do nome de
+  um `define` deveria ser erro claro, não aceito silenciosamente.
+- **Números hexadecimais colados a palavras `a`-`f`**: o destaque de
+  sintaxe pode "vazar" do número hex para dentro da palavra seguinte
+  quando os dois estão colados (já resolvido na *conversão* — ver
+  `docs/BASIC_DIGNIFIED.md`, seção 2 — mas não confirmado no destaque).
+
+## Linguagem (Dignified)
+
+Ideias do backlog original, nunca implementadas em nenhuma versão
+(Python ou Go) — features reais, não débito técnico:
+
+- **`define` com múltiplas variáveis posicionais**: hoje um `define` só
+  aceita um placeholder `[]` por definição; permitir mais de um
+  (`define [nome][a=[1],b=[2]]`, por exemplo) é ideia aberta, nunca
+  implementada.
+- **Aviso ao usar um `define` sem argumento quando um é esperado**: o
+  comportamento atual usa o valor padrão silenciosamente; um aviso
+  explícito nesse caso é só uma ideia.
+- **Identificador de `define` começando com `_`**: hoje, como em
+  labels/variáveis, não pode começar com número nem ser só números,
+  mas começar com `_` nunca foi avaliado explicitamente.
+- **Remtag para "full speed when loading" no openMSX**: liga/desliga
+  via código-fonte, sem precisar do `.ini`/opção equivalente.
+- **Remtag para passar argumentos arbitrários a um emulador**: idem
+  acima, para qualquer parâmetro de linha de comando do emulador, não
+  só os já cobertos pelo catálogo de opções.
+
+## DignifieR (conversão reversa)
+
+- **Reconhecer `LOCATE x,y:PRINT` (MSX) / `PRINT AT row,col;` já
+  convertidos e reescrevê-los de volta como `[?](x,y)`**: hoje o
+  DignifieR normaliza texto e resolve labels/variáveis (ver
+  `docs/MANUAL.md`, seção 6), mas não detecta esse padrão específico
+  para "comprimir" de volta ao macro de posicionamento. Ideia do
+  backlog original, nunca implementada em nenhuma versão.
+
+## Exemplos
+
+- **Copiar os exemplos reais para `examples/<plataforma>/`**: hoje
+  `examples/msx`, `examples/zx81` e `examples/zxspectrum` têm só um
+  `README.md` cada — os fontes de exemplo usados para validar o
+  conversor (byte a byte, contra o `badig.py` original) continuam em
+  `badig/examples/<plataforma>/` (referência local, não versionada).
+  Copiá-los para dentro do repositório, adaptados ao `goBaDig`, fecha
+  esse gap para quem faz só `git clone` (sem a pasta `badig/` local).
+
+## Empacotamento e distribuição
+
+- **Instalador nativo** (não só o `.zip` de `dist/`): um `.msi`/`.exe`
+  de instalação no Windows, e formatos equivalentes para quando
+  Linux/macOS forem avaliados (ver `OUTLINE.md`, Bloco 9, item de
+  empacotamento de binário único). Ideia aberta, sem compromisso de
+  prioridade.
+- **Build Linux/macOS publicado**: hoje `go build ./cmd/goBaDig`
+  compila CLI/TUI em qualquer SO suportado pelo Go, e a GUI também
+  compila dado um compilador C e as bibliotecas gráficas do sistema
+  (ver `docs/INSTALLATION.md`, seção 2.1) — mas nenhum pacote pronto
+  (`dist/`-equivalente) é gerado ou publicado para essas plataformas
+  ainda. `build.ps1` é Windows-only.
+- **Sublime Text**: portar build systems/syntaxes/snippets dos 3
+  dialetos (ver `OUTLINE.md`, Bloco 8) — confirmado objetivo real do
+  projeto, ainda não iniciado.
+- **Notepad++/UltraEdit**: avaliação de viabilidade de realce de
+  sintaxe (UDL), prioridade baixa (ver `OUTLINE.md`, Bloco 8/10).
+
+## Fora de escopo (decisão já tomada, não reabrir sem pedido explícito)
+
+Registrado aqui só para não perder o item do backlog original, não
+como trabalho pendente:
+
+- Ferramenta para atualizar código Dignified de uma versão antiga para
+  outra — não se aplica ao esquema de versionamento do goBaDig.
+- `EM_MONITOR`/monitoramento de execução em tempo real fora do MSX/
+  openMSX — avaliado e descartado por ora (ver `OUTLINE.md`, Bloco
+  FREE).
+- Tudo relacionado ao dialeto **CoCo** — nunca portado para o goBaDig
+  e fora de escopo (ver `OUTLINE.md`, seção 1).

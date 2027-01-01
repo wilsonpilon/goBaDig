@@ -5,11 +5,15 @@ Programas de exemplo em Basic Dignified, um conjunto por plataforma
 que cada módulo existir. Cada exemplo é descrito aqui e também em
 [`docs/MANUAL.md`](../docs/MANUAL.md#6-converter-um-programa-dignified).
 
-**Estado atual**: pastas criadas, ainda sem exemplos Go-nativos — o
-conversor ainda não existe (ver `OUTLINE.md`). Os exemplos reais serão
-adaptados a partir dos exemplos do projeto Python original
-(`badig/examples/<plataforma>/`), que já cobrem os casos abaixo e
-continuam a referência até estes diretórios serem preenchidos.
+**Estado atual**: o conversor já existe e funciona nas 3 plataformas há
+várias versões (ver `OUTLINE.md`), mas estas pastas ainda não têm os
+exemplos Go-nativos copiados para dentro do repositório — só este
+README por plataforma. Os exemplos reais usados até aqui (compilação
+manual, validação byte a byte) continuam em
+`badig/examples/<plataforma>/` (referência local do projeto Python
+original, não versionada — ver `docs/RESOURCES.md`); copiá-los para
+estas pastas, adaptados ao `goBaDig`, é item aberto (ver
+`docs/BACKLOG.md`).
 
 ## [`msx/`](msx/README.md)
 
