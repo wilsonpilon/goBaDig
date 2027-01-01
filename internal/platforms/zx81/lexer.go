@@ -38,9 +38,13 @@ const (
 //   - "PRINT AT"'s own `[?](row,col)` builtin-define expansion and the
 //     "LET" implicit-insertion rule in generate() - both Parser-stage
 //     work (Stage 3 of the roadmap), not the Lexer's.
-//   - remx (reserve raw bytes inside a REM line) - also Parser-stage
-//     (a Dignified-level directive, Stage 3), though the tokenizer's
-//     own remx handling (Stage 1) already exists independently.
+//   - remx (reserve raw bytes inside a REM line) - implemented, but
+//     not here: remx.go extracts it from the raw source lines before
+//     this Lexer (or anything else in the pipeline) ever sees them,
+//     then splices the resulting REM back into the generated listing
+//     after Generate runs (compile.go) - mirrors preprocess()/
+//     postprocess() in badig_zx81.py, which bypass the Lexer/Parser
+//     the exact same way.
 //   - Numbered-listing detection/renumbering (dignify_numbered) -
 //     explicitly deferred, documented in the plan's roadmap as a
 //     later, optional Etapa 6.

@@ -12,5 +12,5 @@ PRINT "%A"
 PRINT "UDGS A-U"
 PRINT "%A%B%C%D%E%F%G%H%I%J%K%L%M%N%O%P%Q%R%S%T%U"
 STOP
-## REMX is not implemented yet for ZX Spectrum in goBaDig (see OUTLINE.md) - left out here on purpose.
+REMX 1000,32
 

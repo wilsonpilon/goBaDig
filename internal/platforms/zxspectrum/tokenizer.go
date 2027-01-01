@@ -10,15 +10,11 @@
 // read in full this session), confirmed against its own test vectors
 // (badig/zxspectrum/test_zxspectrum.py's TokenizerTests/TapeTests).
 //
-// REMX is deliberately NOT ported in this slice (same scope decision
-// already made for ZX81 - see zx81/tokenizer.go's own package comment
-// history in OUTLINE.md, Bloco 3): badig_zxspectrum.py's own REMX
-// lives entirely at the Dignified Parser level (Pass1 + a postprocess-
-// style reinsertion that bypasses normal line numbering), unlike
-// ZX81's own REMX, which the tokenizer itself recognizes as a special
-// line prefix. There is no tokenizer-level REMX surface to port here
-// at all - revisit together with the Parser (Etapa 3), if a real
-// program ever needs it.
+// REMX has no tokenizer-level surface at all (unlike ZX81, whose
+// tokenizer recognizes a "remx" line prefix directly): it is
+// implemented instead as a text preprocess/postprocess step around
+// the whole pipeline (remx.go, compile.go) - ver remx.go's own doc
+// comment.
 package zxspectrum
 
 import (

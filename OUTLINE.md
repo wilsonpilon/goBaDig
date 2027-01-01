@@ -3258,18 +3258,32 @@ ainda não chamam nenhum desses comandos.
   tokenizer** (`programImage`, `internal/platforms/zx81/tokenizer.go`,
   v1.29.0) — `Tokenize()` já devolve a imagem completa, não só o
   bytecode do programa.
-- [ ] `remx` (diretiva Dignified, reserva bytes crus numa linha REM) +
-  renumeração de listagem numerada colada direto (`dignify_numbered`,
-  rejeição de salto computado) — **adiado da Etapa 3 do Parser**
-  (2026-11-24): as duas são `preprocess`/`postprocess` no Python,
-  hooks que envolvem o pipeline INTEIRO (antes do lexer / depois do
-  `generate()` já renderizado), não passes do `Parser` — exigiriam uma
+- [x] `remx` (diretiva Dignified, reserva bytes crus numa linha REM).
+  — **M**, **2** — **feito em 2027-01-01** (Bloco FREE): achado
+  testando `examples/zx81/mcode-ok.dzx` de verdade que `remx` como
+  diretiva Dignified não era reconhecido nem rejeitado — era mal
+  interpretado silenciosamente como uma atribuição de variável
+  (`remx 0,256,"0"` virava `let z0,256,"0"`, lixo). A ideia original
+  de 2026-11-24 abaixo (exigiria um hook de pipeline inteiro,
+  "preprocess"/"postprocess" como no Python) acabou não sendo
+  necessária: implementado como um passo de texto puro em
+  `internal/platforms/zx81/remx.go`, rodando fora do Lexer/Parser por
+  completo — extrai cada `remx <linha>,<contagem>[,<byte>]` sozinho
+  numa linha ANTES de tudo (`compile.go`, logo após carregar o
+  arquivo), e reinsere a linha REM resultante na linha absoluta pedida
+  DEPOIS que `Generate` já rodou, checando colisão com uma linha que o
+  programa normal já usa. Mesma estratégia adotada para o Spectrum
+  (Bloco 4, abaixo) — as duas reusam o `parseRemx`/`remxLine` que o
+  tokenizer (Etapa 1) já tinha. Confirmado byte a byte contra o
+  `badig.py` real rodando nesta máquina. Testes:
+  `internal/platforms/zx81/remx_test.go`.
+- [ ] Renumeração de listagem numerada colada direto
+  (`dignify_numbered`, rejeição de salto computado) — **adiado da
+  Etapa 3 do Parser** (2026-11-24): é `preprocess` no Python, um hook
+  que envolve o pipeline inteiro antes do lexer — exigiria uma
   evolução de arquitetura maior que a já feita pro `PRINT AT`
   (`BuiltinDefine.Expand`), e nenhum programa ZX81 real ainda precisa
-  de nenhuma das duas. O tokenizer (Etapa 1) já sabe gerar a linha REM
-  de `remx` sozinho (`remxLine`/`parseRemx`, `tokenizer.go`) — só falta
-  o reconhecimento como diretiva Dignified e a reinserção pós-`generate`.
-  — **M**, **2**
+  dela. — **M**, **2**
 - [x] Portar DignifieR ZX81. — **M**, **2**
   — **feito em 2026-12-09 (`v1.66.0`)**. `Dignify` (novo
   `internal/platforms/zx81/dignify.go`) porta `dignify()`/
@@ -3574,7 +3588,15 @@ ainda não chamam nenhum desses comandos.
   vetor transcrito à mão (um espaço esquecido em 2 lugares), não na
   implementação; corrigido no teste, não no código. `go build`/`go
   vet`/`gofmt`/`go test ./...` limpos no repo inteiro.
-- [ ] REMX com fill configurável. — **B**, **2**
+- [x] REMX com fill configurável. — **B**, **2** — **feito em
+  2027-01-01** (Bloco FREE) — mesmo passo de texto puro implementado
+  pro ZX81 (ver Bloco 3 acima): `internal/platforms/zxspectrum/
+  remx.go`, reaproveitando `EncodeText`/`model128Tokens` já existentes
+  pra resolver o argumento de fill e renderizar o byte de volta pro
+  payload da REM (inclusive o caso especial dos tokens SPECTRUM/PLAY
+  sob `SP_MODEL=128`). Confirmado byte a byte contra o `badig.py` real
+  usando `examples/zxspectrum/graphics.dzs` (`REMX 1000,32`). Testes:
+  `internal/platforms/zxspectrum/remx_test.go`.
 - [x] Empacotamento TAP e TZX (100% mecânico). — **B**, **1** —
   **feito em 2026-11-26** (`internal/platforms/zxspectrum/tape.go`,
   v1.34.0, junto com o tokenizer acima — sem motivo pra separar numa
@@ -3629,7 +3651,12 @@ ainda não chamam nenhum desses comandos.
   breakpoint em `PC=0008H`, ler `PPC`/`SUBPPC`/`ERR_NR` — já avaliado
   viável no Bloco 0, ainda não implementado (a integração acima só
   abre o emulador, sem usar o protocolo ZRCP em si). — **A**, **2**
-- [ ] Suporte a modelo 128K (tokens SPECTRUM/PLAY). — **M**, **2**
+- [x] Suporte a modelo 128K (tokens SPECTRUM/PLAY). — **M**, **2** —
+  **já estava feito**, achado auditando este checklist em 2027-01-01
+  (Bloco FREE): `##BB:SP_MODEL=128` já liga `SPECTRUM`/`PLAY` (`model
+  128Tokens`, `internal/platforms/zxspectrum/tokenizer.go`), este item
+  só nunca tinha sido marcado. Confirmado compilando `examples/
+  zxspectrum/play128.dzs` de verdade.
 - [ ] `.DSK` de disco +3 (opcional, baixa prioridade). — **A**, **3**
 - [ ] Investigar/corrigir o bug de freeze do launcher 128K do EightyOne
   (pode ser mais fácil de diagnosticar com `exec`/pipes do Go do que foi
@@ -5581,6 +5608,39 @@ anterior.
   zero ganho prático imediato. Reabrir só se/quando houver uso real em
   outro SO, ou se o backend ZRCP (ZEsarUX, seção 5.3) cobrir a mesma
   necessidade por outra via.
+
+**Segunda rodada, 2027-01-01**, disparada pelo usuário perguntando se
+`badig/` (a pasta Python local, não versionada) já podia ser descartada
+por completo. Essa pergunta levou a testar os exemplos reais de
+verdade (não só ler o código), o que achou 3 gaps reais, dessa vez
+todos fechados na mesma sessão:
+
+- [x] **`remx`/`REMX` como diretiva Dignified, MSX e ZX Spectrum** —
+  ver Bloco 3 e Bloco 4 acima (`internal/platforms/{zx81,zxspectrum}/
+  remx.go`). O achado mais sério dos três: pra ZX81, `remx` não só não
+  funcionava, era **mal interpretado silenciosamente** como atribuição
+  de variável - o exemplo já versionado `examples/zx81/mcode-ok.dzx`
+  estava sendo aceito sem erro algum, gerando um programa incorreto
+  (confirmado só depois de comparar a saída de verdade contra o
+  `badig.py` real, não só checar o código de saída da compilação).
+- [x] **Mensagem de erro do `PLAY`/`SPECTRUM` citava uma flag de linha
+  de comando (`--sp_model 128`) que nunca existiu** — o mecanismo real
+  sempre foi a remtag `##BB:SP_MODEL=128`. Corrigida em
+  `internal/platforms/zxspectrum/tokenizer.go` (release `v2.3.0`).
+- [x] Checkbox de "Suporte a modelo 128K (tokens SPECTRUM/PLAY)"
+  (Bloco 4) estava **desatualizado** - a feature já funcionava, só
+  nunca tinha sido marcada `[x]`.
+
+Depois dessa rodada, `badig/` não tem mais nenhuma dependência de
+CÓDIGO real pendente (ver `docs/RESOURCES.md`/`docs/BACKLOG.md` pro
+resto: documentação já superada pelos docs do próprio goBaDig,
+vetores de ouro já copiados versionados em `docs/golden-vectors/`,
+código de referência ainda citado em comentários por rastreabilidade
+histórica, não por dependência funcional). O único dialeto nunca
+portado é o **CoCo** (`badig/coco/`) - decisão do usuário, permanece
+fora de escopo (seção 1) - `badig/` como um todo pode ficar só até o
+usuário decidir apagá-lo; nada no build ou nos testes depende dele
+continuar existindo neste disco.
 
 ---
 

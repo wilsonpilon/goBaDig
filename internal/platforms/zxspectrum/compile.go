@@ -144,6 +144,11 @@ func compileFile(dzsPath string, settings *core.CompileSettings, reports *core.R
 		return "", "", nil, fmt.Errorf("TK_FORMAT=%s snapshots are 48K-only; SP_MODEL=128 is not supported", settings.TapeFormat)
 	}
 
+	lines, remxEntries, err := extractRemxLines(lines, model)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("compile %s: %w", dzsPath, err)
+	}
+
 	ctx := &core.CompileContext{
 		Source:       lines,
 		Settings:     settings,
@@ -161,6 +166,9 @@ func compileFile(dzsPath string, settings *core.CompileSettings, reports *core.R
 
 	result, err := core.RunWithReports(ctx, platform, base, reports)
 	if err != nil {
+		return "", "", nil, fmt.Errorf("compile %s: %w", dzsPath, err)
+	}
+	if result.Code, err = insertRemxLines(result.Code, remxEntries); err != nil {
 		return "", "", nil, fmt.Errorf("compile %s: %w", dzsPath, err)
 	}
 

@@ -204,7 +204,14 @@ func TestEndToEndLineNumberBeyond9999IsRejected(t *testing.T) {
 	}
 }
 
-func TestEndToEndRemxIsRejectedAsNotImplementedYet(t *testing.T) {
+// TestEndToEndPass1RejectsARemxTokenThatReachesIt: REMX is
+// implemented (remx.go), but as a text preprocess step run BEFORE the
+// Lexer ever sees the source (compile.go) - core.Run here skips that
+// step entirely, so this only confirms Pass1's own fallback (a REMX
+// token that reaches the Parser at all, in a real compile, only
+// happens when it was NOT alone on its own source line - ver
+// remx_test.go for the real, file-level behavior).
+func TestEndToEndPass1RejectsARemxTokenThatReachesIt(t *testing.T) {
 	runLinesExpectError(t, "REMX 100,4")
 }
 
@@ -220,8 +227,11 @@ func TestEndToEndRemxIsRejectedAsNotImplementedYet(t *testing.T) {
 // match the real Python's own output exactly, for ALL 9 real examples
 // in that directory (hello/data/fn/colours/functions/native/streams/
 // graphics/play128 - graphics' only with its "REMX 1000,32" line
-// removed, same deferred-scope decision as ZX81's own real-example
-// tests; play128 tokenized with model="128"). These three were picked
+// removed, since runLines feeds already-lexed tokens straight into
+// core.Run, a layer below where remx.go's own text preprocess runs
+// (compile.go, well before the Lexer) - ver remx_test.go's own
+// end-to-end CompileFile test for REMX against this exact line;
+// play128 tokenized with model="128"). These three were picked
 // to commit as the most structurally distinct: the simplest full
 // program (labels/implicit LET/GOTO), compound assignment + FUNC/RET,
 // and DEF FN/FN. RemHeader is left at its default (false) here, same

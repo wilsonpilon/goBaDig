@@ -277,9 +277,13 @@ func TestEndToEndRealIntroExample(t *testing.T) {
 
 // TestEndToEndRealMcodeExample is the OTHER real example,
 // badig/examples/zx81/mcode-ok.DZX, minus its own remtag/comment
-// header AND its "remx 0,256,"0"" line (remx-as-a-Dignified-directive
-// is deliberately deferred - ver OUTLINE.md, Bloco 3) - confirmed
-// byte for byte the same way as TestEndToEndRealIntroExample above.
+// header AND its "remx 0,256,"0"" line - runLines below feeds already
+// -lexed tokens straight into core.Run, a layer below where remx.go's
+// own text preprocess runs (compile.go, well before the Lexer), so
+// there is no way to exercise it from here; ver remx_test.go's own
+// end-to-end CompileFile test (TestCompileFileInsertsRemxAtItsAbsolute
+// Line) for the real, file-level behavior - confirmed byte for byte
+// the same way as TestEndToEndRealIntroExample above.
 // Exercises DECLARE with an EXPLICIT alias per variable, a "$"-suffix
 // variable sharing its base name's alias, string indexing
 // (`h$(i)`), arithmetic expressions, and the "len"/"code"/"rand"/

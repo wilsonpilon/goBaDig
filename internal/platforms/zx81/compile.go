@@ -113,6 +113,11 @@ func compileFile(dzxPath string, settings *core.CompileSettings, reports *core.R
 		return "", "", nil, err
 	}
 
+	lines, remxEntries, err := extractRemxLines(lines)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("compile %s: %w", dzxPath, err)
+	}
+
 	ctx := &core.CompileContext{
 		Source:       lines,
 		Settings:     settings,
@@ -131,6 +136,9 @@ func compileFile(dzxPath string, settings *core.CompileSettings, reports *core.R
 
 	result, err := core.RunWithReports(ctx, platform, base, reports)
 	if err != nil {
+		return "", "", nil, fmt.Errorf("compile %s: %w", dzxPath, err)
+	}
+	if result.Code, err = insertRemxLines(result.Code, remxEntries); err != nil {
 		return "", "", nil, fmt.Errorf("compile %s: %w", dzxPath, err)
 	}
 

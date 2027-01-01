@@ -12,10 +12,8 @@ Exemplos ZX Spectrum Basic Dignified, prontos para compilar com
 - **`functions.dzs`** — operadores compostos (`+=`, `++`), `FUNC`/
   `.nome()`/`RET` (proto-funções Dignified).
 - **`graphics.dzs`** — blocos gráficos (`\80`..`\8F`), UDGs (`%A`..
-  `%U`), `POKE USR`. A linha `REMX 1000,32` do original foi omitida:
-  **`REMX` ainda não está implementado para ZX Spectrum no goBaDig**
-  (confirmado via compilação real; ver `OUTLINE.md`, "REMX com fill
-  configurável").
+  `%U`), `POKE USR`, e `REMX 1000,32` (reserva de bytes de REM numa
+  linha absoluta).
 - **`native.dzs`** — `BIN`, statements encadeados por `:`, `LIST`/
   `RUN` com label.
 - **`play128.dzs`** — `PLAY`/`SPECTRUM`, tokens exclusivos do 128K.

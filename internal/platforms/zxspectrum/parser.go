@@ -34,19 +34,22 @@ func NewParser() *Parser {
 }
 
 // Pass1 mirrors badig_zxspectrum.py's own pass_1, MINUS REMX (Z_REMX):
-// REMX's own argument parsing/line-reservation is deliberately NOT
-// implemented this round (ver OUTLINE.md, Bloco 4 - same "postprocess
-// bypasses normal numbering" architecture concern already deferred for
-// ZX81's own REMX, Bloco 3) - "REMX" is still a recognized instruction
-// word (lexer.go), so this gives a clear, specific diagnostic instead
-// of letting it fall through and fail confusingly at the tokenizer
-// stage (Etapa 1) as an unsupported statement.
+// REMX is implemented, but not here - remx.go extracts every
+// standalone "REMX <line>,<count>[,<byte>]" directive from the raw
+// source lines before this Lexer/Parser ever sees them, then splices
+// the resulting REM back into the generated listing after Generate
+// runs (compile.go). "REMX" stays a recognized instruction word
+// (lexer.go) only so a MISPLACED one (not alone on its own source
+// line - the one case remx.go's own preprocess step cannot have
+// already consumed) still gets a clear, specific diagnostic here,
+// instead of falling through and failing confusingly at the
+// tokenizer stage as an unsupported statement.
 func (*Parser) Pass1(_ *core.CompileContext, tokens []core.Token, index int) (core.HookAction, []core.Token, error) {
 	tok := tokens[index]
 	if tok.Kind == KindInstruction && strings.EqualFold(tok.String(), "REMX") {
 		return core.Continue, nil, core.Diagnostic{
 			Severity: core.SeverityError,
-			Message:  "REMX is not implemented yet in this port of the ZX Spectrum module",
+			Message:  "REMX must be alone on a source line",
 			Pos:      &tok.Pos,
 		}
 	}
