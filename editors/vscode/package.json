@@ -2,7 +2,7 @@
   "name": "gobadig-editor",
   "displayName": "BASIC for MSX, ZX-81, ZX-Spectrum",
   "description": "MSX, ZX-81 and ZX Spectrum Basic Dignified: syntax highlighting, snippets and build tasks for the goBaDig single-binary converter.",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "publisher": "wilsonpilon",
   "author": "Wilson Pilon",
   "license": "GPL-3.0-or-later",
