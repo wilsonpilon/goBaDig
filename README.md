@@ -1,5 +1,10 @@
 # goBaDig
 
+[![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-instalar%20a%20extens%C3%A3o-007ACC?logo=visualstudiocode&logoColor=white)](https://marketplace.visualstudio.com/items?itemName=WilsonPilon.gobadig-editor)
+
+Extensão para VS Code (MSX/ZX81/ZX Spectrum) na loja oficial:
+**[marketplace.visualstudio.com/items?itemName=WilsonPilon.gobadig-editor](https://marketplace.visualstudio.com/items?itemName=WilsonPilon.gobadig-editor)**
+
 **Basic Dignified Suite, reescrita em Go**: ferramentas para escrever
 e converter BASIC Dignified para **MSX**, **ZX81** e **ZX Spectrum**.
 O programa oferece linha de comando (CLI), interface de terminal (TUI)
