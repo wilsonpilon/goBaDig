@@ -1,0 +1,19 @@
+/L1"goBaDig ZX-81 Dignified" Nocase Line Comment = ## String Chars = " Escape Char = \ File Extensions = DZX
+/Colors = 0,4227072,2763429,33023,0,
+/Colors Back = 16777215,16777215,16777215,16777215,16777215,
+/Colors Auto Back = 1,1,1,1,1,
+/Font Style = 0,0,0,0,0,
+/Open Fold Strings = "If"
+/Close Fold Strings = "EndIf"
+/Open Brace Strings = "("
+/Close Brace Strings = ")"
+/Delimiters = ! "'	$%&()*+,-/:;<=>?@[\]^{|}~
+/C1"Statements" Colors = 16711680 Font Style = 1
+DEFINE DECLARE INCLUDE KEEP ENDIF FUNC RET EXIT TRUE FALSE REMX COPY RETURN CLEAR UNPLOT
+CLS IF RANDOMIZE RAND SAVE RUN PLOT PRINT POKE NEXT PAUSE LET LIST LOAD INPUT GOSUB GOTO
+FOR DIM CONTINUE CONT SCROLL NEW FAST SLOW STOP LLIST LPRINT STEP TO THEN
+/C2"Functions" Colors = 8388736 Font Style = 0
+CHR STR INKEY USR PEEK ABS SGN SQR INT EXP LN ATN ACS ASN TAN COS SIN LEN VAL CODE TAB AT
+PI RND
+/C3"Operators and booleans" Colors = 16512 Font Style = 0
+AND OR NOT

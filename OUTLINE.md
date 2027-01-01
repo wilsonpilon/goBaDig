@@ -5476,8 +5476,34 @@ Notepad++/UltraEdit (opcional, "se for possível").
   `ASMSX_PATH` no catálogo de opções, manual completo em `--man
   asmsx`. Com isso, as 4 fases do plano registrado na v1.47.0 estão
   completas.
-- [ ] Avaliar viabilidade de realce de sintaxe para Notepad++ e
-  UltraEdit (UDL). — **B** (avaliação), **3**
+- [x] Avaliar viabilidade de realce de sintaxe para Notepad++ e
+  UltraEdit (UDL). — **B** (avaliação), **3** — **feito em 2027-01-01**,
+  como releases de teste iniciais (pedido explícito do usuário):
+  - **Notepad++**: `editors/notepadpp/goBaDig.userDefineLang.xml`, um
+    único arquivo UDL (`User Defined Language`) importável com os seis
+    modos. O esquema exato do formato (não há um XSD oficial publicado
+    pela equipe do Notepad++) foi aprendido estudando dois UDLs reais e
+    funcionais de dialetos BASIC da coleção oficial da comunidade
+    (`github.com/notepad-plus-plus/userDefinedLanguages`) - usados só
+    como referência de formato, não de conteúdo (as palavras-chave são
+    as do próprio goBaDig). Gerado por
+    `editors/notepadpp/scripts/generate_udl.py`.
+  - **UltraEdit/UEStudio**: `editors/ultraedit/wordfiles/*.uew`, seis
+    wordfiles (um por modo, convenção v15+) com a sintaxe `/L`/
+    `/Delimiters`/`/C1-3` aprendida de um wordfile real e mantido
+    (`qlikview.uew`, `github.com/MattFryer/Qlik-UltraEdit`). Gerado por
+    `editors/ultraedit/scripts/generate_wordfiles.py`.
+  - Ambos cobrem só realce de sintaxe (sem build/run integrado, sem
+    folding de `{ }` por causa da ambiguidade label/bloco do Dignified
+    - mesmas ressalvas já registradas pro pacote Sublime). **Não
+    testados dentro do Notepad++/UltraEdit de verdade nesta sessão**
+    (diferente do Sublime, testado pelo usuário) - por isso "teste
+    inicial": publicados como releases `notepadpp-v0.1.0` e
+    `ultraedit-v0.1.0`, fora do esquema de versão X.Y.Z do goBaDig
+    (são pacotes de ferramenta de editor, não o binário em si - mesmo
+    tratamento dado ao VSIX/pacote Sublime). Ver `editors/notepadpp/
+    README.md` e `editors/ultraedit/README.md` para as limitações
+    conhecidas do formato em cada caso.
 
 ### Bloco 9 — Documentação e empacotamento
 

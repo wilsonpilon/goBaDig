@@ -96,8 +96,16 @@ Ideias do backlog original, nunca implementadas em nenhuma versão
   Sublime não tem equivalente embutido, precisaria de um plugin/script
   próprio); variante de build com prompt interativo de emulador
   (hoje são variantes estáticas, uma por emulador suportado).
-- **Notepad++/UltraEdit**: avaliação de viabilidade de realce de
-  sintaxe (UDL), prioridade baixa (ver `OUTLINE.md`, Bloco 8/10).
+- **Notepad++/UltraEdit**: pacotes de teste inicial criados em
+  `editors/notepadpp/` e `editors/ultraedit/`, feitos e fechados em
+  2027-01-01 (ver `OUTLINE.md`, Bloco 8), publicados como releases
+  separadas (`notepadpp-v0.1.0`, `ultraedit-v0.1.0`). Nenhum dos dois
+  foi testado dentro do editor de verdade ainda (ao contrário do
+  Sublime, já validado pelo usuário) - item aberto: validação manual
+  e eventuais ajustes de cor/palavra-chave a partir dela. Outros itens
+  abertos, documentados nos respectivos README: sem build/run
+  integrado, sem distinção `REM` comentário-vs-palavra-chave quando o
+  dialeto também tem `##`/`'`, sem folding de `{ }`.
 
 ## Fora de escopo (decisão já tomada, não reabrir sem pedido explícito)
 
