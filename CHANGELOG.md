@@ -35,6 +35,58 @@ exata do pacote.
 
 ---
 
+## [2.3.0] — 2027-01-01 — bloco **FREE** (inalterado), feature **examples-pack** (build 0)
+
+Exemplos reais, testados por compilação de verdade contra o
+`goBaDig` atual, dentro do repositório nas 3 plataformas - item que o
+`v2.2.0` tinha deixado como aberto em `docs/BACKLOG.md`. Sem mudança de
+bloco (ainda **FREE**).
+
+### `examples/` populado
+
+13 exemplos (`examples/msx/` com 2, `examples/zx81/` com 2,
+`examples/zxspectrum/` com 8, um deles com header adicionado) - os de
+ZX81/ZX Spectrum adaptados de `badig/examples/` (referência local do
+projeto Python original), os de MSX escritos do zero. Todos compilam
+sem erro com o `goBaDig.exe` atual. O `CGK173` (MSX) foi deixado de
+fora deliberadamente - é um jogo completo de terceiro (Fred
+Rique/"farique"), com copyright e repositório próprios, não um
+trecho de demonstração; `examples/msx/README.md` documenta a decisão e
+aponta pro repositório original.
+
+### Dois bugs reais encontrados testando os exemplos, e corrigidos
+
+- **`ENDIF` nunca era removido**: `pass1Dignified` reconhecia `ENDIF`
+  como instrução Dignified mas não tinha `case` pra descartá-lo, então
+  ele sobrevivia à conversão e virava uma linha BASIC clássica
+  inválida (`endif`) na saída - nenhum dialeto clássico tem esse
+  comando. Achado compilando o exemplo de `IF`/`ENDIF` de
+  `docs/BASIC_DIGNIFIED.md`, seção 7, que a documentação sempre disse
+  compilar para uma única linha sem `ENDIF` algum. Corrigido em
+  `internal/core/pipeline.go`; dois testes novos em
+  `internal/core/pipeline_test.go` travam o comportamento, inclusive o
+  caso específico do bug equivalente do Python original (`ENDIF` logo
+  após um `:` engolindo a linha seguinte), que não se repete aqui.
+- **Mensagem de erro do `PLAY`/`SPECTRUM` (modelo 128K) citava uma
+  flag de linha de comando que não existe**: `"%s requires --sp_model
+  128"` - não há `--sp_model` na CLI, só a remtag `##BB:SP_MODEL=128`
+  (confirmado contra `docs/MANUAL.md`, que já listava `SP_MODEL`
+  como remtag-only, e contra o código do parser de remtags). Corrigido
+  em `internal/platforms/zxspectrum/tokenizer.go` (três mensagens, as
+  duas outras só descritivas); `docs/BASIC_DIGNIFIED.md` também
+  corrigido (dizia "remtag ou flag").
+
+### Validação do resto do backlog de "Validação/correção"
+
+Testado diretamente contra `current/goBaDig.exe`, não só lido no
+código - `docs/BACKLOG.md` atualizado com o resultado de cada item:
+identificador de `declare` começando por dígito já gera erro de
+compilação (não resultado silencioso), colchete dentro do nome de um
+`define` também já é erro claro. Os dois itens que restam no backlog
+("Validação/correção") são especificamente sobre destaque de sintaxe
+em editor, que exige abrir um editor de verdade pra confirmar -
+continuam pendentes.
+
 ## [2.2.0] — 2027-01-01 — bloco **FREE** (inalterado), feature **docs-pack** (build 0)
 
 Fecha o **Bloco 9** (`OUTLINE.md`, "Documentação e empacotamento") por
