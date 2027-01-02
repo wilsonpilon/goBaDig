@@ -4,6 +4,7 @@ package msx
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"net"
 	"os"
@@ -46,6 +47,8 @@ func StartMonitor(media string, opts EmulatorOptions) (*Controller, *exec.Cmd, e
 		l.Close()
 		return nil, nil, fmt.Errorf("msx monitor: stdout pipe: %w", err)
 	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
 		l.Close()
 		return nil, nil, fmt.Errorf("msx monitor: start openmsx: %w", err)
@@ -76,7 +79,9 @@ func StartMonitor(media string, opts EmulatorOptions) (*Controller, *exec.Cmd, e
 		return nil, nil, fmt.Errorf("msx monitor: timed out waiting for openmsx to connect to the control pipe")
 	}
 
-	return newController(conn, bufio.NewReader(stdout), conn), cmd, nil
+	controller := newController(conn, bufio.NewReader(stdout), conn)
+	controller.stderr = &stderr
+	return controller, cmd, nil
 }
 
 // RunInEmulatorWithMonitor is RunInEmulatorWith plus EM_MONITOR:

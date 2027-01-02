@@ -1,6 +1,7 @@
 package msx
 
 import (
+	"bytes"
 	"encoding/xml"
 	"fmt"
 	"io"
@@ -104,6 +105,10 @@ type Controller struct {
 	out    io.Writer
 	dec    *controlDecoder
 	closer io.Closer
+	// stderr, when set by StartMonitor, is where openMSX's own stderr
+	// was captured to - diagnostic only (ver Stderr), nil on a fake
+	// Controller built directly for a test.
+	stderr *bytes.Buffer
 }
 
 func newController(out io.Writer, in io.Reader, closer io.Closer) *Controller {
@@ -250,6 +255,18 @@ func (c *Controller) readByte(addr int) (int, error) {
 func (c *Controller) Continue() error {
 	_, err := c.Command("debug cont", nil)
 	return err
+}
+
+// Stderr returns everything openMSX's own process has written to its
+// standard error stream so far - diagnostic only (ver StartMonitor),
+// since nothing about the control protocol itself flows over it.
+// Empty if nothing was captured (no real process, or nothing written
+// yet).
+func (c *Controller) Stderr() string {
+	if c.stderr == nil {
+		return ""
+	}
+	return c.stderr.String()
 }
 
 // Close ends the connection (and, via StartMonitor, the process it is
