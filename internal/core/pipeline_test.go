@@ -635,6 +635,40 @@ func TestPass1ExpandsADefineWithPlaceholderUsingExplicitArgOrDefault(t *testing.
 	}
 }
 
+func TestPass1WarnsCallingADefineWithAPlaceholderButNoExplicitArg(t *testing.T) {
+	_, sink, err := runFakeWithSymbolsAndDiagnostics(t, "define [v][PRINT [0]]", "[v]")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(sink.reports) != 1 {
+		t.Fatalf("reports = %v, want exactly 1 warning", sink.reports)
+	}
+	want := `v define called without an argument, using its default value`
+	if got := sink.reports[0]; got.Severity != SeverityWarning || got.Message != want {
+		t.Fatalf("report = %+v, want Severity=SeverityWarning Message=%q", got, want)
+	}
+}
+
+func TestPass1DoesNotWarnCallingADefineWithAnExplicitArg(t *testing.T) {
+	_, sink, err := runFakeWithSymbolsAndDiagnostics(t, "define [v][PRINT [0]]", "[v](5)")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(sink.reports) != 0 {
+		t.Fatalf("reports = %v, want none (an explicit argument was given)", sink.reports)
+	}
+}
+
+func TestPass1DoesNotWarnCallingADefineWithNoPlaceholderAtAll(t *testing.T) {
+	_, sink, err := runFakeWithSymbolsAndDiagnostics(t, "define [a][PRINT 1]", "[a]")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(sink.reports) != 0 {
+		t.Fatalf("reports = %v, want none (this define never takes an argument)", sink.reports)
+	}
+}
+
 func TestPass1ReadsSeveralDefinesOnOneLine(t *testing.T) {
 	result, err := runFake(t, "define [a][PRINT 1], [b][PRINT 2]", "[a]", "[b]")
 	if err != nil {

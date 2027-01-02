@@ -635,6 +635,16 @@ type functionEntry struct {
 type defineEntry struct {
 	content    []Token
 	defaultVar []Token
+	// expectsArg is true when this DEFINE's content has at least one
+	// placeholder (a call without an explicit argument then falls back
+	// to defaultVar silently) - kept separate from defaultVar itself
+	// because an empty placeholder (`define [name][text[]more]`) has a
+	// nil defaultVar too, which would otherwise be indistinguishable
+	// from "no placeholder at all". Always false for a platform's own
+	// BuiltinDefines (readDefines never sets it there) - the warning
+	// below is about the user's own DEFINE, not a platform macro like
+	// MSX's "[?](x,y)".
+	expectsArg bool
 	// expand is BuiltinDefine's own Expand, carried through unchanged -
 	// ver BuiltinDefine's own doc comment (contract.go). nil for every
 	// user-written DEFINE (readDefines never sets it) and for a
@@ -1108,7 +1118,7 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 	// even though it recurses generally), but every marker still gets
 	// substituted identically at call time. Advances i past the
 	// closing `]`.
-	readDefineContent := func() ([]Token, []Token, error) {
+	readDefineContent := func() ([]Token, []Token, bool, error) {
 		open := tokens[i]
 		i++
 		var content []Token
@@ -1116,13 +1126,13 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 		haveDefault := false
 		for {
 			if i >= len(tokens) || tokens[i].Kind == KindNewline {
-				return nil, nil, Diagnostic{Severity: SeverityError, Message: `unbalanced "["`, Pos: &open.Pos}
+				return nil, nil, false, Diagnostic{Severity: SeverityError, Message: `unbalanced "["`, Pos: &open.Pos}
 			}
 			if isOpenBracket(tokens[i]) {
 				pos := tokens[i].Pos
 				inner, err := readNestedBracketOnce()
 				if err != nil {
-					return nil, nil, err
+					return nil, nil, false, err
 				}
 				if !haveDefault {
 					haveDefault = true
@@ -1133,7 +1143,7 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 			}
 			if isCloseBracket(tokens[i]) {
 				i++
-				return content, defaultVar, nil
+				return content, defaultVar, haveDefault, nil
 			}
 			content = append(content, tokens[i])
 			i++
@@ -1160,7 +1170,7 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 			if err != nil {
 				return err
 			}
-			content, defaultVar, err := readDefineContent()
+			content, defaultVar, expectsArg, err := readDefineContent()
 			if err != nil {
 				return err
 			}
@@ -1168,7 +1178,7 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 			if _, dup := defines[name]; dup {
 				return Diagnostic{Severity: SeverityError, Message: fmt.Sprintf("define name duplicated: %s", nameTok.String()), Pos: &nameTok.Pos}
 			}
-			defines[name] = defineEntry{content: content, defaultVar: defaultVar}
+			defines[name] = defineEntry{content: content, defaultVar: defaultVar, expectsArg: expectsArg}
 
 			if i >= len(tokens) {
 				return Diagnostic{Severity: SeverityError, Message: `expecting ","`, Pos: &nameTok.Pos}
@@ -1246,6 +1256,8 @@ func pass1Dignified(ctx *CompileContext, tokens []Token, platform Platform) ([]T
 		insertVar := def.defaultVar
 		if haveExplicitArg {
 			insertVar = explicitArg
+		} else if def.expectsArg && ctx.Diagnostics != nil {
+			ctx.Diagnostics.Report(Diagnostic{Severity: SeverityWarning, Message: fmt.Sprintf("%s define called without an argument, using its default value", nameTok.String()), Pos: &nameTok.Pos})
 		}
 
 		if def.expand != nil {
