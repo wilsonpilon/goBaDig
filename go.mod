@@ -4,6 +4,7 @@ go 1.27.3
 
 require (
 	fyne.io/fyne/v2 v2.8.2
+	github.com/Microsoft/go-winio v0.6.4
 	github.com/anthropics/anthropic-sdk-go/v2 v2.20.0
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/go-pdf/fpdf v0.9.0

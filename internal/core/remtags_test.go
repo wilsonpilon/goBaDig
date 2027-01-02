@@ -93,14 +93,15 @@ func TestApplySourceRemtagsCopiesSettingsAndWarnsAboutUnknownAndUnsupported(t *t
 		{Number: 2, Text: "##BB:nonsense=1"},
 		{Number: 3, Text: "##BB:tk_list=16"},
 		{Number: 4, Text: "##BB:em_monitor=true"},
-		{Number: 5, Text: "##BB:sp_model=48"},
+		{Number: 5, Text: "##BB:tk_verbose=3"},
+		{Number: 6, Text: "##BB:sp_model=48"},
 	}
 	var out bytes.Buffer
 	logger := &Logger{Level: 2, Writer: &out}
 	caller := &CompileSettings{}
 
 	got, err := ApplySourceRemtags(caller, lines, logger, RemtagGroup{Program: "MSX", Tags: []Remtag{
-		{"BAS2ROM", "x", "x"}, {"TK_LIST", "x", "x"}, {"EM_MONITOR", "x", "x"},
+		{"BAS2ROM", "x", "x"}, {"TK_LIST", "x", "x"}, {"EM_MONITOR", "x", "x"}, {"TK_VERBOSE", "x", "x"},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -111,13 +112,16 @@ func TestApplySourceRemtagsCopiesSettingsAndWarnsAboutUnknownAndUnsupported(t *t
 	if got.ListWidth != 16 {
 		t.Errorf("ListWidth = %d, want 16 (TK_LIST is now a real, supported remtag)", got.ListWidth)
 	}
+	if !got.EmMonitor {
+		t.Error("EmMonitor = false, want true (EM_MONITOR is now a real, supported remtag)")
+	}
 	log := out.String()
-	for _, want := range []string{"Remtag not available: NONSENSE", "Remtag not supported yet: EM_MONITOR", "Remtag not available: SP_MODEL"} {
+	for _, want := range []string{"Remtag not available: NONSENSE", "Remtag not supported yet: TK_VERBOSE", "Remtag not available: SP_MODEL"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("log lacks %q:\n%s", want, log)
 		}
 	}
-	if strings.Contains(log, "BAS2ROM") || strings.Contains(log, "TK_LIST") {
+	if strings.Contains(log, "BAS2ROM") || strings.Contains(log, "TK_LIST") || strings.Contains(log, "EM_MONITOR") {
 		t.Errorf("a known, supported remtag must not warn:\n%s", log)
 	}
 }

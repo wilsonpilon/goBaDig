@@ -117,4 +117,8 @@ type CompileSettings struct {
 	EmExtension   string
 	EmNoThrottle  bool
 	EmPath        string
+	// EmMonitor is EM_MONITOR: watch the running program for a BASIC
+	// runtime error in real time (openMSX only, Windows only so far -
+	// ver internal/platforms/msx/monitor_windows.go).
+	EmMonitor bool
 }

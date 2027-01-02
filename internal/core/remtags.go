@@ -57,7 +57,6 @@ const (
 // yet - using one logs a warning instead of silently doing nothing.
 var unsupportedRemtags = map[string]string{
 	"TK_VERBOSE": "the tokenizer has no verbosity levels of its own here (use VERBOSE_LEVEL)",
-	"EM_MONITOR": "the emulator execution monitor is not ported",
 	"EM_VERBOSE": "the emulator has no verbosity levels of its own here (use VERBOSE_LEVEL)",
 }
 
@@ -170,6 +169,7 @@ func ApplyRemtags(settings *CompileSettings, tags map[string]string) error {
 	setBool("TK_DEL_ASCII", &settings.DeleteAscii)
 	setBool("EM_RUN", &settings.EmRun)
 	setBool("EM_NOTHROTTLE", &settings.EmNoThrottle)
+	setBool("EM_MONITOR", &settings.EmMonitor)
 	if err != nil {
 		return err
 	}

@@ -73,10 +73,14 @@ func packTestDisk(dmxPath, bmxPath string) (diskPath string, err error) {
 type EmulatorOptions struct {
 	Machine, Extension, Setting string
 	NoThrottle                  bool
+	// Monitor is EM_MONITOR: watch for a BASIC runtime error in real
+	// time via openMSX's own external-control protocol (Windows only
+	// so far - ver monitor_windows.go/RunInEmulatorWithMonitor).
+	Monitor bool
 }
 
 func emulatorOptions(s *core.CompileSettings) EmulatorOptions {
-	return EmulatorOptions{Machine: s.EmMachine, Extension: s.EmExtension, Setting: s.EmSetting, NoThrottle: s.EmNoThrottle}
+	return EmulatorOptions{Machine: s.EmMachine, Extension: s.EmExtension, Setting: s.EmSetting, NoThrottle: s.EmNoThrottle, Monitor: s.EmMonitor}
 }
 
 // LoadEmulatorOptions reads the EM_* remtags of the source at
