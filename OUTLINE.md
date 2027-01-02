@@ -5751,6 +5751,93 @@ anterior.
        openMSX, só não observado em ação). **Precisa ser testado numa
        máquina/sessão com tela de verdade** antes de confiar que
        funciona na prática.
+
+  **Validação ao vivo, máquina real do usuário, mesma sessão
+  (2027-01-02) - mecanismo confirmado, captura automática BLOQUEADA**:
+
+  - Ferramentas de diagnóstico descartáveis criadas pra isso (ficam no
+    repositório pra não precisar recriar - NÃO fazem parte do produto,
+    cada uma com esse aviso no próprio comentário do arquivo):
+    `cmd/emmonitortest` (usa `msx.StartMonitor`/`Controller` de
+    verdade, loga cada comando/resposta um a um), `cmd/emmonitorraw`
+    (ignora o `Controller`/decoder XML por completo, loga bytes crus
+    com timestamp de `stdout` E do pipe nomeado em paralelo, pra isolar
+    se o problema era no parser ou na captura em si),
+    `cmd/emmonitorstdio` (o mesmo, mas com `-control stdio` em vez de
+    `-control pipe:<nome>`, pra isolar se o problema era específico do
+    pipe nomeado do Windows).
+  - **Achado 1 (resolvido)**: sem renderer explícito, o openMSX não
+    abre NENHUMA janela nesta máquina (nunca tinha rodado até o fim
+    antes - não existe `settings.xml` salvo em `%APPDATA%\openMSX`)
+    nem dá erro - só fica rodando silenciosamente. Passar
+    `-command "set renderer SDLGL-PP"` resolve (tentar `"SDL"` sozinho
+    dá `Fatal error: ... not a valid value: SDL` - o nome certo da
+    option é `SDLGL-PP`). Com isso, a janela abre de verdade.
+  - **Achado 2 (confirmado, a parte boa)**: com a janela aberta, o
+    mecanismo funciona end-to-end de verdade: `openmsx_update enable
+    status` volta `ok`, `debug breakpoint create -address 0x406f`
+    volta `ok` com um ID (`bp#1`), e quando o BASIC roda
+    `print 1/0` a CPU realmente suspende (`<update type="status"
+    name="cpu">suspended</update>`) e a janela do openMSX mostra
+    "Break" - confirmado tanto nos logs quanto visualmente pelo
+    usuário. O desenho do protocolo e o endereço `0x406F` estão
+    certos, validados contra uma execução real, não só contra o
+    código-fonte.
+  - **Achado 3 (BLOQUEIA a automação, não resolvido)**: as respostas
+    (`<reply>`/`<update>`) nunca chegam a NENHUM canal que o programa
+    controla - nem o `stdout` redirecionado via pipe
+    (`cmd.StdoutPipe()`), nem redirecionado pra um arquivo de verdade
+    (`cmd.Stdout = arquivo`, ficou com 0 bytes), nem o próprio pipe
+    nomeado lido de volta (testado como bidirecional, nunca chegou
+    nada), nem usando `-control stdio` em vez de `-control pipe`
+    (mesmo resultado). Em vez disso, o texto aparece CRU, sem nenhuma
+    formatação do programa Go, diretamente no MESMO terminal
+    PowerShell que o usuário está olhando - inclusive depois do
+    programa Go já ter terminado e o prompt já ter voltado (prova que
+    não é timing/buffering do nosso lado, nem de `go run` - testado
+    também com um `.exe` compilado de verdade, mesmo resultado).
+    Tentativas de isolar via flags de criação de processo
+    (`DETACHED_PROCESS`, depois `CREATE_NEW_CONSOLE`) não mudaram
+    nada. Lido o código-fonte real de novo
+    (`src/events/CliConnection.cc` do clone em
+    `D:\temp\...\scratchpad\openmsx-src`, NÃO durável): confirma que
+    `StdioConnection::output`/`PipeConnection::output` fazem
+    literalmente `std::cout << message << std::flush` - o desenho
+    documentado está certo, então **algo no código de inicialização do
+    openMSX (não localizado ainda) deve estar reatribuindo o
+    `std::cout` pra um console de verdade** (padrão comum em apps GUI
+    que quering dar suporte a linha de comando, ex.: `AttachConsole`
+    seguido de `freopen("CONOUT$", ...)`) - mas não achei esse trecho
+    específico no código ainda, e nenhuma das flags de criação de
+    processo testadas impediu isso. Teoria do SDL reabrir
+    `stdout.txt`/`stderr.txt` (padrão do `WinMain` do SDL2) também
+    descartada - nenhum desses arquivos apareceu em lugar nenhum
+    checado.
+  - **Decisão do usuário (2027-01-02)**: parar a investigação por
+    hoje, documentar tudo (este bloco), sincronizar com o GitHub (pode
+    continuar de outra máquina). Sem release - nada mudou pro usuário
+    final, e mesmo o código novo (`internal/platforms/msx/monitor*.go`)
+    continua não-chamado por nenhuma interface.
+  - **Próximos passos, em aberto, por ordem sugerida na própria
+    conversa** (nenhum escolhido ainda):
+    1. Investigar mais o código-fonte do openMSX - achar onde
+       exatamente `std::cout` é reatribuído (se for isso mesmo).
+    2. Ler o buffer do console do Windows diretamente (`ReadConsole
+       OutputCharacter` ou similar) em vez de depender de redirecionar
+       stdout/stdin - mais pesado e frágil, só funciona com um console
+       de verdade disponível (não serve pro caso GUI/serviço sem
+       console).
+    3. Abandonar stdout/pipe como canal de resposta e tentar o socket
+       TCP que o próprio openMSX também oferece via `-control`
+       (`SocketConnection`, visto no mesmo código-fonte - usa
+       autenticação SSPI no Windows, mais complexo de configurar, mas
+       é um canal de rede de verdade, não herda nada do console do
+       processo pai).
+    4. Perguntar/reportar ao próprio projeto openMSX (fórum/issue) -
+       pode já ser um comportamento conhecido com um fix/flag simples
+       que não achamos.
+
+**Segunda rodada, 2027-01-01**, disparada pelo usuário perguntando se
 `badig/` (a pasta Python local, não versionada) já podia ser descartada
 por completo. Essa pergunta levou a testar os exemplos reais de
 verdade (não só ler o código), o que achou 3 gaps reais, dessa vez

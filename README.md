@@ -10,14 +10,23 @@ e converter BASIC Dignified para **MSX**, **ZX81** e **ZX Spectrum**.
 O programa oferece linha de comando (CLI), interface de terminal (TUI)
 e interface gráfica (GUI).
 
-> **Estado: `v1.77.0` — 21 de dezembro de 2026.** A conversão pelas
-> três plataformas está disponível no CLI, na TUI e na GUI, agora com
-> as **remtags** (`##BB:nome=valor`) do original e o suporte ao
+> **Estado: `v2.5.0` — 2 de janeiro de 2027.** A conversão pelas três
+> plataformas está disponível no CLI, na TUI e na GUI, com as
+> **remtags** (`##BB:nome=valor`) do original e o suporte ao
 > **MSXBAS2ROM** (compila para ROM). A GUI está completa (Bloco 7
 > fechado): gerenciador de arquivos e um editor integrado com busca,
 > blocos, autocomplete, impressão/PDF, manual embutido, outline,
 > segunda janela, erros de compilação apontando a linha e execução em
-> emulador; veja o [`OUTLINE.md`](OUTLINE.md) para o estado detalhado.
+> emulador. Desde então, o bloco **FREE** removeu a última dependência
+> do código Python original e fechou vários itens de backlog (polimento
+> da TUI, pacote de documentação/exemplos, correção do `##BB:REMX`,
+> aviso de `define` sem argumento). Em andamento: monitoramento de
+> erro de execução em tempo real no openMSX (`EM_MONITOR`) — o
+> mecanismo (breakpoint em `0x406F`) já foi validado ao vivo numa
+> máquina real, mas a captura automática das respostas do protocolo de
+> controle ainda está bloqueada por um problema de redirecionamento de
+> I/O no Windows ainda não resolvido; veja o [`OUTLINE.md`](OUTLINE.md)
+> para o estado detalhado.
 
 ## O que é
 

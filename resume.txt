@@ -6595,3 +6595,71 @@ numa maquina/sessao com display antes de confiar nisso na pratica. Sem
 release cortada (codigo testado por unidade, mas nao "verificado" no
 sentido que build.ps1/CLAUDE.md pedem - aprendida a licao do remx:
 "compilar com sucesso" nao bastou la, nao basta aqui tambem).
+
+MARCO "EM_MONITOR: mecanismo validado ao vivo, captura BLOQUEADA"
+(2027-01-02) sem release
+====================================================================
+
+Usuario rodou os testes acima na PROPRIA maquina (nao mais o ambiente
+sem display desta sessao). Resultado: 2 achados bons, 1 bloqueio serio.
+
+Achado 1 (resolvido): sem renderer explicito, openmsx.exe nao abre
+NENHUMA janela nesta maquina (nunca tinha rodado ate o fim antes - sem
+settings.xml salvo em %APPDATA%\openMSX) - nem erro, so fica rodando
+quieto. `-command "set renderer SDLGL-PP"` resolve (usuario ja
+desconfiava disso por experiencia com outros projetos - "SDL" sozinho
+da Fatal error, o nome certo da option e SDLGL-PP).
+
+Achado 2 (confirmado - a parte boa): com a janela aberta, o mecanismo
+funciona de ponta a ponta de verdade: enable status -> ok, create
+breakpoint -> ok (bp#1), e quando o BASIC roda print 1/0 a CPU
+realmente suspende (<update type="status" name="cpu">suspended</update>)
+e a janela mostra "Break" - confirmado nos logs E visualmente pelo
+usuario. 0x406F e o desenho do protocolo: validados contra uma execucao
+real, nao so contra leitura de codigo-fonte.
+
+Achado 3 (BLOQUEIA a automacao, NAO resolvido): as respostas nunca
+chegam a NENHUM canal que o programa controla - nem stdout via pipe,
+nem stdout redirecionado pra um arquivo de verdade (ficou com 0 bytes),
+nem o proprio pipe nomeado lido de volta (bidirecional, testado, nada
+chegou), nem -control stdio no lugar de -control pipe (mesmo
+resultado). Em vez disso, o texto aparece CRU (sem nenhuma formatacao
+do nosso programa Go) direto no MESMO terminal PowerShell que o usuario
+esta olhando - inclusive DEPOIS do programa Go ja ter terminado e o
+prompt ja ter voltado (prova que nao e timing/buffering nosso, nem de
+"go run" especificamente - testado tambem com .exe compilado de
+verdade, mesmo resultado). DETACHED_PROCESS e depois CREATE_NEW_CONSOLE
+(flags de criacao de processo) nao mudaram nada. Releu
+CliConnection.cc de verdade: confirma que StdioConnection::output E
+PipeConnection::output fazem literalmente `std::cout << message <<
+std::flush` - o desenho documentado esta certo, entao algo no proprio
+codigo de inicializacao do openMSX (NAO localizado ainda) deve estar
+reatribuindo std::cout pra um console de verdade (padrao comum tipo
+AttachConsole+freopen CONOUT$ em apps GUI que querem suporte a linha de
+comando) - mas nao achei esse trecho especifico. Teoria do SDL reabrir
+stdout.txt/stderr.txt (padrao do WinMain do SDL2) tambem descartada -
+nenhum desses arquivos apareceu em lugar nenhum checado (nem no diretorio
+de trabalho, nem no diretorio de instalacao do openmsx, nem na pasta do
+usuario).
+
+Ferramentas de diagnostico descartaveis criadas e MANTIDAS no repo
+(documentado como throwaway no proprio comentario de cada arquivo, pra
+nao precisar recriar numa proxima maquina): cmd/emmonitortest (usa
+msx.Controller de verdade), cmd/emmonitorraw (bytes crus, sem XML
+decoder, pra isolar se o problema era no parser), cmd/emmonitorstdio
+(mesmo teste com -control stdio em vez de -control pipe).
+
+Decisao do usuario: parar por hoje, documentar tudo (feito - ver
+OUTLINE.md, bloco FREE/EM_MONITOR, secao "Validacao ao vivo... 2027-01-02"),
+sincronizar com o GitHub (pode continuar de outra maquina). README.md
+tambem atualizado (estado preso em v1.77.0, agora reflete v2.5.0 +
+bloco FREE em andamento). Sem release - nada mudou pro usuario final.
+
+Proximos passos em aberto, SEM nenhum escolhido ainda (perguntar ao
+usuario na proxima sessao, nao decidir sozinho): (1) investigar mais o
+codigo-fonte do openMSX pra achar onde std::cout e reatribuido; (2) ler
+o buffer do console do Windows diretamente (ReadConsoleOutputCharacter)
+- mais pesado/fragil, so funciona com console real disponivel; (3)
+abandonar stdout/pipe, tentar o socket TCP que o openMSX tambem oferece
+via -control (SocketConnection, usa SSPI no Windows); (4) reportar ao
+proprio projeto openMSX (forum/issue).
