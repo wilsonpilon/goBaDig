@@ -64,9 +64,21 @@ Ideias do backlog original, nunca implementadas em nenhuma versão
   aceita um placeholder `[]` por definição; permitir mais de um
   (`define [nome][a=[1],b=[2]]`, por exemplo) é ideia aberta, nunca
   implementada.
-- **Aviso ao usar um `define` sem argumento quando um é esperado**: o
-  comportamento atual usa o valor padrão silenciosamente; um aviso
-  explícito nesse caso é só uma ideia.
+- ~~**Aviso ao usar um `define` sem argumento quando um é esperado**~~ —
+  **feito na `v2.5.0`** (2027-01-02): chamar `[nome]` sem `(...)` quando
+  a própria declaração do `define` tem ao menos um placeholder
+  (`define [nome][... [padrão] ...]`) agora emite um aviso não-fatal
+  (`SeverityWarning`, mesmo canal das 5 advertências de `DECLARE`) em vez
+  de cair silenciosamente no valor padrão. Um `define` sem placeholder
+  nenhum (ex. `define [a][PRINT 1]`) nunca esperou argumento, então
+  chamá-lo bare continua silencioso, como sempre foi. Os macros próprios
+  de cada plataforma (`BuiltinDefines`, ex. `[?](x,y)` do MSX) não
+  emitem esse aviso - é só para o `DEFINE` escrito pelo próprio usuário.
+  `internal/core/pipeline.go` (`defineEntry.expectsArg`,
+  `expandDefineCall`); testes em `internal/core/pipeline_test.go`
+  (`TestPass1WarnsCallingADefineWithAPlaceholderButNoExplicitArg`,
+  `TestPass1DoesNotWarnCallingADefineWithAnExplicitArg`,
+  `TestPass1DoesNotWarnCallingADefineWithNoPlaceholderAtAll`).
 - **Identificador de `define` começando com `_`**: hoje, como em
   labels/variáveis, não pode começar com número nem ser só números,
   mas começar com `_` nunca foi avaliado explicitamente.

@@ -35,6 +35,32 @@ exata do pacote.
 
 ---
 
+## [2.5.0] — 2027-01-02 — bloco **FREE** (inalterado), feature **define-warnings** (build 0)
+
+Primeiro item de `docs/BACKLOG.md` (seção "Linguagem (Dignified)") a
+sair do papel: chamar `[nome]` sem `(...)` quando o próprio `DEFINE`
+declara ao menos um placeholder (`define [nome][... [padrão] ...]`)
+agora emite um aviso não-fatal (`SeverityWarning`, mesmo canal das 5
+advertências já existentes de `DECLARE`) em vez de cair silenciosamente
+no valor padrão sem nenhum sinal. Um `define` sem placeholder nenhum
+(ex. `define [a][PRINT 1]`) nunca esperou argumento, então chamá-lo
+bare continua silencioso, como sempre foi - e os macros próprios de
+cada plataforma (`BuiltinDefines`, ex. `[?](x,y)` do MSX) também não
+emitem esse aviso, só o `DEFINE` escrito pelo próprio usuário.
+
+`internal/core/pipeline.go`: novo campo `defineEntry.expectsArg`
+(`readDefineContent` agora retorna se encontrou algum placeholder, não
+só o valor padrão em si - necessário porque um placeholder vazio
+`[nome][texto[]mais]` produz um `defaultVar` nil idêntico ao de "nenhum
+placeholder", então só o valor não bastava para distinguir os dois
+casos); `expandDefineCall` reporta o aviso pelo mesmo
+`ctx.Diagnostics` das advertências de `DECLARE`. Testes novos em
+`internal/core/pipeline_test.go`:
+`TestPass1WarnsCallingADefineWithAPlaceholderButNoExplicitArg`,
+`TestPass1DoesNotWarnCallingADefineWithAnExplicitArg`,
+`TestPass1DoesNotWarnCallingADefineWithNoPlaceholderAtAll`. Suite
+inteira (`go build`/`vet`/`test`) limpa.
+
 ## [2.4.1] — 2027-01-01 — bloco **FREE** (inalterado), feature **remx** (build 1)
 
 `badig/` (o projeto Python original, referência local não versionada)

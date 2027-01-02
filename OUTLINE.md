@@ -19,19 +19,20 @@
 
 ## Estado atual
 
-**Versão publicada mais recente: `v2.2.0`** (bloco `FREE`, feature
-`docs-pack`) — 2027-01-01. **Bloco 9 (documentação e empacotamento)
-fechado por completo** nesta versão — ver o detalhamento no Bloco 9,
-seção 7, abaixo. Resumo: `docs/BASIC_DIGNIFIED.md` (nova referência
-formal da linguagem, substituindo a cópia local do projeto Python
-original como fonte de verdade), `docs/INSTALLATION.md` (novo, sem
-Python/venv/SkoolKit), `docs/BACKLOG.md` (novo, curado a partir do
-backlog do Python original) e o empacotamento de binário único
-(Windows, já completo; Mac/Linux avaliado e registrado como item
-aberto). O restante deste parágrafo "Estado atual" descreve o histórico
-até a `v1.77.0` e não foi reescrito — ver `CHANGELOG.md` (entrada mais
-recente no topo) e os MARCOs de `resume.txt` para o que aconteceu
-depois (Bloco 5 Fase 4, Bloco FREE, `tui-polish`) até chegar aqui.
+**Versão publicada mais recente: `v2.5.0`** (bloco `FREE` inalterado,
+feature `define-warnings`) — 2027-01-02. Bloco 9 (documentação e
+empacotamento) foi fechado por completo na `v2.2.0` — ver o
+detalhamento no Bloco 9, seção 7, abaixo. Depois disso, fora de
+qualquer Bloco planejado, o projeto entrou numa fase de backlog
+pós-v1 (`docs/BACKLOG.md`): `v2.3.0` (exemplos reais nas 3
+plataformas + 2 bugs reais corrigidos), `v2.4.0`/`v2.4.1` (`remx`/
+`REMX` implementado de verdade como diretiva Dignified, depois
+`badig/` removida do disco) e `v2.5.0` (aviso não-fatal ao chamar um
+`define` com placeholder sem argumento explícito — ver
+`docs/BACKLOG.md`, seção "Linguagem (Dignified)"). O restante deste
+parágrafo "Estado atual" descreve o histórico até a `v1.77.0` e não
+foi reescrito — ver `CHANGELOG.md` (entrada mais recente no topo) para
+o detalhamento completo de cada versão.
 
 ---
 

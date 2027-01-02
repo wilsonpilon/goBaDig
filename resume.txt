@@ -1,5 +1,6 @@
 Resume this session with:
-claude --resume 97f0190f-94d8-4e4b-9984-97956db0840f
+
+claude --resume 5d78e612-05c0-4cb5-865c-df0511173dc8c
 RESUME.TXT — goBaDig (Basic Dignified Suite em Go)
 Ultima atualizacao: 2026-11-29, PAUSA pedida pelo usuario (vai trocar
 de maquina - ver MARCO "FIM DE SESSAO 2026-11-29" no fim deste
@@ -1868,7 +1869,7 @@ propria NEWLINE no grupo de tokens da linha (diferente do original) -
 o rstrip() final cobre a diferenca, mesmo resultado.
 
 Fora de escopo, documentado: general_spaces (flag -ss, "squeeze
-spaces" - nenhuma flag de CLI existe ainda, hardcodeado " "); 
+spaces" - nenhuma flag de CLI existe ainda, hardcodeado " ");
 relatorio de labels (-lbr) - cosmetico, ja adiado desde o Bloco 1;
 limite de 256 e um literal no original (nao vem de Settings),
 replicado como constante.
@@ -6447,3 +6448,53 @@ sao atribuicao historica de proveniencia, continuam verdadeiras mesmo
 com a pasta removida, reescrever todas seria so ruido. O unico dialeto
 nunca portado (CoCo) permanece fora de escopo, decisao do usuario,
 sem relacao com esta remocao.
+
+MARCO "DEFINE-WARNINGS" (2027-01-02) - v2.5.0, bloco FREE inalterado
+====================================================================
+
+Sessao comecou revisando OUTLINE.md/resume.txt pra retomar de onde
+parou (pedido do usuario), achou e corrigiu de passagem: 7 arquivos
+soltos na raiz (.github/, .project-context.json, AGENTS.md, Start-
+Dev.ps1, claude-resume.ps1, gobadig.code-workspace, icons/) sao
+sincronizacao de perfil do VSCode, nao parte do projeto - confirmado
+pelo usuario, adicionados ao .gitignore (commit separado).
+
+Usuario pediu pra escolher o proximo item do backlog (docs/
+BACKLOG.md), do menor esforco pro maior, por ter pouco tempo ate
+encerrar a sessao. Investigado o item "identificador de define
+comecando com _" primeiro (parecia o menor) - na verdade tem conflito
+real de design com o shorthand `_CLS` == `CALL CLS` do MSX
+(KindDignifiedSeparator), NAO e so um oversight trivial - deixado de
+lado, precisa de decisao do usuario antes de mexer. O item "remtag de
+full speed so durante o loading" tambem acabou maior do que parecia -
+EM_NOTHROTTLE ja cobre "full speed" pra sessao inteira via "-command
+set throttle off" no lancamento do openMSX; voltar ao normal só depois
+do loading exigiria monitoramento em tempo real, que e o EM_MONITOR ja
+descartado (Bloco FREE). Os dois ficaram em aberto, sem mudanca.
+
+Implementado em vez disso o item que realmente era pequeno: "aviso ao
+usar define sem argumento quando um e esperado" (docs/BACKLOG.md,
+secao Linguagem). `internal/core/pipeline.go`: novo campo
+`defineEntry.expectsArg` (readDefineContent passou a retornar tambem
+se achou algum placeholder, nao so o valor padrao - necessario porque
+um placeholder vazio produz defaultVar nil, indistinguivel de "nunca
+teve placeholder" usando só o valor); expandDefineCall reporta o aviso
+(SeverityWarning) pelo mesmo ctx.Diagnostics das 5 advertencias de
+DECLARE, só quando expectsArg e verdadeiro e a chamada nao deu
+argumento explicito - macros proprios de cada plataforma
+(BuiltinDefines) nao emitem esse aviso.
+
+Testes novos: TestPass1WarnsCallingADefineWithAPlaceholderButNoExplicitArg,
+TestPass1DoesNotWarnCallingADefineWithAnExplicitArg,
+TestPass1DoesNotWarnCallingADefineWithNoPlaceholderAtAll. Suite inteira
+limpa. OUTLINE.md "Estado atual" (topo) estava parado na v2.2.0 desde
+aquela release - atualizado agora pra refletir v2.3.0/v2.4.0/v2.4.1/
+v2.5.0 (achado de passagem: esta secao nao vinha sendo mantida como o
+proprio cabecalho do documento pede).
+
+Achado de passagem, NAO corrigido ainda (avisar o usuario): OUTLINE.md
+e resume.txt afirmam, em mais de um lugar, que resume.txt "NAO e
+versionado (.gitignore)" - mas `git ls-files resume.txt` mostra que ele
+ESTA rastreado de verdade (aparece em commits de release desde pelo
+menos v1.72.1), e nao esta no .gitignore. A afirmacao e historica/
+errada, nao reflete o repositorio real.
