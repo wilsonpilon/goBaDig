@@ -5608,13 +5608,83 @@ anterior.
 - [x] **Snapshots Z80/SNA nativos** — **feito na `v2.0.0`** (2026-12-30) -
   ver seção 4.3 (detalhe completo da descoberta "não precisa de
   emulador Z80") e `internal/platforms/zxspectrum/snapshot.go`.
-- [ ] **`EM_MONITOR`** (monitor de execução do openMSX via script TCL) —
-  **avaliado e descartado por ora**: real e funcional no Python *nix/
-  Mac, mas o próprio Python já não funciona no Windows pra esse recurso
-  (ambiente de desenvolvimento deste projeto é Windows) - portar daria
-  zero ganho prático imediato. Reabrir só se/quando houver uso real em
+- [ ] **`EM_MONITOR`** (monitor de execução do openMSX em tempo real) —
+  **decisão original (preservada, superada abaixo)**: avaliado e
+  descartado por ora - real e funcional no Python *nix/Mac, mas o
+  próprio Python já não funciona no Windows pra esse recurso (ambiente
+  de desenvolvimento deste projeto é Windows) - portar daria zero
+  ganho prático imediato. Reabrir só se/quando houver uso real em
   outro SO, ou se o backend ZRCP (ZEsarUX, seção 5.3) cobrir a mesma
   necessidade por outra via.
+
+  **Reaberto em 2027-01-02, pedido explícito do usuário** ("não
+  descartei totalmente... gostaria muito de ter o monitoramento em
+  tempo real no openMSX ao menos"). A premissa da decisão original
+  **estava errada**: o bloqueio não era o Windows em si, era o
+  `badig.py` só saber falar `-control stdio` (modo Unix/Mac). O
+  próprio openMSX documenta e implementa um modo **dedicado pra
+  Windows**, mais direto que o hack de texto do Python original.
+  Pesquisa feita 100% lendo a documentação oficial
+  (`openmsx.org/manual/openmsx-control.html`,
+  `openmsx.org/manual/commands.html`) e o código-fonte real
+  (`github.com/openMSX/openMSX`, branch `master`,
+  `src/events/CliConnection.cc`, `src/CommandLineParser.cc`) - **ainda
+  não testado ao vivo** (mesma ressalva que o ZRCP teve antes de virar
+  código).
+
+  **Desenho técnico confirmado**:
+  - Sintaxe: `openmsx -control pipe:<nome>`. **Quem cria o named pipe é
+    quem lança o processo, não o openMSX**: `PipeConnection`
+    (`CliConnection.cc:181-199`) abre `\\.\pipe\<nome>` com
+    `CreateFileA(..., OPEN_EXISTING, ...)` - o openMSX só se CONECTA
+    como cliente a um pipe que já precisa existir. Em Go, isso é
+    hospedado com `github.com/Microsoft/go-winio`
+    (`winio.ListenPipe`), criando o pipe e aceitando a conexão ANTES
+    de lançar `openmsx.exe -control pipe:<nome>`.
+  - **Canal de entrada (comandos) e saída (respostas) são
+    assimétricos**: comandos (`<command>...</command>`) são escritos
+    no named pipe (o openMSX só abre ele com `GENERIC_READ`); já as
+    respostas (`<reply result="ok|nok">...</reply>`, eventos
+    `<update>`, logs `<log level="...">`) saem pelo **`stdout` normal
+    do processo** (`PipeConnection::output`, `CliConnection.cc:262-
+    267`, escreve em `std::cout`) - capturável com
+    `exec.Cmd.StdoutPipe()` em Go, sem API especial nessa direção.
+  - Protocolo é XML puro: abre com `<openmsx-control>`/
+    `<openmsx-output>`; cada `<command>` recebe exatamente uma
+    `<reply>`, na mesma ordem enviada; eventos precisam ser habilitados
+    primeiro (`openmsx_update enable status`, `... enable debug`) -
+    `status`→`suspended` dispara quando um breakpoint pára a CPU,
+    `running` quando ela continua.
+  - Comandos de debug **modernos** (os `set_bp`/`set_watchpoint`
+    citados na investigação do ZRCP acima são de outro emulador - o
+    openMSX de hoje os tem como *deprecated*): `debug breakpoint
+    create -address <endereço> [-condition <expr>] [-command <tcl>]`
+    (retorna um ID; `-command` roda um Tcl no próprio disparo, default
+    só `debug break` - dá pra reagir automaticamente, não só pausar);
+    `debug watchpoint create -type read_mem|write_mem -address
+    <faixa>`; `debug read "memory" <endereço>` (lê 1 byte da RAM);
+    `debug cont`/`debug step`/`debug breaked`.
+
+  **Ainda em aberto, pra quando a implementação começar de verdade**:
+  - O endereço/mecanismo exato onde o BASIC do MSX sinaliza um erro de
+    runtime - diferente do `RST 08h` fixo do Z80 que o ZX Spectrum/
+    ZX81 usam (ver investigação ZRCP acima), o MSX não tem esse atalho.
+    Pesquisa desta sessão achou uma referência a uma rotina `ERROR` em
+    `0x400E` (contexto MSX-DOS, não confirmado se é a mesma que o
+    interpretador BASIC usa) - precisa confirmar contra o MSX2
+    Technical Handbook (Appendix 1, BIOS Listing) ou testando ao vivo
+    com `debug breakpoint create` no próprio openMSX antes de
+    codificar.
+  - Nunca testado rodando de verdade nesta máquina (só leitura de
+    documentação/código-fonte até aqui).
+  - Se vale portar a mesma ideia pras 2 plataformas Sinclair via ZRCP
+    (já investigado, seção 5.3, nunca implementado) no mesmo esforço,
+    ou fazer só o MSX primeiro - pedido do usuário foi "ao menos
+    openMSX".
+  - **Versionamento**: mantido dentro do bloco `FREE` por ora - fecha
+    um item que a própria auditoria do bloco já tinha achado em aberto,
+    não abre um marco novo sozinho. Reavaliar um bloco `X` novo só se
+    isso virar um esforço deliberado nas 3 plataformas.
 
 **Segunda rodada, 2027-01-01**, disparada pelo usuário perguntando se
 `badig/` (a pasta Python local, não versionada) já podia ser descartada

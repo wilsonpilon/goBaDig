@@ -6498,3 +6498,40 @@ versionado (.gitignore)" - mas `git ls-files resume.txt` mostra que ele
 ESTA rastreado de verdade (aparece em commits de release desde pelo
 menos v1.72.1), e nao esta no .gitignore. A afirmacao e historica/
 errada, nao reflete o repositorio real.
+
+PESQUISA "EM_MONITOR REABERTO" (2027-01-02) - sem release, so doc
+====================================================================
+
+Usuario corrigiu: EM_MONITOR nao foi "descartado" de verdade, so
+deixado de lado por o Windows ser bloqueio aparente - e ele QUER o
+monitoramento em tempo real do openMSX de verdade, ao menos pra essa
+plataforma. Perguntou tambem se ja da pra subir pra v3.0 ou se mantem
+2.x: respondido que fica em 2.x/bloco FREE por ora (fecha um item que
+a propria auditoria do bloco ja tinha achado em aberto, nao abre marco
+novo sozinho) - reavaliar um bloco X novo so se virar esforco
+deliberado nas 3 plataformas (MSX + ZRCP nos 2 Sinclair).
+
+Pedido pra investigar AGORA (sessao ainda rodando, nao esperar a
+proxima). Pesquisa (WebSearch + git clone raso de
+github.com/openMSX/openMSX pra D:\temp\...\scratchpad\openmsx-src,
+nao durave, se precisar de novo tera que clonar de novo) muito mais
+animadora do que a decisao original presumia: a premissa "Windows e
+bloqueio" estava ERRADA - o badig.py so sabia falar `-control stdio`
+(modo Unix/Mac); o openMSX em si JA TEM um modo dedicado pra Windows,
+`-control pipe:<nome>`, mais direto que o hack de texto do Python
+original. Desenho tecnico completo (protocolo XML, quem cria o named
+pipe, assimetria entrada/saida, comandos de debug modernos
+`debug breakpoint create`/`debug watchpoint create`/`debug read`)
+documentado de verdade em OUTLINE.md, Bloco FREE, item EM_MONITOR -
+ler de la, nao repetido aqui.
+
+Em aberto pra quando a implementacao comecar: (1) endereco/mecanismo
+onde o BASIC do MSX sinaliza erro de runtime (MSX nao tem o RST 08h
+fixo que ZX81/Spectrum tem - achada uma pista, rotina ERROR em 0x400E,
+contexto MSX-DOS, NAO confirmada como sendo a mesma do interpretador
+BASIC); (2) nada disso foi testado rodando de verdade ainda, so lido
+documentacao/codigo-fonte (openmsx.exe esta instalado e no PATH desta
+maquina, em D:\msx\openmsx\openmsx.exe - da pra testar ao vivo quando
+for a hora); (3) decidir se estende pra ZX81/ZX Spectrum via ZRCP no
+mesmo esforco ou so MSX primeiro. Nenhum codigo escrito ainda - so
+pesquisa, documentada, sem release (nada mudou pro usuario final).
