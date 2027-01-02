@@ -5686,7 +5686,71 @@ anterior.
     não abre um marco novo sozinho. Reavaliar um bloco `X` novo só se
     isso virar um esforço deliberado nas 3 plataformas.
 
-**Segunda rodada, 2027-01-01**, disparada pelo usuário perguntando se
+  **Implementação, mesma sessão (2027-01-02), ainda NÃO validada
+  contra um openMSX de verdade nem chamada por nenhuma interface**:
+
+  - **Endereço de erro confirmado** (resolve o item acima que ficou em
+    aberto): `0x406F` é o ponto único pra onde TODOS os 9 geradores de
+    erro do interpretador BASIC saltam (`0x4055` Syntax error, `0x4058`
+    Division by zero, `0x4067` Overflow, `0x406D` Type mismatch, e o
+    resto do mesmo grupo), com o código do erro no registrador `E` -
+    confirmado **verbatim** contra "The MSX Red Book", capítulo 5 ("ROM
+    BASIC Interpreter"), não só resumo. A pista `0x400E` citada acima
+    era mesmo de outro lugar (MSX-DOS), descartada. `CURLIN` (`$F41C`,
+    2 bytes little-endian, Appendix 4 do MSX2 Technical Handbook) é a
+    linha a ler no momento do break - não `ERRLIN` (`$F6B3`), que só é
+    atualizado DEPOIS da entrada em `0x406F`, ainda com a linha do erro
+    ANTERIOR no instante exato do disparo.
+  - **Protocolo de controle implementado e testado por unidade**,
+    `internal/platforms/msx/monitor.go` (independente de plataforma,
+    só `io.Reader`/`io.Writer` - testável sem Windows nem openMSX de
+    verdade) + `monitor_windows.go` (`//go:build windows`, o named pipe
+    de verdade via `github.com/Microsoft/go-winio`, nova dependência) +
+    `monitor_other.go` (`//go:build !windows`, stub de erro claro, só
+    pra manter `go build ./...` funcionando em qualquer GOOS). `Controller`
+    decodifica o stream XML (`<reply>`/`<update>`/`<log>`, via
+    `encoding/xml` puro, sem precisar fechar a `<openmsx-output>` que o
+    openMSX nunca fecha), arma o breakpoint em `0x406F`, espera o
+    evento `status`→`suspended`, lê `reg E` + `CURLIN` e devolve um
+    `LineError{Code, Line}` - `Line` ainda é a linha CLASSIC numerada,
+    **o mapeamento de volta pra linha Dignified (via
+    `core.LineCorrespondence`/`LINE_REPORT`) não foi feito nesta
+    sessão**. `RunInEmulatorWithMonitor` (Windows) junta tudo: abre o
+    openMSX com `-control pipe:<nome>`, arma o monitor numa goroutine,
+    devolve o controle na hora (mesmo contrato de `RunInEmulator`).
+    Testes novos em `internal/platforms/msx/monitor_test.go` (decoder
+    XML, escape de comando, reply `nok` vira erro, eventos intercalados
+    não se perdem, cálculo de linha de 1 e 2 bytes, `Watch` chama
+    `onError` e continua até o canal fechar). `EM_MONITOR` saiu de
+    `unsupportedRemtags` (`internal/core/remtags.go`) pro fluxo normal
+    (`CompileSettings.EmMonitor` → `EmulatorOptions.Monitor`) - suíte
+    inteira (`go build`/`vet`/`test ./...`) limpa.
+  - **O que NÃO foi feito, de propósito, nesta sessão** (não dá pra
+    chamar isso de "EM_MONITOR pronto" ainda):
+    1. **Nenhuma interface chama `RunInEmulatorWithMonitor`** -
+       `RunInEmulatorByExtension` (usado por CLI/console/TUI/GUI)
+       continua chamando só `RunInEmulatorWith` de sempre, ignorando
+       `opts.Monitor`. Mudar isso pros 4 chamadores de uma vez, cada um
+       com sua própria forma de mostrar o erro (console imprime, TUI/
+       GUI precisam de UI própria, não só `fmt.Println`), é trabalho à
+       parte.
+    2. **Mapeamento linha Classic → linha Dignified** (via
+       `core.LineCorrespondence`) não está ligado - hoje um `LineError`
+       só tem a linha numerada da saída, não a linha do `.dmx` original.
+    3. **Nunca testado contra um openMSX de verdade**: o ambiente desta
+       sessão não tem display (mesma limitação já documentada alhures -
+       "ambiente sem display nesta sessão") - `openmsx.exe` roda
+       (processo vivo, `Responding=True`, conecta no named pipe que a
+       prova de conceito criou), mas nenhuma janela chegou a existir
+       (`EnumWindows` pra aquele PID voltou vazio) e nenhum byte chegou
+       a sair pelo stdout capturado, nem o handshake inicial
+       `<openmsx-output>` que o próprio openMSX manda assim que conecta
+       - bloqueado, aparentemente, por falta de sessão de desktop real
+       pro SDL inicializar, não por um erro no desenho do protocolo em
+       si (esse desenho continua 100% confirmado contra a fonte real do
+       openMSX, só não observado em ação). **Precisa ser testado numa
+       máquina/sessão com tela de verdade** antes de confiar que
+       funciona na prática.
 `badig/` (a pasta Python local, não versionada) já podia ser descartada
 por completo. Essa pergunta levou a testar os exemplos reais de
 verdade (não só ler o código), o que achou 3 gaps reais, dessa vez

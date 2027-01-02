@@ -6535,3 +6535,63 @@ maquina, em D:\msx\openmsx\openmsx.exe - da pra testar ao vivo quando
 for a hora); (3) decidir se estende pra ZX81/ZX Spectrum via ZRCP no
 mesmo esforco ou so MSX primeiro. Nenhum codigo escrito ainda - so
 pesquisa, documentada, sem release (nada mudou pro usuario final).
+
+MARCO "EM_MONITOR IMPLEMENTADO (nao validado ao vivo)" (2027-01-02)
+sem release
+====================================================================
+
+Usuario pediu pra continuar depois da pesquisa acima ("vamos
+continuar"). Primeiro resolvido o item em aberto mais importante: o
+endereco exato onde o BASIC do MSX sinaliza erro de runtime. Achado
+CONFIRMADO VERBATIM contra "The MSX Red Book" capitulo 5 (nao so
+resumo, texto literal lido de verdade): 0x406F e o ponto unico pra onde
+os 9 geradores de erro do interpretador saltam, com o codigo do erro no
+registrador E. A pista anterior (0x400E) era de outro lugar (MSX-DOS),
+descartada. CURLIN ($F41C, 2 bytes) e a variavel certa a ler no momento
+do break, nao ERRLIN ($F6B3) - essa so e atualizada DEPOIS da entrada
+em 0x406F.
+
+Fiz uma prova de conceito ao vivo ANTES de escrever o codigo real: Go +
+github.com/Microsoft/go-winio hospedando um named pipe, lancando
+openmsx.exe -control pipe:<nome> de verdade (openmsx.exe instalado e no
+PATH desta maquina, D:\msx\openmsx\). Resultado parcial: o processo
+conecta no pipe (prova que o desenho "quem cria o pipe e quem lanca o
+processo, nao o openMSX" bate com o codigo-fonte lido antes), fica vivo
+e "Responding=True", MAS nunca criou nenhuma janela (EnumWindows pro
+PID voltou vazio) e nunca saiu um byte sequer pelo stdout capturado -
+nem o handshake <openmsx-output> que o openMSX manda assim que conecta.
+Testado tambem -control stdio (ainda mais simples, sem pipe nenhum):
+mesmo resultado, stdout fecha quase na hora. E testado -version sozinho
+(sem controle nenhum): exit code 1, zero output. Diagnostico mais
+provavel: falta de sessao de desktop real pro SDL inicializar nesse
+ambiente de automacao (mesma limitacao ja documentada em sessoes
+anteriores - "ambiente sem display"), nao um erro no desenho do
+protocolo em si. NAO da pra confirmar empiricamente que o mecanismo
+funciona de verdade sem uma maquina/sessao com tela.
+
+Implementado mesmo assim (o desenho em si esta solido, confirmado
+contra o codigo-fonte do openMSX e o MSX Red Book, so falta a
+confirmacao visual que esta sessao nao consegue dar):
+internal/platforms/msx/monitor.go (protocolo independente de
+plataforma - decoder XML, Controller, breakpoint em 0x406F, leitura de
+CURLIN/reg E, Watch() que chama onError e continua ate o canal fechar -
+tudo testavel sem Windows nem openMSX real, so io.Reader/io.Writer);
+monitor_windows.go (//go:build windows, o named pipe de verdade via
+go-winio, nova dependencia do projeto); monitor_other.go (//go:build
+!windows, stub de erro claro, so pra go build ./... continuar
+funcionando em qualquer GOOS). EM_MONITOR saiu de unsupportedRemtags
+pro fluxo normal (CompileSettings.EmMonitor -> EmulatorOptions.Monitor).
+Testes novos em monitor_test.go, suite inteira (go build/vet/test ./...)
+limpa. current/goBaDig.exe recompilado.
+
+O que NAO foi feito, de proposito - avisar o usuario antes de chamar
+isso de "pronto": (1) NENHUMA interface chama RunInEmulatorWithMonitor
+ainda - RunInEmulatorByExtension (CLI/console/TUI/GUI) continua
+ignorando opts.Monitor, so chama RunInEmulatorWith de sempre; (2)
+mapeamento linha Classic -> linha Dignified (core.LineCorrespondence)
+nao esta ligado - LineError.Line hoje e so a linha numerada da saida;
+(3) nunca confirmado rodando de verdade com tela - precisa ser testado
+numa maquina/sessao com display antes de confiar nisso na pratica. Sem
+release cortada (codigo testado por unidade, mas nao "verificado" no
+sentido que build.ps1/CLAUDE.md pedem - aprendida a licao do remx:
+"compilar com sucesso" nao bastou la, nao basta aqui tambem).
