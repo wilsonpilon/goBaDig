@@ -67,3 +67,14 @@ go.work.sum
 # source.
 editors/vscode/node_modules/
 editors/vscode/*.vsix
+
+# VSCode profile sync artifacts for this machine (Copilot instructions,
+# workspace file, dev-session helper scripts/icons) - not part of the
+# goBaDig project, never committed. Confirmed by the user on 2027-01-01.
+/.github/
+/.project-context.json
+/AGENTS.md
+/Start-Dev.ps1
+/claude-resume.ps1
+/gobadig.code-workspace
+/icons/
